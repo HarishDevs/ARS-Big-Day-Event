@@ -1,0 +1,58 @@
+/* Design tokens, taken from the v3 wheel so the brand look carries over. */
+:root {
+  --ink: #092c57; --muted: #536984; --blue: #005abb; --navy: #003370; --red: #d8182d;
+  --surface: #fff; --page: #ebf7ff; --edge: #d9e5f1;
+  --radius: 14px; --gap: 16px;
+  --shadow: 0 8px 30px #06449420;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; min-height: 100svh; color: var(--ink);
+  background: radial-gradient(ellipse at 20% 20%, #fff, transparent 60%), linear-gradient(135deg, #f3fbff, #cfe4ff) var(--page);
+  font: 400 1rem/1.5 var(--font-body), var(--font-tamil), system-ui, sans-serif;
+}
+h1, h2, h3 { font-family: var(--font-heading), var(--font-tamil), sans-serif; line-height: 1.2; margin: 0; text-wrap: balance; }
+p { margin: 0; text-wrap: pretty; }
+img { display: block; max-width: 100%; height: auto; }
+:focus-visible { outline: 3px solid #008dff; outline-offset: 3px; }
+.notice { min-height: 100svh; display: grid; place-items: center; padding: var(--gap); }
+.card {
+  width: min(100%, 460px); display: grid; justify-items: center; gap: var(--gap); text-align: center;
+  padding: clamp(24px, 6vw, 44px); background: var(--surface); border: 1px solid var(--edge);
+  border-radius: calc(var(--radius) * 1.6); box-shadow: var(--shadow);
+}
+.card p { color: var(--muted); }
+.button {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px;
+  border: 0; border-radius: var(--radius); background: var(--blue); color: #fff; font: inherit; font-weight: 700;
+  text-decoration: none; cursor: pointer;
+}
+.button:hover { background: var(--navy); }
+
+.stack { display: grid; gap: var(--gap); width: 100%; text-align: left; }
+.field { display: grid; gap: 6px; font-weight: 700; align-content: start; }
+.field small { font-weight: 400; color: var(--muted); font-size: .9rem; }
+input, select {
+  font: inherit; font-weight: 400; color: var(--ink); background: var(--surface); width: 100%; min-height: 46px;
+  padding: 8px 12px; border: 1px solid #9db4cc; border-radius: 10px;
+}
+input[type=checkbox] { width: 20px; height: 20px; min-height: 0; flex: none; accent-color: var(--blue); }
+[aria-invalid=true] { border-color: var(--red); }
+#code { font-size: 1.4rem; letter-spacing: .35em; }
+.error, .card p.error { color: #a31830; font-weight: 700; font-size: .93rem; }
+.error:empty, .status:empty { display: none; }
+.link { font: inherit; font-weight: 700; color: var(--blue); background: none; border: 0; padding: 10px 4px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+button:disabled { opacity: .55; cursor: default; }
+.button.quiet { background: #eaf3fc; color: var(--navy); }
+.button.quiet:not(:disabled):hover { background: #d5e7f9; }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+textarea {
+  font: inherit; font-weight: 400; color: var(--ink); background: var(--surface); width: 100%; padding: 10px 12px; border: 1px solid #9db4cc; border-radius: 10px;
+  field-sizing: content; min-block-size: 4lh; max-block-size: 16lh; resize: vertical;
+}
+input:disabled, select:disabled, textarea:disabled { background: #f1f5f9; color: var(--muted); }
+.check { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.wheel { position: relative; width: 100%; max-width: 340px; margin-inline: auto; }
+.wheel svg { display: block; width: 100%; height: auto; }
+.wheel svg + svg { position: absolute; inset: 0; pointer-events: none; }

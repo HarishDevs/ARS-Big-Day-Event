@@ -1,0 +1,122 @@
+'use client';
+import type { ImageRef } from '@bigday/shared-types';
+import { useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react';
+import type { z } from 'zod';
+import { api, ApiError, imageUrl, messageOf } from '@/lib/api';
+import { shrinkImage } from '@/lib/image';
+
+/** Checks, saves and reports errors in the same way on every form. */
+export function useForm() {
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [failure, setFailure] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function run(work: () => Promise<unknown>) {
+    setBusy(true); setFailure(''); setErrors({});
+    try {
+      await work();
+    } catch (error) {
+      setErrors(error instanceof ApiError ? error.fields : {});
+      setFailure(messageOf(error));
+    }
+    setBusy(false);
+  }
+  function fail(found: Record<string, string>) { setErrors(found); setFailure('Please check the highlighted fields.'); }
+  /** Returns the cleaned values, or null after showing what is wrong. */
+  function check<S extends z.ZodType>(schema: S, input: unknown): z.output<S> | null {
+    const result = schema.safeParse(input);
+    if (result.success) return result.data;
+    const found: Record<string, string> = {};
+    for (const issue of result.error.issues) found[String(issue.path[0])] ??= issue.message;
+    fail(found);
+    return null;
+  }
+  return { errors, failure, busy, run, check, fail };
+}
+export type Form = ReturnType<typeof useForm>;
+
+type InputProps = { form: Form; name: string; label: string; hint?: string; long?: boolean } & Omit<InputHTMLAttributes<HTMLInputElement>, 'form' | 'name'>;
+/** One labelled box with its hint and error. */
+export function Input({ form, name, label, hint, long, ...rest }: InputProps) {
+  const auto = useId();
+  const id = rest.id ?? auto;
+  const error = form.errors[name];
+  const shared = { id, name, 'aria-invalid': !!error, 'aria-describedby': `${id}-hint ${id}-error` };
+  return (
+    <div className="field">
+      <label htmlFor={id}>{label}</label>
+      {hint && <small id={`${id}-hint`}>{hint}</small>}
+      {long
+        ? <textarea {...shared} defaultValue={rest.defaultValue} maxLength={rest.maxLength} rows={3} />
+        : <input autoComplete="off" {...rest} {...shared} />}
+      <span id={`${id}-error`} className="error">{error}</span>
+    </div>
+  );
+}
+
+export function StatusSelect({ value, inactive = 'Inactive' }: { value: string; inactive?: string }) {
+  return <label className="field">Status<select name="status" defaultValue={value}><option value="ACTIVE">Active</option><option value="INACTIVE">{inactive}</option></select></label>;
+}
+
+export function Dialog({ title, form, onSubmit, onClose, action = 'Save', back = 'Cancel', children }: { title: string; form: Form; onSubmit: (data: FormData) => void; onClose: () => void; action?: string; back?: string; children: ReactNode }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); }, []);
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    onSubmit(new FormData(event.currentTarget));
+  }
+  return (
+    <dialog ref={dialog} aria-labelledby={id} onClose={onClose} onCancel={e => { if (form.busy) e.preventDefault(); }}>
+      <form onSubmit={submit} noValidate>
+        <h1 id={id}>{title}</h1>
+        <div className="dialog-body">{children}</div>
+        <p className="error" role="alert">{form.failure}</p>
+        <div className="dialog-actions">
+          <button type="button" className="button quiet" disabled={form.busy} onClick={() => dialog.current?.close()}>{back}</button>
+          <button type="submit" className="button" disabled={form.busy}>{form.busy ? 'Please wait…' : action}</button>
+        </div>
+      </form>
+    </dialog>
+  );
+}
+
+/** maxSide is the largest width or height kept, in pixels. */
+export function ImagePicker({ label, value, onChange, maxSide = 800, error }: { label: string; value: ImageRef | null; onChange: (image: ImageRef | null) => void; maxSide?: number; error?: string | undefined }) {
+  const id = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [failure, setFailure] = useState('');
+  async function choose(file: File | undefined) {
+    if (!file) return;
+    setBusy(true); setFailure('');
+    try {
+      const blob = await shrinkImage(file, maxSide).catch(() => { throw new ApiError('VALIDATION_FAILED', 'This picture could not be read. Use a PNG, JPEG or WebP file.'); });
+      onChange(await api<ImageRef>('/admin/files', { method: 'POST', body: blob }));
+    } catch (e) { setFailure(messageOf(e)); }
+    setBusy(false);
+    // Lets the same file be chosen again.
+    if (input.current) input.current.value = '';
+  }
+  return (
+    <div className="field image-picker">
+      <label htmlFor={id}>{label}</label>
+      <div className="image-row">
+        <span className="thumb">{value && <img src={imageUrl(value)} alt="" />}</span>
+        <input ref={input} id={id} type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} aria-describedby={`${id}-error`} onChange={e => void choose(e.target.files?.[0])} />
+        {value && <button type="button" className="link" disabled={busy} onClick={() => onChange(null)} aria-label={`Remove: ${label}`}>Remove</button>}
+      </div>
+      <span role="status">{busy ? 'Uploading…' : ''}</span>
+      <span id={`${id}-error`} className="error" role="alert">{failure || error}</span>
+    </div>
+  );
+}
+
+/** Confirms a save on long pages, wherever the person has scrolled to. */
+export function Toast({ message, onDone }: { message: string; onDone: () => void }) {
+  useEffect(() => {
+    if (!message) return;
+    const timer = setTimeout(onDone, 6000);
+    return () => clearTimeout(timer);
+  }, [message, onDone]);
+  return <p role="status" className="toast">{message}</p>;
+}

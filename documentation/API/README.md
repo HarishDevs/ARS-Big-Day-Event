@@ -1,0 +1,68 @@
+# API
+
+Base path: `/api/v1`
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/health` | The process is running |
+| GET | `/health/ready` | The database is reachable; 503 if not |
+| POST | `/auth/otp/send` | Send a customer code: `campaignCode`, `dealerCode`, `mobile` |
+| POST | `/auth/otp/verify` | Check it: `verificationId`, `code`. Sets the customer cookie |
+| GET | `/auth/session` | The verified customer, number masked |
+| POST | `/auth/logout` | End the customer session |
+| GET | `/play/campaigns/:campaign/:dealer` | Campaign page by code: details, branding, wheel with in-stock flags, no quantities. Public |
+| GET | `/play/me` | The verified customer's step (`REGISTER`, `SPIN`, `DONE`) and result. Customer cookie |
+| POST | `/play/register` | `name`, `consent` and one value per extra question. Customer cookie |
+| POST | `/play/spin` | No input. Returns the wheel, the winning part and the result. Customer cookie |
+| POST | `/admin/auth/firebase/verify` | Exchange a Firebase `idToken` for an admin session cookie |
+| GET | `/admin/auth/me` | Name, roles, permissions and dealers |
+| POST | `/admin/auth/logout` | End the admin session |
+| GET | `/admin/dealers`, `/admin/dealers/:id` | Own dealers only, or all with `dealers.manage`. Needs `dealers.view` |
+| POST, PUT | `/admin/dealers`, `/admin/dealers/:id` | Add and replace. Needs `dealers.manage` |
+| POST | `/admin/files` | Upload an image: the body is the file itself. Needs `gifts.manage` or `branding.manage` |
+| GET | `/files/:id` | Show an image. Public |
+| GET, POST | `/admin/gifts` | List and add. Needs `gifts.view`, `gifts.manage` |
+| PUT | `/admin/gifts/:id` | Replace. Needs `gifts.manage` |
+| GET, POST | `/admin/campaigns` | List and add. Needs `campaigns.view`, `campaigns.manage` |
+| GET, PUT | `/admin/campaigns/:id` | Read and replace |
+| PUT | `/admin/campaigns/:id/status`, `/admin/campaigns/:id/dealers` | Change status; replace the dealer list |
+| GET, PUT | `/admin/campaigns/:id/dealers/:dealerId/gifts` | A dealer's wheel, in order. `copyToAll` applies it to every dealer |
+| GET, PUT | `/admin/branding/default`, `/admin/branding/campaigns/:id` | Branding. Needs `branding.manage` |
+| GET | `/admin/inventory` | Stock (`campaignId`, `dealerId`, `giftId`, `search`, `stock`). Needs `inventory.view` |
+| GET | `/admin/inventory/ledger` | Stock history, also by `type`. Needs `inventory.view` |
+| POST | `/admin/inventory/add`, `/admin/inventory/count` | Add stock; correct it to a count. Needs `inventory.manage` |
+| POST | `/admin/inventory/transfers` | Move stock between dealers of a campaign. Needs `inventory.transfer` |
+| GET | `/admin/inventory/check` | Compare totals with the history. Needs `inventory.manage` |
+| GET | `/admin/collections` | Won gifts, numbers masked. Needs `collections.issue` |
+| POST | `/admin/collections/:id/issue`, `/admin/collections/:id/cancel` | Give a gift; cancel with `remarks`. Needs `collections.issue`, `collections.cancel` |
+| GET | `/admin/salesforce`, `/admin/salesforce/leads` | Totals and leads, own dealers only. Needs `salesforce.view` |
+| PUT, POST | `/admin/salesforce/settings`, `/admin/salesforce/check` | Save the settings; compare them with the real Lead fields. Needs `salesforce.manage` |
+| POST | `/admin/salesforce/run` | Send up to 25 due leads now. Needs `salesforce.manage` |
+| POST | `/admin/salesforce/leads/:id/retry`, `/admin/salesforce/retry-failed` | Queue failed leads again. Needs `salesforce.manage` |
+| GET | `/admin/dashboard` | Home page totals (`campaignId`, `dealerId`). Parts a person may not see are `null` |
+| GET | `/admin/reports/:kind` | `performance`, `customers`, `gifts` need `reports.view`; `salesforce` needs `salesforce.view`; `users`, `audit` need `audit.view`. Filters: `search`, `from`, `to`, `campaignId`, `dealerId`, `choice`, `page`, `pageSize` |
+| POST | `/admin/reports/:kind/export` | The same filters in the body. Returns the CSV text, with full mobile numbers for `customers` and `salesforce`, and records the download |
+| GET, POST | `/admin/users` | List (`search`, `role`, `status`, `page`, `pageSize`) and add. Needs `users.manage` |
+| GET, PUT | `/admin/users/:id` | Read and replace. Leave `mobile` out to keep it |
+| POST | `/admin/users/:id/revoke-sessions` | Sign the user out everywhere |
+
+Requests that change data must come from the website: the `Origin` header has to match `WEB_ORIGIN`.
+
+Stock changes carry a `requestId` made by the browser. Sending the same one again changes nothing and returns the current result.
+
+Success: `{ "success": true, "data": ..., "requestId": "..." }`
+
+Failure: `{ "success": false, "error": { "code", "message", "fields"? }, "requestId": "..." }`
+
+| Status | Code |
+|---|---|
+| 400 | `BAD_REQUEST` |
+| 401 | `UNAUTHENTICATED` |
+| 403 | `FORBIDDEN` |
+| 404 | `NOT_FOUND` |
+| 409 | `CONFLICT` |
+| 413 | `PAYLOAD_TOO_LARGE` |
+| 422 | `VALIDATION_FAILED`, with a message for each field |
+| 429 | `RATE_LIMITED` |
+| 500 | `INTERNAL_ERROR` |
+| 503 | `NOT_READY`, `SERVICE_UNAVAILABLE` |

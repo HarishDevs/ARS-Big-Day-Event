@@ -1,0 +1,716 @@
+// ARS Big Day data model.
+// Rules Prisma cannot express (CHECK constraints) are at the end of the first migration.
+// All timestamps are UTC. Quantities are whole numbers.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  runtime      = "nodejs"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+// ---------- Access ----------
+
+enum RecordStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model User {
+  id               String       @id @default(uuid(7)) @db.Char(36)
+  name             String       @db.VarChar(120)
+  email            String?      @unique @db.VarChar(190)
+  firebaseUid      String?      @unique @map("firebase_uid") @db.VarChar(128)
+  mobileLookupHash String       @unique @map("mobile_lookup_hash") @db.Char(64)
+  mobileEncrypted  String       @map("mobile_encrypted") @db.VarChar(255)
+  mobileLast4      String       @map("mobile_last4") @db.Char(4)
+  status           RecordStatus @default(ACTIVE)
+  lastLoginAt      DateTime?    @map("last_login_at") @db.DateTime(3)
+  createdAt        DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  roles         UserRole[]
+  dealers       DealerUser[]
+  sessions      AdminSession[]
+  auditLogs     AuditLog[]
+  ledgerEntries InventoryTransaction[]
+  issuances     GiftIssuance[]
+  transfers     InventoryTransfer[]
+  files         FileAsset[]
+
+  @@index([status])
+  @@map("users")
+}
+
+model Role {
+  id          String  @id @default(uuid(7)) @db.Char(36)
+  code        String  @unique @db.VarChar(50)
+  name        String  @db.VarChar(100)
+  description String? @db.VarChar(255)
+
+  permissions RolePermission[]
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+model Permission {
+  id          String  @id @default(uuid(7)) @db.Char(36)
+  code        String  @unique @db.VarChar(80)
+  description String? @db.VarChar(255)
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String     @map("role_id") @db.Char(36)
+  permissionId String     @map("permission_id") @db.Char(36)
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model UserRole {
+  userId    String   @map("user_id") @db.Char(36)
+  roleId    String   @map("role_id") @db.Char(36)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+  @@map("user_roles")
+}
+
+/// The dealers a coordinator may act for. Super Admins need no rows here.
+model DealerUser {
+  userId    String   @map("user_id") @db.Char(36)
+  dealerId  String   @map("dealer_id") @db.Char(36)
+  createdAt DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  dealer    Dealer   @relation(fields: [dealerId], references: [id], onDelete: Restrict)
+
+  @@id([userId, dealerId])
+  @@map("dealer_users")
+}
+
+model AdminSession {
+  id         String    @id @default(uuid(7)) @db.Char(36)
+  userId     String    @map("user_id") @db.Char(36)
+  tokenHash  String    @unique @map("token_hash") @db.Char(64)
+  expiresAt  DateTime  @map("expires_at") @db.DateTime(3)
+  revokedAt  DateTime? @map("revoked_at") @db.DateTime(3)
+  lastSeenAt DateTime? @map("last_seen_at") @db.DateTime(3)
+  ipHash     String?   @map("ip_hash") @db.Char(64)
+  userAgent  String?   @map("user_agent") @db.VarChar(255)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+  @@map("admin_sessions")
+}
+
+enum OtpStatus {
+  PENDING
+  VERIFIED
+  EXPIRED
+  LOCKED
+  SUPERSEDED
+}
+
+model OtpVerification {
+  id               String    @id @default(uuid(7)) @db.Char(36)
+  campaignId       String    @map("campaign_id") @db.Char(36)
+  dealerId         String    @map("dealer_id") @db.Char(36)
+  mobileLookupHash String    @map("mobile_lookup_hash") @db.Char(64)
+  mobileEncrypted  String    @map("mobile_encrypted") @db.VarChar(255)
+  codeHash         String    @map("code_hash") @db.Char(64)
+  status           OtpStatus @default(PENDING)
+  attempts         Int       @default(0) @db.UnsignedInt
+  maxAttempts      Int       @map("max_attempts") @db.UnsignedInt
+  expiresAt        DateTime  @map("expires_at") @db.DateTime(3)
+  resendAfter      DateTime  @map("resend_after") @db.DateTime(3)
+  verifiedAt       DateTime? @map("verified_at") @db.DateTime(3)
+  ipHash           String?   @map("ip_hash") @db.Char(64)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  campaign   Campaign         @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  dealer     Dealer           @relation(fields: [dealerId], references: [id], onDelete: Restrict)
+  deliveries SmsDeliveryLog[]
+
+  @@index([mobileLookupHash, campaignId, createdAt])
+  @@index([expiresAt])
+  @@map("otp_verifications")
+}
+
+/// Proof that a mobile number was verified. The browser holds the token; only its hash is stored.
+model CustomerSession {
+  id               String    @id @default(uuid(7)) @db.Char(36)
+  tokenHash        String    @unique @map("token_hash") @db.Char(64)
+  campaignId       String    @map("campaign_id") @db.Char(36)
+  dealerId         String    @map("dealer_id") @db.Char(36)
+  mobileLookupHash String    @map("mobile_lookup_hash") @db.Char(64)
+  mobileEncrypted  String    @map("mobile_encrypted") @db.VarChar(255)
+  customerId       String?   @map("customer_id") @db.Char(36)
+  expiresAt        DateTime  @map("expires_at") @db.DateTime(3)
+  revokedAt        DateTime? @map("revoked_at") @db.DateTime(3)
+  createdAt        DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  campaign Campaign  @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  dealer   Dealer    @relation(fields: [dealerId], references: [id], onDelete: Restrict)
+  customer Customer? @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  @@index([expiresAt])
+  @@map("customer_sessions")
+}
+
+/// Shared by all API processes. Redis is not available on the hosting plan.
+model RateLimitBucket {
+  bucketKey   String   @map("bucket_key") @db.VarChar(120)
+  windowStart DateTime @map("window_start") @db.DateTime(3)
+  hits        Int      @default(0) @db.UnsignedInt
+  expiresAt   DateTime @map("expires_at") @db.DateTime(3)
+
+  @@id([bucketKey, windowStart])
+  @@index([expiresAt])
+  @@map("rate_limit_buckets")
+}
+
+// ---------- Dealers and campaigns ----------
+
+model Dealer {
+  id              String       @id @default(uuid(7)) @db.Char(36)
+  code            String       @unique @db.VarChar(40)
+  name            String       @db.VarChar(160)
+  address         String?      @db.VarChar(500)
+  city            String?      @db.VarChar(100)
+  state           String?      @db.VarChar(100)
+  contactPerson   String?      @map("contact_person") @db.VarChar(120)
+  mobileEncrypted String?      @map("mobile_encrypted") @db.VarChar(255)
+  email           String?      @db.VarChar(190)
+  status          RecordStatus @default(ACTIVE)
+  createdAt       DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt       DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  users            DealerUser[]
+  campaigns        CampaignDealer[]
+  booths           BoothDevice[]
+  otps             OtpVerification[]
+  customerSessions CustomerSession[]
+  auditLogs        AuditLog[]
+  transfersOut     InventoryTransfer[] @relation("TransferFrom")
+  transfersIn      InventoryTransfer[] @relation("TransferTo")
+
+  @@index([status, name])
+  @@map("dealers")
+}
+
+enum CampaignStatus {
+  DRAFT
+  SCHEDULED
+  ACTIVE
+  PAUSED
+  COMPLETED
+  ARCHIVED
+}
+
+enum WinningStrategy {
+  UNIFORM_ELIGIBLE
+  WEIGHTED
+}
+
+model Campaign {
+  id                  String          @id @default(uuid(7)) @db.Char(36)
+  code                String          @unique @db.VarChar(40)
+  name                String          @db.VarChar(160)
+  description         String?         @db.Text
+  startsAt            DateTime        @map("starts_at") @db.DateTime(3)
+  endsAt              DateTime        @map("ends_at") @db.DateTime(3)
+  status              CampaignStatus  @default(DRAFT)
+  winningStrategy     WinningStrategy @default(UNIFORM_ELIGIBLE) @map("winning_strategy")
+  /// Which registration fields are shown and required. Validated by the API.
+  registrationConfig  Json?           @map("registration_config")
+  reservationDays     Int?            @map("reservation_days") @db.UnsignedInt
+  termsAndConditions  String?         @map("terms_and_conditions") @db.Text
+  createdAt           DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt           DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
+
+  dealers          CampaignDealer[]
+  branding         BrandingSetting?
+  otps             OtpVerification[]
+  customerSessions CustomerSession[]
+  transfers        InventoryTransfer[]
+
+  @@index([status, startsAt, endsAt])
+  @@map("campaigns")
+}
+
+model CampaignDealer {
+  campaignId String       @map("campaign_id") @db.Char(36)
+  dealerId   String       @map("dealer_id") @db.Char(36)
+  status     RecordStatus @default(ACTIVE)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  campaign   Campaign     @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  dealer     Dealer       @relation(fields: [dealerId], references: [id], onDelete: Restrict)
+
+  gifts          CampaignGift[]
+  participations Participation[]
+  qrCodes        QrCode[]
+
+  @@id([campaignId, dealerId])
+  @@index([dealerId])
+  @@map("campaign_dealers")
+}
+
+model BoothDevice {
+  id         String       @id @default(uuid(7)) @db.Char(36)
+  dealerId   String       @map("dealer_id") @db.Char(36)
+  code       String       @unique @db.VarChar(40)
+  name       String       @db.VarChar(120)
+  status     RecordStatus @default(ACTIVE)
+  lastSeenAt DateTime?    @map("last_seen_at") @db.DateTime(3)
+  createdAt  DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  dealer     Dealer       @relation(fields: [dealerId], references: [id], onDelete: Restrict)
+  qrCodes    QrCode[]
+
+  @@index([dealerId])
+  @@map("booth_devices")
+}
+
+model QrCode {
+  id            String         @id @default(uuid(7)) @db.Char(36)
+  code          String         @unique @db.VarChar(60)
+  campaignId    String         @map("campaign_id") @db.Char(36)
+  dealerId      String         @map("dealer_id") @db.Char(36)
+  boothDeviceId String?        @map("booth_device_id") @db.Char(36)
+  status        RecordStatus   @default(ACTIVE)
+  createdAt     DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  campaignDealer CampaignDealer @relation(fields: [campaignId, dealerId], references: [campaignId, dealerId], onDelete: Restrict)
+  boothDevice   BoothDevice?   @relation(fields: [boothDeviceId], references: [id], onDelete: Restrict)
+
+  @@index([campaignId, dealerId])
+  @@map("qr_codes")
+}
+
+// ---------- Gifts and inventory ----------
+
+model GiftMaster {
+  id                String       @id @default(uuid(7)) @db.Char(36)
+  code              String       @unique @db.VarChar(40)
+  name              String       @db.VarChar(120)
+  description       String?      @db.VarChar(500)
+  category          String?      @db.VarChar(80)
+  sku               String?      @db.VarChar(80)
+  externalReference String?      @map("external_reference") @db.VarChar(120)
+  imageId           String?      @map("image_id") @db.Char(36)
+  status            RecordStatus @default(ACTIVE)
+  createdAt         DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+  image             FileAsset?   @relation("GiftImage", fields: [imageId], references: [id], onDelete: Restrict)
+
+  campaignGifts CampaignGift[]
+
+  @@index([status, name])
+  @@map("gift_master")
+}
+
+/// One wheel segment: a gift offered by one dealer in one campaign.
+model CampaignGift {
+  id             String       @id @default(uuid(7)) @db.Char(36)
+  campaignId     String       @map("campaign_id") @db.Char(36)
+  dealerId       String       @map("dealer_id") @db.Char(36)
+  giftId         String       @map("gift_id") @db.Char(36)
+  displayName    String?      @map("display_name") @db.VarChar(120)
+  displayImageId String?      @map("display_image_id") @db.Char(36)
+  displayOrder   Int          @default(0) @map("display_order") @db.UnsignedInt
+  /// Used only by the WEIGHTED strategy.
+  weight         Int          @default(1) @db.UnsignedInt
+  status         RecordStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  campaignDealer CampaignDealer       @relation(fields: [campaignId, dealerId], references: [campaignId, dealerId], onDelete: Restrict)
+  gift           GiftMaster           @relation(fields: [giftId], references: [id], onDelete: Restrict)
+  displayImage   FileAsset?           @relation("CampaignGiftImage", fields: [displayImageId], references: [id], onDelete: Restrict)
+  inventory      DealerGiftInventory?
+
+  @@unique([dealerId, campaignId, giftId])
+  @@index([campaignId, dealerId, displayOrder])
+  @@map("campaign_gifts")
+}
+
+/// Current totals. Change them only together with an inventory_transactions row.
+/// available = allocated + received + transfer_in - transfer_out + adjusted - reserved - issued
+/// The database enforces that sum and refuses negative stock.
+model DealerGiftInventory {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  dealerId    String   @map("dealer_id") @db.Char(36)
+  campaignId  String   @map("campaign_id") @db.Char(36)
+  giftId      String   @map("gift_id") @db.Char(36)
+  allocated   Int      @default(0)
+  received    Int      @default(0)
+  transferIn  Int      @default(0) @map("transfer_in")
+  transferOut Int      @default(0) @map("transfer_out")
+  adjusted    Int      @default(0)
+  reserved    Int      @default(0)
+  issued      Int      @default(0)
+  available   Int      @default(0)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  campaignGift  CampaignGift            @relation(fields: [dealerId, campaignId, giftId], references: [dealerId, campaignId, giftId], onDelete: Restrict)
+  transactions  InventoryTransaction[]
+  spinResults   SpinResult[]
+  transferItems InventoryTransferItem[]
+
+  @@unique([dealerId, campaignId, giftId])
+  @@index([campaignId, available])
+  @@map("dealer_gift_inventory")
+}
+
+enum InventoryTransactionType {
+  ALLOCATE
+  RECEIVE
+  ADJUST
+  TRANSFER_IN
+  TRANSFER_OUT
+  RESERVE
+  ISSUE
+  RELEASE
+}
+
+/// The stock ledger. Rows are added, never changed or removed.
+model InventoryTransaction {
+  id             String                   @id @default(uuid(7)) @db.Char(36)
+  inventoryId    String                   @map("inventory_id") @db.Char(36)
+  type           InventoryTransactionType
+  /// Signed only for ADJUST; otherwise positive.
+  quantity       Int
+  availableAfter Int                      @map("available_after")
+  reservedAfter  Int                      @map("reserved_after")
+  issuedAfter    Int                      @map("issued_after")
+  /// Stops the same event being applied twice, e.g. "issue:<issuance id>".
+  idempotencyKey String                   @unique @map("idempotency_key") @db.VarChar(120)
+  spinResultId   String?                  @map("spin_result_id") @db.Char(36)
+  transferId     String?                  @map("transfer_id") @db.Char(36)
+  actorUserId    String?                  @map("actor_user_id") @db.Char(36)
+  reason         String?                  @db.VarChar(500)
+  createdAt      DateTime                 @default(now()) @map("created_at") @db.DateTime(3)
+
+  inventory  DealerGiftInventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  spinResult SpinResult?         @relation(fields: [spinResultId], references: [id], onDelete: Restrict)
+  transfer   InventoryTransfer?  @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  actor      User?               @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([inventoryId, createdAt])
+  @@index([type, createdAt])
+  @@map("inventory_transactions")
+}
+
+model InventoryTransfer {
+  id           String   @id @default(uuid(7)) @db.Char(36)
+  reference    String   @unique @db.VarChar(40)
+  campaignId   String   @map("campaign_id") @db.Char(36)
+  fromDealerId String   @map("from_dealer_id") @db.Char(36)
+  toDealerId   String   @map("to_dealer_id") @db.Char(36)
+  actorUserId  String   @map("actor_user_id") @db.Char(36)
+  reason       String?  @db.VarChar(500)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  campaign     Campaign                @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  fromDealer   Dealer                  @relation("TransferFrom", fields: [fromDealerId], references: [id], onDelete: Restrict)
+  toDealer     Dealer                  @relation("TransferTo", fields: [toDealerId], references: [id], onDelete: Restrict)
+  actor        User                    @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  items        InventoryTransferItem[]
+  transactions InventoryTransaction[]
+
+  @@index([campaignId, createdAt])
+  @@map("inventory_transfers")
+}
+
+model InventoryTransferItem {
+  transferId      String              @map("transfer_id") @db.Char(36)
+  fromInventoryId String              @map("from_inventory_id") @db.Char(36)
+  quantity        Int
+  transfer        InventoryTransfer   @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  fromInventory   DealerGiftInventory @relation(fields: [fromInventoryId], references: [id], onDelete: Restrict)
+
+  @@id([transferId, fromInventoryId])
+  @@map("inventory_transfer_items")
+}
+
+// ---------- Customers and participation ----------
+
+model Customer {
+  id               String   @id @default(uuid(7)) @db.Char(36)
+  name             String   @db.VarChar(120)
+  mobileLookupHash String   @unique @map("mobile_lookup_hash") @db.Char(64)
+  mobileEncrypted  String   @map("mobile_encrypted") @db.VarChar(255)
+  mobileLast4      String   @map("mobile_last4") @db.Char(4)
+  createdAt        DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  sessions       CustomerSession[]
+  participations Participation[]
+
+  @@index([name])
+  @@map("customers")
+}
+
+enum ParticipationStatus {
+  REGISTERED
+  SPUN
+}
+
+model Participation {
+  id               String              @id @default(uuid(7)) @db.Char(36)
+  reference        String              @unique @db.VarChar(40)
+  campaignId       String              @map("campaign_id") @db.Char(36)
+  dealerId         String              @map("dealer_id") @db.Char(36)
+  customerId       String              @map("customer_id") @db.Char(36)
+  mobileLookupHash String              @map("mobile_lookup_hash") @db.Char(64)
+  status           ParticipationStatus @default(REGISTERED)
+  consentAt        DateTime            @map("consent_at") @db.DateTime(3)
+  createdAt        DateTime            @default(now()) @map("created_at") @db.DateTime(3)
+
+  campaignDealer CampaignDealer @relation(fields: [campaignId, dealerId], references: [campaignId, dealerId], onDelete: Restrict)
+  customer       Customer       @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  lead           CustomerLead?
+  spinResult     SpinResult?
+
+  /// One mobile number, one participation per campaign, across all dealers.
+  @@unique([campaignId, mobileLookupHash])
+  @@index([dealerId, campaignId, createdAt])
+  @@index([createdAt])
+  @@map("participations")
+}
+
+/// The answers given at registration, kept as they were for this campaign.
+model CustomerLead {
+  id              String   @id @default(uuid(7)) @db.Char(36)
+  participationId String   @unique @map("participation_id") @db.Char(36)
+  customerName    String   @map("customer_name") @db.VarChar(120)
+  customerType    String?  @map("customer_type") @db.VarChar(80)
+  city            String?  @db.VarChar(120)
+  extraFields     Json?    @map("extra_fields")
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  participation Participation         @relation(fields: [participationId], references: [id], onDelete: Restrict)
+  outbox        SalesforceSyncOutbox?
+
+  @@map("customer_leads")
+}
+
+model SpinResult {
+  id              String   @id @default(uuid(7)) @db.Char(36)
+  participationId String   @unique @map("participation_id") @db.Char(36)
+  inventoryId     String   @map("inventory_id") @db.Char(36)
+  /// What the customer was shown, in case the gift is renamed later.
+  giftName        String   @map("gift_name") @db.VarChar(120)
+  strategy        WinningStrategy
+  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  participation Participation          @relation(fields: [participationId], references: [id], onDelete: Restrict)
+  inventory     DealerGiftInventory    @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  issuance      GiftIssuance?
+  transactions  InventoryTransaction[]
+
+  @@index([inventoryId, createdAt])
+  @@map("spin_results")
+}
+
+enum GiftIssuanceStatus {
+  RESERVED
+  ISSUED
+  CANCELLED
+  EXPIRED
+}
+
+/// The reservation and, later, the handover of one won gift.
+model GiftIssuance {
+  id           String             @id @default(uuid(7)) @db.Char(36)
+  spinResultId String             @unique @map("spin_result_id") @db.Char(36)
+  status       GiftIssuanceStatus @default(RESERVED)
+  reservedAt   DateTime           @default(now()) @map("reserved_at") @db.DateTime(3)
+  expiresAt    DateTime?          @map("expires_at") @db.DateTime(3)
+  /// When it was issued, cancelled or expired.
+  closedAt     DateTime?          @map("closed_at") @db.DateTime(3)
+  closedById   String?            @map("closed_by_id") @db.Char(36)
+  remarks      String?            @db.VarChar(500)
+
+  spinResult SpinResult @relation(fields: [spinResultId], references: [id], onDelete: Restrict)
+  closedBy   User?      @relation(fields: [closedById], references: [id], onDelete: Restrict)
+
+  @@index([status, reservedAt])
+  @@index([status, expiresAt])
+  @@map("gift_issuances")
+}
+
+// ---------- Integrations ----------
+
+enum SyncStatus {
+  PENDING
+  PROCESSING
+  SUCCESS
+  RETRY_SCHEDULED
+  FAILED
+}
+
+model SalesforceSyncOutbox {
+  id               String     @id @default(uuid(7)) @db.Char(36)
+  leadId           String     @unique @map("lead_id") @db.Char(36)
+  status           SyncStatus @default(PENDING)
+  attempts         Int        @default(0) @db.UnsignedInt
+  nextAttemptAt    DateTime   @default(now()) @map("next_attempt_at") @db.DateTime(3)
+  /// A worker that dies leaves an old lock, which the next run may take over.
+  lockedAt         DateTime?  @map("locked_at") @db.DateTime(3)
+  lockedBy         String?    @map("locked_by") @db.VarChar(60)
+  /// The entry changed since it was last read, so it has to be sent again.
+  resend           Boolean    @default(false)
+  salesforceLeadId String?    @unique @map("salesforce_lead_id") @db.VarChar(18)
+  lastError        String?    @map("last_error") @db.VarChar(1000)
+  syncedAt         DateTime?  @map("synced_at") @db.DateTime(3)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt        DateTime   @updatedAt @map("updated_at") @db.DateTime(3)
+
+  lead CustomerLead        @relation(fields: [leadId], references: [id], onDelete: Restrict)
+  logs SalesforceSyncLog[]
+
+  @@index([status, nextAttemptAt])
+  @@map("salesforce_sync_outbox")
+}
+
+model SalesforceSyncLog {
+  id           String     @id @default(uuid(7)) @db.Char(36)
+  outboxId     String     @map("outbox_id") @db.Char(36)
+  attempt      Int        @db.UnsignedInt
+  status       SyncStatus
+  httpStatus   Int?       @map("http_status")
+  errorCode    String?    @map("error_code") @db.VarChar(100)
+  errorMessage String?    @map("error_message") @db.VarChar(1000)
+  createdAt    DateTime   @default(now()) @map("created_at") @db.DateTime(3)
+
+  outbox SalesforceSyncOutbox @relation(fields: [outboxId], references: [id], onDelete: Restrict)
+
+  @@index([outboxId, createdAt])
+  @@map("salesforce_sync_logs")
+}
+
+enum SmsStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+}
+
+model SmsDeliveryLog {
+  id                String    @id @default(uuid(7)) @db.Char(36)
+  otpVerificationId String    @map("otp_verification_id") @db.Char(36)
+  provider          String    @db.VarChar(50)
+  providerMessageId String?   @map("provider_message_id") @db.VarChar(120)
+  status            SmsStatus @default(QUEUED)
+  errorCode         String?   @map("error_code") @db.VarChar(100)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt         DateTime  @updatedAt @map("updated_at") @db.DateTime(3)
+
+  otpVerification OtpVerification @relation(fields: [otpVerificationId], references: [id], onDelete: Restrict)
+
+  @@index([otpVerificationId])
+  @@index([providerMessageId])
+  @@map("sms_delivery_logs")
+}
+
+/// Stops two scheduled runs of the same job overlapping.
+model JobLock {
+  name        String   @id @db.VarChar(60)
+  lockedBy    String   @map("locked_by") @db.VarChar(60)
+  lockedUntil DateTime @map("locked_until") @db.DateTime(3)
+
+  @@map("job_locks")
+}
+
+// ---------- Branding, settings, audit ----------
+
+model FileAsset {
+  id           String   @id @default(uuid(7)) @db.Char(36)
+  storageKey   String   @unique @map("storage_key") @db.VarChar(190)
+  mimeType     String   @map("mime_type") @db.VarChar(60)
+  sizeBytes    Int      @map("size_bytes") @db.UnsignedInt
+  width        Int?     @db.UnsignedInt
+  height       Int?     @db.UnsignedInt
+  sha256       String   @db.Char(64)
+  uploadedById String?  @map("uploaded_by_id") @db.Char(36)
+  createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  uploadedBy        User?             @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  gifts             GiftMaster[]      @relation("GiftImage")
+  campaignGifts     CampaignGift[]    @relation("CampaignGiftImage")
+  companyLogoFor    BrandingSetting[] @relation("CompanyLogo")
+  campaignLogoFor   BrandingSetting[] @relation("CampaignLogo")
+  campaignBannerFor BrandingSetting[] @relation("CampaignBanner")
+
+  @@map("file_assets")
+}
+
+/// scopeKey is "default" for the fallback, or the campaign id.
+model BrandingSetting {
+  id             String   @id @default(uuid(7)) @db.Char(36)
+  scopeKey       String   @unique @map("scope_key") @db.VarChar(36)
+  campaignId     String?  @unique @map("campaign_id") @db.Char(36)
+  companyLogoId  String?  @map("company_logo_id") @db.Char(36)
+  campaignLogoId String?  @map("campaign_logo_id") @db.Char(36)
+  bannerId       String?  @map("banner_id") @db.Char(36)
+  /// Colours and styles. Validated by the API.
+  theme          Json?
+  welcomeMessage String?  @map("welcome_message") @db.VarChar(500)
+  instructions   String?  @db.Text
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  campaign     Campaign?  @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  companyLogo  FileAsset? @relation("CompanyLogo", fields: [companyLogoId], references: [id], onDelete: Restrict)
+  campaignLogo FileAsset? @relation("CampaignLogo", fields: [campaignLogoId], references: [id], onDelete: Restrict)
+  banner       FileAsset? @relation("CampaignBanner", fields: [bannerId], references: [id], onDelete: Restrict)
+
+  @@map("branding_settings")
+}
+
+/// Settings that are safe to keep in the database. Never secrets.
+model SystemSetting {
+  key       String   @id @db.VarChar(100)
+  value     Json
+  updatedAt DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  @@map("system_settings")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid(7)) @db.Char(36)
+  actorUserId String?  @map("actor_user_id") @db.Char(36)
+  dealerId    String?  @map("dealer_id") @db.Char(36)
+  action      String   @db.VarChar(80)
+  entityType  String   @map("entity_type") @db.VarChar(60)
+  entityId    String?  @map("entity_id") @db.VarChar(60)
+  before      Json?
+  after       Json?
+  requestId   String?  @map("request_id") @db.VarChar(60)
+  ipHash      String?  @map("ip_hash") @db.Char(64)
+  createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  actor  User?   @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  dealer Dealer? @relation(fields: [dealerId], references: [id], onDelete: Restrict)
+
+  @@index([entityType, entityId, createdAt])
+  @@index([actorUserId, createdAt])
+  @@index([dealerId, createdAt])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

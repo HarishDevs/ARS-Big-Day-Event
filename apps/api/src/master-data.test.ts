@@ -1,0 +1,259 @@
+// Dealers, gifts, images, campaigns, wheel set-up and branding over real HTTP and MySQL.
+import assert from 'node:assert/strict';
+import { readdir } from 'node:fs/promises';
+import { after, before, test } from 'node:test';
+import type { PrismaClient } from '@bigday/database';
+import { readImage } from './files/image.js';
+import { ok, startTestApi, type TestApi } from './testing.js';
+
+let t: TestApi, db: PrismaClient, base: string;
+let boss: string, brand: string, central: string, dealerUser: string;
+let dealerA: string, dealerB: string;
+const DAY = 86_400_000;
+const iso = (days: number) => new Date(Date.now() + days * DAY).toISOString();
+const call: TestApi['call'] = (...args) => t.call(...args);
+
+/** A valid PNG header of the given size. */
+function png(width: number, height: number, salt = 0): Buffer {
+  const b = Buffer.alloc(64, salt);
+  Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex').copy(b);
+  b.writeUInt32BE(width, 16); b.writeUInt32BE(height, 20);
+  return b;
+}
+let counter = 0;
+const code = (prefix: string) => `${prefix}-${++counter}`;
+const newGift = () => { const c = code('GIFT'); return ok(call('POST', '/admin/gifts', boss, { code: c, name: `Gift ${c}` }), 201); };
+const newCampaign = (extra: object = {}) => { const c = code('CAMP'); return ok(call('POST', '/admin/campaigns', boss, { code: c, name: `Campaign ${c}`, startsAt: iso(-1), endsAt: iso(5), termsAndConditions: 'Terms', ...extra }), 201); };
+const setWheel = (id: string, dealer: string, gifts: object[], extra: object = {}, cookie = boss) => call('PUT', `/admin/campaigns/${id}/dealers/${dealer}/gifts`, cookie, { gifts, ...extra });
+const setStatus = (id: string, status: string, cookie = boss) => call('PUT', `/admin/campaigns/${id}/status`, cookie, { status });
+async function readyCampaign(extra: object = {}) {
+  const [campaign, gift] = await Promise.all([newCampaign(extra), newGift()]);
+  await ok(call('PUT', `/admin/campaigns/${campaign.id}/dealers`, boss, { dealerIds: [dealerA] }));
+  await ok(setWheel(campaign.id, dealerA, [{ giftId: gift.id }]));
+  return { id: campaign.id as string, campaign, gift };
+}
+
+before(async () => {
+  t = await startTestApi('bigday_master_test');
+  ({ db, base } = t);
+  dealerA = (await db.dealer.create({ data: { code: 'D-A', name: 'Dealer A' } })).id;
+  dealerB = (await db.dealer.create({ data: { code: 'D-B', name: 'Dealer B' } })).id;
+  boss = await t.sessionFor('SUPER_ADMIN'); brand = await t.sessionFor('BRANDING_ADMIN');
+  central = await t.sessionFor('CENTRAL_COORDINATOR', [dealerA, dealerB]); dealerUser = await t.sessionFor('DEALER_COORDINATOR', [dealerA]);
+});
+after(() => t?.stop());
+
+// ---------- Images ----------
+
+test('images: type and size are read from the bytes', () => {
+  assert.deepEqual(readImage(png(300, 200)), { type: 'image/png', width: 300, height: 200 });
+  const jpeg = Buffer.from('ffd8ffe000040000ffc0000b080064012c01', 'hex');
+  assert.deepEqual(readImage(jpeg), { type: 'image/jpeg', width: 300, height: 100 });
+  const vp8x = Buffer.alloc(30); vp8x.write('RIFF', 0); vp8x.write('WEBPVP8X', 8); vp8x.writeUIntLE(299, 24, 3); vp8x.writeUIntLE(99, 27, 3);
+  assert.deepEqual(readImage(vp8x), { type: 'image/webp', width: 300, height: 100 });
+  for (const bad of ['', '<svg xmlns="http://www.w3.org/2000/svg"/>', '<script>alert(1)</script>', 'GIF89a......']) assert.equal(readImage(Buffer.from(bad)), null);
+  assert.equal(readImage(jpeg.subarray(0, 9)), null);
+});
+
+test('images: upload, reuse, serve safely', async () => {
+  const first = await ok(call('POST', '/admin/files', boss, png(300, 200, 1), 'image/png'), 201);
+  const again = await ok(call('POST', '/admin/files', brand, png(300, 200, 1), 'image/png'), 201);
+  assert.equal(first.id, again.id);
+  const res = await fetch(base + first.path);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get('content-type'), 'image/png');
+  assert.match(res.headers.get('content-security-policy')!, /sandbox/);
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.match(res.headers.get('cache-control')!, /immutable/);
+  assert.deepEqual(Buffer.from(await res.arrayBuffer()), png(300, 200, 1));
+  assert.ok(!(await readdir(t.config.UPLOAD_DIR, { recursive: true })).some(f => f.endsWith('.part')));
+});
+
+test('images: wrong content, size, type and people are refused', async () => {
+  const post = (body: Buffer, type = 'image/png', cookie: string | undefined = boss) => call('POST', '/admin/files', cookie, body, type).then(r => r.status);
+  assert.equal(await post(Buffer.from('<script>alert(1)</script>')), 422);
+  assert.equal(await post(png(9000, 200)), 422);
+  assert.equal(await post(png(4, 4)), 422);
+  assert.equal(await post(Buffer.from('<svg/>'), 'image/svg+xml'), 422);
+  assert.equal(await post(Buffer.concat([png(300, 200), Buffer.alloc(1_100_000)])), 413);
+  assert.equal(await post(png(300, 200), 'image/png', central), 403);
+  assert.equal(await post(png(300, 200), 'image/png', ''), 401);
+  assert.equal((await call('GET', '/files/019b5000-0000-7000-8000-000000000000')).status, 404);
+  assert.equal((await call('GET', '/files/..%2f..%2f.env')).status >= 400, true);
+});
+
+// ---------- Dealers and gifts ----------
+
+test('dealers: add, edit, duplicate code, and the number is encrypted', async () => {
+  const body = { code: 'new-1', name: 'New Dealer', city: 'Chennai', mobile: '98765 43210', email: '' };
+  const made = await ok(call('POST', '/admin/dealers', boss, body), 201);
+  assert.equal(made.code, 'NEW-1');
+  assert.equal(made.mobile, '+919876543210');
+  const row = await db.dealer.findUniqueOrThrow({ where: { id: made.id } });
+  assert.ok(!JSON.stringify(row).includes('9876543210'));
+  const again = await call('POST', '/admin/dealers', boss, body);
+  assert.equal(again.status, 409); assert.ok(again.error.fields?.code);
+  const changed = await ok(call('PUT', `/admin/dealers/${made.id}`, boss, { code: 'HACK', name: 'Renamed', mobile: null }));
+  assert.deepEqual([changed.code, changed.name, changed.mobile], ['NEW-1', 'Renamed', null]);
+  assert.ok(!JSON.stringify(await db.auditLog.findMany({ where: { entityId: made.id } })).includes('9876543210'));
+});
+
+test('dealers: coordinators read only their own, without the number, and change nothing', async () => {
+  await db.dealer.update({ where: { id: dealerA }, data: { mobileEncrypted: t.crypto.encrypt('+919876500000') } });
+  assert.equal((await ok(call('GET', `/admin/dealers/${dealerA}`, dealerUser))).mobile, null);
+  assert.equal((await call('GET', `/admin/dealers/${dealerB}`, dealerUser)).status, 404);
+  for (const cookie of [dealerUser, central]) {
+    assert.equal((await call('POST', '/admin/dealers', cookie, { code: 'X-9', name: 'No' })).status, 403);
+    assert.equal((await call('PUT', `/admin/dealers/${dealerA}`, cookie, { name: 'No' })).status, 403);
+  }
+});
+
+test('gifts: add, edit and search; coordinators only look', async () => {
+  const gift = await newGift();
+  const image = await ok(call('POST', '/admin/files', brand, png(64, 64, 7), 'image/png'), 201);
+  assert.equal((await call('PUT', `/admin/gifts/${gift.id}`, central, { name: 'No' })).status, 403);
+  assert.equal((await call('PUT', `/admin/gifts/${gift.id}`, brand, { name: 'Mixer', imageId: '019b5000-0000-7000-8000-000000000000' })).status, 422);
+  await ok(call('PUT', `/admin/gifts/${gift.id}`, brand, { name: 'Mixer grinder', imageId: image.id, status: 'INACTIVE' }));
+  const found = await ok(call('GET', '/admin/gifts?search=mixer&status=INACTIVE', central));
+  assert.deepEqual(found.items.map((g: any) => [g.id, g.image.id]), [[gift.id, image.id]]);
+});
+
+// ---------- Campaigns ----------
+
+test('campaigns: bad details are refused', async () => {
+  const make = (extra: object) => call('POST', '/admin/campaigns', boss, { code: code('BAD'), name: 'Bad', startsAt: iso(1), endsAt: iso(2), ...extra });
+  assert.ok((await make({ endsAt: iso(0) })).error.fields?.endsAt);
+  assert.equal((await make({ startsAt: 'tomorrow' })).status, 422);
+  const q = (extra: object) => ({ key: 'city', label: 'City', type: 'text', required: true, ...extra });
+  for (const registrationFields of [[q({}), q({})], [q({ key: 'mobile' })], [q({ type: 'choice', options: ['One', 'One'] })]]) assert.equal((await make({ registrationFields })).status, 422);
+  assert.equal((await make({ registrationFields: [q({})] })).status, 201);
+  assert.equal((await call('POST', '/admin/campaigns', central, {})).status, 403);
+});
+
+test('campaigns: cannot go live until ready', async () => {
+  const c = await newCampaign({ termsAndConditions: null });
+  const path = `/admin/campaigns/${c.id}`;
+  const refused = async (pattern: RegExp) => { const r = await setStatus(c.id, 'ACTIVE'); assert.equal(r.status, 409); assert.match(r.error.message, pattern); };
+  await refused(/terms/i);
+  await ok(call('PUT', path, boss, { name: c.name, startsAt: iso(1), endsAt: iso(5), termsAndConditions: 'T' }));
+  await refused(/future/);
+  await ok(call('PUT', path, boss, { name: c.name, startsAt: iso(-1), endsAt: iso(5), termsAndConditions: 'T' }));
+  await refused(/dealer/);
+  await ok(call('PUT', `${path}/dealers`, boss, { dealerIds: [dealerA] }));
+  await refused(/Dealer A/);
+  const gift = await newGift();
+  await ok(setWheel(c.id, dealerA, [{ giftId: gift.id }]));
+  assert.equal((await ok(setStatus(c.id, 'ACTIVE'))).status, 'ACTIVE');
+  assert.equal((await setStatus(c.id, 'DRAFT')).status, 409);
+  assert.equal((await setStatus(c.id, 'PAUSED', central)).status, 403);
+});
+
+test('campaigns: a running one keeps its start, terms, dealers and gifts; a finished one is closed', async () => {
+  const { id, campaign, gift } = await readyCampaign();
+  await ok(setStatus(id, 'ACTIVE'));
+  const base = { name: 'New name', startsAt: campaign.startsAt, endsAt: iso(9), termsAndConditions: 'T' };
+  const put = (extra: object) => call('PUT', `/admin/campaigns/${id}`, boss, { ...base, ...extra });
+  assert.ok((await put({ startsAt: iso(-3) })).error.fields?.startsAt);
+  assert.ok((await put({ endsAt: iso(-0.5) })).error.fields?.endsAt);
+  assert.ok((await put({ termsAndConditions: '' })).error.fields?.termsAndConditions);
+  assert.equal((await ok(put({}))).name, 'New name');
+  assert.equal((await call('PUT', `/admin/campaigns/${id}/dealers`, boss, { dealerIds: [] })).status, 409);
+  assert.equal((await setWheel(id, dealerA, [])).status, 409);
+  assert.equal((await setWheel(id, dealerA, [{ giftId: gift.id, status: 'INACTIVE' }])).status, 409);
+  await ok(setStatus(id, 'COMPLETED'));
+  for (const r of [await put({}), await setWheel(id, dealerA, [{ giftId: gift.id }]), await call('PUT', `/admin/campaigns/${id}/dealers`, boss, { dealerIds: [dealerA] })]) assert.equal(r.status, 409);
+  await ok(setStatus(id, 'ARCHIVED'));
+});
+
+test('campaigns: dates start and finish them, once each', async () => {
+  const { id } = await readyCampaign({ startsAt: iso(1) });
+  await ok(setStatus(id, 'SCHEDULED'));
+  await db.campaign.update({ where: { id }, data: { startsAt: new Date(Date.now() - 1000) } });
+  const views = await Promise.all(Array.from({ length: 6 }, () => ok(call('GET', `/admin/campaigns/${id}`, boss))));
+  assert.ok(views.every(v => v.status === 'ACTIVE'));
+  await db.campaign.update({ where: { id }, data: { endsAt: new Date(Date.now() - 500) } });
+  assert.equal((await ok(call('GET', `/admin/campaigns/${id}`, boss))).status, 'COMPLETED');
+  assert.equal(await db.auditLog.count({ where: { entityId: id, action: 'campaign.status', actorUserId: null } }), 2);
+});
+
+test('campaigns: coordinators see only their dealers', async () => {
+  const c = await newCampaign();
+  await ok(call('PUT', `/admin/campaigns/${c.id}/dealers`, boss, { dealerIds: [dealerA, dealerB] }));
+  const other = await newCampaign();
+  await ok(call('PUT', `/admin/campaigns/${other.id}/dealers`, boss, { dealerIds: [dealerB] }));
+  const seen = await ok(call('GET', `/admin/campaigns/${c.id}`, dealerUser));
+  assert.deepEqual(seen.dealers.map((d: any) => d.code), ['D-A']);
+  assert.equal((await ok(call('GET', `/admin/campaigns/${c.id}`, central))).dealers.length, 2);
+  assert.equal((await call('GET', `/admin/campaigns/${other.id}`, dealerUser)).status, 404);
+  assert.equal((await call('GET', `/admin/campaigns/${c.id}/dealers/${dealerB}/gifts`, dealerUser)).status, 404);
+  const list = await ok(call('GET', '/admin/campaigns?pageSize=100', dealerUser));
+  assert.ok(list.items.some((i: any) => i.id === c.id && i.dealerCount === 1) && !list.items.some((i: any) => i.id === other.id));
+});
+
+// ---------- Wheel ----------
+
+test('wheel: keeps the order, copies to all dealers, limits and duplicates', async () => {
+  const c = await newCampaign();
+  await ok(call('PUT', `/admin/campaigns/${c.id}/dealers`, boss, { dealerIds: [dealerA, dealerB] }));
+  const gifts = await Promise.all(Array.from({ length: 13 }, newGift));
+  const pick = (n: number) => gifts.slice(0, n).map(g => ({ giftId: g.id }));
+  await ok(setWheel(c.id, dealerA, [pick(3)[2]!, { ...pick(1)[0]!, displayName: 'Special', weight: 5 }], { copyToAll: true }));
+  const read = (d: string) => ok(call('GET', `/admin/campaigns/${c.id}/dealers/${d}/gifts`, central));
+  for (const d of [dealerA, dealerB]) assert.deepEqual((await read(d)).map((g: any) => [g.giftId, g.displayName, g.weight]), [[gifts[2].id, null, 1], [gifts[0].id, 'Special', 5]]);
+  await ok(setWheel(c.id, dealerB, pick(4)));
+  assert.equal((await read(dealerA)).length, 2);
+  assert.equal((await setWheel(c.id, dealerA, pick(13))).status, 422);
+  assert.equal((await setWheel(c.id, dealerA, [...pick(1), ...pick(1)])).status, 422);
+  assert.equal((await setWheel(c.id, dealerA, pick(1), {}, central)).status, 403);
+  await db.giftMaster.update({ where: { id: gifts[5].id }, data: { status: 'INACTIVE' } });
+  assert.equal((await setWheel(c.id, dealerA, [{ giftId: gifts[5].id }])).status, 422);
+});
+
+test('wheel: a gift with stock is switched off, not deleted; so is a dealer with gifts', async () => {
+  const { id, gift } = await readyCampaign();
+  await db.dealerGiftInventory.create({ data: { dealerId: dealerA, campaignId: id, giftId: gift.id } });
+  assert.deepEqual((await ok(setWheel(id, dealerA, []))).map((g: any) => g.status), ['INACTIVE']);
+  const after = await ok(call('PUT', `/admin/campaigns/${id}/dealers`, boss, { dealerIds: [dealerB] }));
+  assert.deepEqual(after.dealers.map((d: any) => [d.code, d.status]), [['D-A', 'INACTIVE'], ['D-B', 'ACTIVE']]);
+});
+
+test('wheel: simultaneous saves leave one complete result', async () => {
+  const { id } = await readyCampaign();
+  const gifts = await Promise.all(Array.from({ length: 8 }, newGift));
+  const choices = Array.from({ length: 6 }, (_, i) => [gifts[i]!, gifts[i + 1]!, gifts[i + 2]!].map(g => ({ giftId: g.id as string })));
+  const results = await Promise.all(choices.map(c => setWheel(id, dealerA, c)));
+  assert.ok(results.every(r => r.status === 200), JSON.stringify(results.map(r => r.error)));
+  const final = (await ok(call('GET', `/admin/campaigns/${id}/dealers/${dealerA}/gifts`, boss))).map((g: any) => g.giftId);
+  assert.ok(choices.some(c => JSON.stringify(c.map(g => g.giftId)) === JSON.stringify(final)));
+});
+
+// ---------- Branding ----------
+
+test('branding: campaign settings fall back to the default ones', async () => {
+  const c = await newCampaign();
+  await ok(call('PUT', '/admin/branding/default', brand, { theme: { primary: '#112233' }, welcomeMessage: 'Hello' }));
+  const view = await ok(call('PUT', `/admin/branding/campaigns/${c.id}`, brand, { theme: { secondary: '#445566' }, termsAndConditions: 'New terms' }));
+  assert.deepEqual([view.effective.theme.primary, view.effective.theme.secondary, view.effective.welcomeMessage, view.own.welcomeMessage], ['#112233', '#445566', 'Hello', null]);
+  assert.equal(view.termsAndConditions, 'New terms');
+  assert.equal((await call('PUT', '/admin/branding/default', brand, { theme: { primary: 'red;}body{display:none' } })).status, 422);
+});
+
+test('branding: administrators run dealers, gifts and campaigns everywhere, but not users, stock or collection', async () => {
+  const dealer = await ok(call('POST', '/admin/dealers', brand, { code: code('BR'), name: 'Made by branding' }), 201);
+  assert.ok((await ok(call('GET', '/admin/dealers?pageSize=100', brand))).items.length >= 3);
+  const gift = await ok(call('POST', '/admin/gifts', brand, { code: code('BR'), name: 'Made by branding' }), 201);
+  const c = await ok(call('POST', '/admin/campaigns', brand, { code: code('BR'), name: 'Made by branding', startsAt: iso(-1), endsAt: iso(5), termsAndConditions: 'T', winningStrategy: 'WEIGHTED' }), 201);
+  assert.equal((await ok(call('PUT', `/admin/campaigns/${c.id}/dealers`, brand, { dealerIds: [dealer.id] }))).dealers.length, 1);
+  assert.equal((await ok(setWheel(c.id, dealer.id, [{ giftId: gift.id, weight: 3 }], {}, brand)))[0].weight, 3);
+  assert.equal((await ok(setStatus(c.id, 'ACTIVE', brand))).status, 'ACTIVE');
+  for (const url of ['/admin/users', '/admin/inventory', '/admin/inventory/ledger', '/admin/collections']) assert.equal((await call('GET', url, brand)).status, 403, url);
+  for (const cookie of [central, dealerUser]) assert.equal((await call('GET', '/admin/branding/default', cookie)).status, 403);
+});
+
+test('branding: a live campaign keeps its terms', async () => {
+  const { id } = await readyCampaign();
+  await ok(setStatus(id, 'ACTIVE'));
+  assert.ok((await call('PUT', `/admin/branding/campaigns/${id}`, brand, { termsAndConditions: '' })).error.fields?.termsAndConditions);
+  await ok(call('PUT', `/admin/branding/campaigns/${id}`, brand, {}));
+  assert.equal((await ok(call('GET', `/admin/campaigns/${id}`, boss))).termsAndConditions, 'Terms');
+});

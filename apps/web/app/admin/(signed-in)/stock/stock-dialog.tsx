@@ -1,0 +1,62 @@
+'use client';
+import type { CampaignDetail, StockRow } from '@bigday/shared-types';
+import { stockAddSchema, stockCountSchema, stockTransferSchema } from '@bigday/validation';
+import { useEffect, useState } from 'react';
+import { Dialog, Input, useForm } from '@/components/form';
+import { api, messageOf } from '@/lib/api';
+
+export type StockAction = 'add' | 'count' | 'transfer';
+const TITLE = { add: 'Add stock', count: 'Count stock', transfer: 'Move stock' };
+
+export function StockDialog({ row, action, onClose, onSaved }: { row: StockRow; action: StockAction; onClose: () => void; onSaved: (message: string) => void }) {
+  const form = useForm();
+  // Kept while this form is open, so pressing Save again after a lost connection cannot count twice.
+  const [requestId] = useState(() => crypto.randomUUID());
+  const present = row.available + row.reserved;
+  const target = { requestId, campaignId: row.campaign.id, dealerId: row.dealer.id, giftId: row.gift.id };
+
+  function submit(data: FormData) {
+    const reason = data.get('reason');
+    const number = (name: string) => (data.get(name) === '' ? undefined : Number(data.get(name)));
+    if (action === 'add') {
+      const body = form.check(stockAddSchema, { ...target, quantity: number('quantity'), reason });
+      if (body) void form.run(async () => { await api('/admin/inventory/add', { method: 'POST', body }); onSaved(`Added ${body.quantity} to ${row.gift.name}.`); });
+    } else if (action === 'count') {
+      const body = form.check(stockCountSchema, { ...target, counted: number('counted'), expected: present, reason });
+      if (body) void form.run(async () => { await api('/admin/inventory/count', { method: 'POST', body }); onSaved(body.counted === present ? 'The count matches.' : `${row.gift.name} corrected to ${body.counted}.`); });
+    } else {
+      const quantity = number('quantity');
+      if (!quantity || !Number.isInteger(quantity) || quantity < 1 || quantity > row.available) { form.fail({ quantity: `Enter a whole number from 1 to ${row.available}.` }); return; }
+      const body = form.check(stockTransferSchema, { requestId, campaignId: row.campaign.id, fromDealerId: row.dealer.id, toDealerId: data.get('toDealerId'), items: [{ giftId: row.gift.id, quantity }], reason });
+      if (body) void form.run(async () => { const { reference } = await api<{ reference: string }>('/admin/inventory/transfers', { method: 'POST', body }); onSaved(`Moved ${quantity}. Reference ${reference}.`); });
+    }
+  }
+  return (
+    <Dialog title={TITLE[action]} form={form} onSubmit={submit} onClose={onClose} action={action === 'transfer' ? 'Move' : 'Save'}>
+      <p><b>{row.gift.name}</b><br />{row.dealer.name}, {row.campaign.name}<br />{row.available} available, {row.reserved} reserved for winners</p>
+      {action === 'count'
+        ? <Input form={form} name="counted" inputMode="numeric" autoComplete="off" label="How many are at the dealer now?" hint={`Include the ${row.reserved} reserved for winners. Our records say ${present}.`} autoFocus />
+        : <Input form={form} name="quantity" inputMode="numeric" autoComplete="off" label={action === 'add' ? 'How many arrived?' : 'How many to move?'} autoFocus />}
+      {action === 'transfer' && <ToDealer row={row} error={form.errors.toDealerId} />}
+      <Input form={form} name="reason" label={action === 'count' ? 'Reason' : 'Note (optional)'} maxLength={500} />
+    </Dialog>
+  );
+}
+
+function ToDealer({ row, error }: { row: StockRow; error: string | undefined }) {
+  const [dealers, setDealers] = useState<CampaignDetail['dealers'] | null>(null);
+  const [failure, setFailure] = useState('');
+  useEffect(() => {
+    const stop = new AbortController();
+    api<CampaignDetail>(`/admin/campaigns/${row.campaign.id}`, { signal: stop.signal }).then(c => setDealers(c.dealers.filter(d => d.status === 'ACTIVE' && d.id !== row.dealer.id)), e => { if (!stop.signal.aborted) setFailure(messageOf(e)); });
+    return () => stop.abort();
+  }, [row]);
+  return (
+    <div className="field">
+      <label htmlFor="to-dealer">Move to</label>
+      <select id="to-dealer" name="toDealerId" defaultValue="" aria-invalid={!!error} aria-describedby="to-dealer-error"><option value="">{dealers ? 'Choose a dealer' : 'Loading…'}</option>{dealers?.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+      {dealers?.length === 0 && <small>No other dealer you manage takes part in this campaign.</small>}
+      <span id="to-dealer-error" className="error">{error ?? failure}</span>
+    </div>
+  );
+}

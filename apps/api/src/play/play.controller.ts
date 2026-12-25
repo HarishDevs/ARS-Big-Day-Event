@@ -1,0 +1,21 @@
+import { Body, Controller, Get, HttpCode, Param, Post } from '@nestjs/common';
+import type { CustomerSession } from '@bigday/database';
+import { codeSchema } from '@bigday/validation';
+import { Customer, CustomerOnly, Public } from '../access/access.js';
+import { ZodPipe } from '../common/zod.pipe.js';
+import { PlayService } from './play.service.js';
+
+@Controller('play')
+export class PlayController {
+  constructor(private readonly play: PlayService) {}
+
+  @Public() @Get('campaigns/:campaign/:dealer')
+  page(@Param('campaign', new ZodPipe(codeSchema)) campaign: string, @Param('dealer', new ZodPipe(codeSchema)) dealer: string) { return this.play.page(campaign, dealer); }
+
+  @CustomerOnly() @Get('me')
+  state(@Customer() session: CustomerSession) { return this.play.state(session); }
+  @CustomerOnly() @Post('register') @HttpCode(200)
+  register(@Customer() session: CustomerSession, @Body() body: unknown) { return this.play.register(session, body); }
+  @CustomerOnly() @Post('spin') @HttpCode(200)
+  spin(@Customer() session: CustomerSession) { return this.play.spin(session); }
+}

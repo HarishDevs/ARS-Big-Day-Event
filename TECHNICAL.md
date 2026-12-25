@@ -1,0 +1,96 @@
+# Technical
+
+Stack, environment and code map. Never put passwords, keys or visitor details in this file.
+
+## Stack
+
+| Part | Version |
+|---|---|
+| Node.js | 22.18 or later in the 22 line, or 24.11 or later |
+| TypeScript | 5.9 |
+| Next.js / React | 16.5.3 / 19.3.1 |
+| NestJS | 12.7 (Express) |
+| Prisma | 7.10.1 with the MariaDB driver, which also serves MySQL |
+| Database | MySQL 8.0.16+ or MariaDB 10.2.1+ (CHECK constraints are needed) |
+| Validation | Zod 4 |
+| Sign-in | Firebase web library 13.5 in the browser; `jose` 6.3 checks tokens in the API, with no private key |
+| Salesforce | REST API v68.0, the version the ARS org reported; client credentials sign-in. No library |
+| QR codes | `uqr` 0.1.3, drawn in the browser |
+| Tests | Node's built-in test runner, on the compiled code. `playwright-core` 1.66 drives the installed Chrome or Edge |
+
+`package.json` overrides `mysql2` and `effect` with patched versions. Both are used only by the Prisma command line. `npm ls` calls them "invalid" because of this. Drop the overrides when Prisma 7 updates them.
+
+## Development environment
+
+| Item | Value |
+|---|---|
+| Machine | Windows 11, Node.js 24.22.1, npm 11.17.0, Docker |
+| Database | Container `ars-big-day-mysql-dev`, MySQL 8.0, port 3310, database `bigday_dev` |
+| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_browser_test` and `bigday_load_test`, dropped and rebuilt by the tests |
+| Other projects | Containers on ports 3306 and 3307 belong to other systems. Never touch them. |
+| Git | Branch `main`, remote `https://github.com/HarishDevs/ARS-Big-Day-Event.git` |
+| Ports | Web 3000, API 4000, Firebase emulator 9099 |
+
+Commands are in [README.md](README.md). Settings are described in `.env.example`; real values are only in `.env`.
+
+## Code map
+
+| Path | Contents |
+|---|---|
+| `apps/api/src/app.ts` | Builds the API: security, CORS, limits, replies, errors |
+| `apps/api/src/common/` | Settings, encryption, error types, validation pipe, logging |
+| `apps/api/src/database/` | Database connection |
+| `apps/api/src/access/` | Who may use each route, and dealer isolation |
+| `apps/api/src/admin-auth/`, `customer-auth/` | Admin sign-in; customer codes and SMS senders (`sms.ts`) |
+| `apps/api/src/users/`, `dealers/`, `audit/` | User management, dealer list, audit records |
+| `apps/api/src/files/`, `gifts/`, `campaigns/`, `branding/` | Images, gift master, campaigns with wheel set-up, branding |
+| `apps/api/src/inventory/` | `stock.service.ts`: the only code that changes stock, reserves and closes gifts. `inventory.service.ts`: adding, counting, transfers, history, check |
+| `apps/api/src/collections/` | List, issue and cancel won gifts |
+| `apps/api/src/play/` | Customer pages: `play.service.ts` (page, registration, spin), `winner.ts` (picks the gift) |
+| `apps/api/src/salesforce/` | `client.ts` sign-in and requests, `lead.ts` mapping and field check, `sync.service.ts` queue, `queue.ts` marks a lead for sending |
+| `apps/api/src/reports/` | `dashboard.service.ts` home page totals, `reports.service.ts` the six reports and downloads, `csv.ts`, `sql.ts` limits for hand-written queries |
+| `apps/api/src/testing.ts` | Starts the API for tests |
+| `apps/api/src/cli/` | Create a Super Admin; `run-jobs.ts` sends waiting leads (`npm run jobs`, by cron) |
+| `apps/api/src/health/` | Health checks |
+| `apps/web/app/` | Pages, fonts and design tokens (`globals.css`) |
+| `apps/web/app/c/[campaign]/[dealer]/` | Customer page, one file per step, and `play.css` |
+| `apps/web/app/admin/` | Admin screens and `admin.css` |
+| `apps/web/components/` | Shared form, list, dealer picker, daily chart and the wheel (`wheel-preview.tsx`), used by customers and admins |
+| `apps/web/lib/` | API calls, Firebase sign-in, India-time dates, picture shrinking, wheel sounds |
+| `tests/` | Browser test and load test |
+| `documentation/gift-pictures/` | Gift pictures from the v3 page, to upload in the gift master |
+| `packages/database/prisma/` | Schema and migrations |
+| `packages/database/src/` | Client, seed and database rule tests |
+| `packages/shared-types/src/` | API reply shapes, roles, permissions |
+| `packages/validation/src/` | Mobile number, code and paging rules |
+
+## Rules for new code
+
+- Throw `AppError` for expected failures; check input with `ZodPipe`.
+- Get mobile numbers through `normalizeMobile`, then store hash, encrypted copy and last four digits. Never log them.
+- Give every route `@Public()`, `@CustomerOnly()`, `@AnyAdmin()` or `@RequirePermission()`. Without one it refuses everybody.
+- Limit dealer data with `dealerFilter` and `requireDealer`. Never trust a dealer ID from a request.
+- Record admin changes with `AuditService` in the same transaction.
+- To add an SMS gateway: a class in `sms.ts` and its name in `SMS_PROVIDER` in `config.ts`.
+- Change stock only through `StockService`, which writes the ledger row too. Call `expireDue()` before showing stock or drawing a winner.
+- For a spin: `StockService.reserve` inside `StockService.transaction`. If it returns null the gift has run out; draw again.
+- The browser never sends or chooses a gift. `POST /play/spin` has no input, and repeating it returns the same result.
+- When an entry changes in a way Salesforce should know, call `sendAgain` in the same transaction. Never call Salesforce during a customer's request.
+- Salesforce field names are settings. Never write them into the sending code. The client secret stays in `.env`.
+- Registration is checked by `registrationSchema` in both the browser and the API.
+- To add a report: an entry in `REPORTS` (shared types), its columns and its query in `reports.service.ts`. The screen, filters and download follow from these. Order the rows fully, or a download can repeat or miss lines.
+- In hand-written SQL, limit dealers with `sqlScope` and pass dates with `utc`. Days start at midnight in `BUSINESS_TIMEZONE` (`common/days.ts`).
+- Mobile numbers are masked in every reply except downloads of reports marked `mobiles` in `REPORTS`.
+- Only create CSV through `toCsv`. It stops names from running as Excel formulas.
+- After changing `PERMISSIONS`, run `npm run db:seed`: the API reads them from the database.
+- `dealerFilter` and `requireDealer` take a permission that lifts the dealer limit. Use it for set-up data only, never for stock, customers or collection.
+- Call `CampaignClock.sync()` before relying on a campaign's status.
+- Lock the campaign row before changing anything under it, as `CampaignsService.locked` does.
+- Uploaded images are in `UPLOAD_DIR`. Back it up with the database, and keep it outside the release folders.
+- Keep nothing important in memory between requests.
+- Rebuild before running tests.
+- Add every new route to the table in `access.test.ts`.
+- The website's security policy is in `next.config.ts`. A page that loads anything from a new address needs it added there.
+- When no database connection comes free, the API answers 503 with `Retry-After` (`isBusy` in `common/http.ts`).
+
+More: [testing](documentation/TESTING/README.md), [plan](documentation/IMPLEMENTATION_PLAN.md), [database](documentation/DATABASE/README.md), [API](documentation/API/README.md).

@@ -1,0 +1,115 @@
+import 'reflect-metadata';
+import { ConsoleLogger, Global, Module, type DynamicModule, type Type } from '@nestjs/common';
+import { APP_GUARD, NestFactory } from '@nestjs/core';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import helmet from 'helmet';
+import type { JWTVerifyGetKey } from 'jose';
+import { AccessGuard } from './access/access.guard.js';
+import { AdminAuthController } from './admin-auth/admin-auth.controller.js';
+import { FIREBASE_KEYS, FirebaseService, googleKeys } from './admin-auth/firebase.service.js';
+import { AuditService } from './audit/audit.service.js';
+import { BrandingController } from './branding/branding.controller.js';
+import { BrandingService } from './branding/branding.service.js';
+import { CampaignClock } from './campaigns/campaign-clock.service.js';
+import { CampaignsController } from './campaigns/campaigns.controller.js';
+import { CampaignsService } from './campaigns/campaigns.service.js';
+import { CollectionsController } from './collections/collections.controller.js';
+import { CollectionsService } from './collections/collections.service.js';
+import { CONFIG, type AppConfig } from './common/config.js';
+import { CryptoService } from './common/crypto.service.js';
+import { EnvelopeInterceptor, ErrorFilter, requestContext } from './common/http.js';
+import { RateLimitService } from './common/rate-limit.service.js';
+import { requireOwnOrigin } from './common/web.js';
+import { CustomerAuthController } from './customer-auth/customer-auth.controller.js';
+import { CustomerAuthService } from './customer-auth/customer-auth.service.js';
+import { createSmsSender, SMS_SENDER, type SmsSender } from './customer-auth/sms.js';
+import { DatabaseModule } from './database/database.module.js';
+import { DealersController } from './dealers/dealers.controller.js';
+import { FilesController } from './files/files.controller.js';
+import { IMAGE_TYPES } from './files/image.js';
+import { GiftsController } from './gifts/gifts.controller.js';
+import { HealthController } from './health/health.controller.js';
+import { InventoryController } from './inventory/inventory.controller.js';
+import { InventoryService } from './inventory/inventory.service.js';
+import { StockService } from './inventory/stock.service.js';
+import { PlayController } from './play/play.controller.js';
+import { PlayService } from './play/play.service.js';
+import { DashboardService } from './reports/dashboard.service.js';
+import { ReportsController } from './reports/reports.controller.js';
+import { ReportsService } from './reports/reports.service.js';
+import { SalesforceClient } from './salesforce/client.js';
+import { SalesforceController } from './salesforce/salesforce.controller.js';
+import { SalesforceService } from './salesforce/salesforce.service.js';
+import { SalesforceSync } from './salesforce/sync.service.js';
+import { UsersController } from './users/users.controller.js';
+import { UsersService } from './users/users.service.js';
+
+/** Tests replace the outside services with these. quiet leaves out start-up messages, for commands run by cron. */
+export interface Outside { quiet?: boolean; firebaseKeys?: JWTVerifyGetKey; sms?: SmsSender }
+
+@Global()
+@Module({})
+class CommonModule {
+  static with(config: AppConfig): DynamicModule {
+    const providers = [{ provide: CONFIG, useValue: config }, CryptoService, RateLimitService, AuditService, CampaignClock, StockService];
+    return { module: CommonModule, providers, exports: providers };
+  }
+}
+
+@Module({
+  controllers: [CustomerAuthController],
+  providers: [CustomerAuthService],
+})
+class CustomerAuthModule {
+  static with(sms: SmsSender): DynamicModule {
+    return { module: CustomerAuthModule, providers: [{ provide: SMS_SENDER, useValue: sms }] };
+  }
+}
+
+@Module({ controllers: [AdminAuthController], providers: [FirebaseService] })
+class AdminAuthModule {
+  static with(keys: JWTVerifyGetKey): DynamicModule {
+    return { module: AdminAuthModule, providers: [{ provide: FIREBASE_KEYS, useValue: keys }] };
+  }
+}
+
+@Module({
+  controllers: [UsersController, DealersController, FilesController, GiftsController, CampaignsController, BrandingController, InventoryController, CollectionsController, PlayController, SalesforceController, ReportsController],
+  providers: [UsersService, CampaignsService, BrandingService, InventoryService, CollectionsService, PlayService, SalesforceClient, SalesforceService, SalesforceSync, DashboardService, ReportsService],
+})
+class MainModule {}
+
+@Module({ controllers: [HealthController], providers: [{ provide: APP_GUARD, useClass: AccessGuard }] })
+class AppModule {
+  static with(config: AppConfig, extra: Type[], outside: Outside): DynamicModule {
+    return {
+      module: AppModule,
+      imports: [
+        CommonModule.with(config), DatabaseModule, MainModule,
+        CustomerAuthModule.with(outside.sms ?? createSmsSender(config.SMS_PROVIDER)),
+        AdminAuthModule.with(outside.firebaseKeys ?? googleKeys()),
+        ...extra,
+      ],
+    };
+  }
+}
+
+/** Builds the API without starting it. Tests pass extra modules. */
+export async function createApp(config: AppConfig, extra: Type[] = [], outside: Outside = {}): Promise<NestExpressApplication> {
+  const app = await NestFactory.create<NestExpressApplication>(AppModule.with(config, extra, outside), {
+    bodyParser: false,
+    logger: new ConsoleLogger({ json: config.NODE_ENV === 'production', logLevels: config.NODE_ENV === 'test' ? ['fatal'] : outside.quiet ? ['fatal', 'error'] : ['fatal', 'error', 'warn', 'log'] }),
+  });
+  app.set('trust proxy', config.TRUST_PROXY_HOPS);
+  app.use(requestContext);
+  app.use(helmet());
+  app.enableCors({ origin: [config.WEB_ORIGIN], credentials: true, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], maxAge: 600 });
+  app.use(requireOwnOrigin(config.WEB_ORIGIN));
+  app.useBodyParser('json', { limit: '100kb' });
+  app.useBodyParser('raw', { type: IMAGE_TYPES, limit: '1mb' });
+  app.setGlobalPrefix('api/v1');
+  app.useGlobalInterceptors(new EnvelopeInterceptor());
+  app.useGlobalFilters(new ErrorFilter());
+  app.enableShutdownHooks();
+  return app;
+}

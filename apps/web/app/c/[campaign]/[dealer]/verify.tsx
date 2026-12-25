@@ -1,0 +1,62 @@
+'use client';
+import type { OtpSent } from '@bigday/shared-types';
+import { otpSendSchema, otpVerifySchema } from '@bigday/validation';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Input, useForm } from '@/components/form';
+import { api } from '@/lib/api';
+import { codePending, keepPending, type Pending } from './pending';
+import { StepTitle } from './step-title';
+
+export function Verify({ campaign, dealer, onVerified, onBack }: { campaign: string; dealer: string; onVerified: () => Promise<void>; onBack: () => void }) {
+  const form = useForm();
+  const [mobile, setMobile] = useState('');
+  const [sent, setSent] = useState<Pending | null>(() => codePending(campaign, dealer));
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (!sent) return;
+    const count = () => setWait(Math.max(0, Math.ceil((sent.resendAt - Date.now()) / 1000)));
+    count();
+    const timer = setInterval(count, 1000);
+    return () => clearInterval(timer);
+  }, [sent]);
+
+  const send = (number: string) => form.run(async () => {
+    const reply = await api<OtpSent>('/auth/otp/send', { method: 'POST', body: { campaignCode: campaign, dealerCode: dealer, mobile: number } });
+    const next = { verificationId: reply.verificationId, last4: number.slice(-4), resendAt: Date.now() + reply.resendInSeconds * 1000, expiresAt: Date.now() + reply.expiresInSeconds * 1000 };
+    keepPending(campaign, dealer, next);
+    setMobile(number);
+    setSent(next);
+  });
+  function change() { keepPending(campaign, dealer, null); setSent(null); }
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    if (!sent) {
+      const input = form.check(otpSendSchema.pick({ mobile: true }), { mobile: data.get('mobile') });
+      if (input) void send(input.mobile);
+      return;
+    }
+    const body = form.check(otpVerifySchema, { verificationId: sent.verificationId, code: data.get('code') });
+    if (body) void form.run(async () => {
+      await api('/auth/otp/verify', { method: 'POST', body });
+      keepPending(campaign, dealer, null);
+      await onVerified();
+    });
+  }
+  return (
+    <form key={sent?.verificationId ?? 'mobile'} className="card stack" onSubmit={submit} noValidate>
+      <StepTitle>{sent ? 'Enter your code' : 'Your mobile number'}</StepTitle>
+      {sent
+        ? <Input form={form} name="code" id="code" label="6-digit code" hint={`Sent by SMS to the number ending ${sent.last4}.`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
+        : <Input form={form} name="mobile" type="tel" label="Mobile number" hint="We send you a code by SMS to check it." autoComplete="tel" maxLength={18} />}
+      <p className="error" role="alert">{form.failure}</p>
+      <button className="button big" disabled={form.busy}>{form.busy ? 'Please wait…' : sent ? 'Continue' : 'Send code'}</button>
+      {sent
+        ? <div className="links">
+            {mobile && <button type="button" className="link" disabled={form.busy || wait > 0} onClick={() => void send(mobile)}>{wait > 0 ? `Send a new code in ${wait} s` : 'Send a new code'}</button>}
+            <button type="button" className="link" disabled={form.busy} onClick={change}>Change number</button>
+          </div>
+        : <button type="button" className="link" onClick={onBack}>Back</button>}
+    </form>
+  );
+}

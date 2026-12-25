@@ -1,0 +1,30 @@
+import type { ApiResponse, ErrorCode, ImageRef } from '@bigday/shared-types';
+
+export class ApiError extends Error {
+  constructor(readonly code: ErrorCode | 'OFFLINE', message: string, readonly fields: Record<string, string> = {}) {
+    super(message);
+  }
+}
+
+export async function api<T>(path: string, options: { method?: 'GET' | 'POST' | 'PUT'; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
+  const { method = 'GET', body, signal } = options;
+  let reply: ApiResponse<T>;
+  try {
+    const response = await fetch(process.env.NEXT_PUBLIC_API_URL + path, {
+      method, credentials: 'include', signal: signal ?? null,
+      ...(body !== undefined && (body instanceof Blob
+        ? { body, headers: { 'Content-Type': body.type } }
+        : { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })),
+    });
+    reply = await response.json();
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    throw new ApiError('OFFLINE', 'Could not reach ARS Big Day. Check the internet connection and try again.');
+  }
+  if (!reply.success) throw new ApiError(reply.error.code, reply.error.message, reply.error.fields);
+  return reply.data;
+}
+
+export const messageOf = (error: unknown) => (error instanceof ApiError ? error.message : 'Something went wrong. Please try again.');
+
+export const imageUrl = (image: ImageRef) => process.env.NEXT_PUBLIC_API_URL + image.path;

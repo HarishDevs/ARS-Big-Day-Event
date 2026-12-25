@@ -1,0 +1,200 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { REPORTS, reportInfo, ROLES, type ReportCell, type ReportColumn, type ReportFile, type ReportKind, type ReportPage, type RoleCode, type SyncStatus } from '@bigday/shared-types';
+import { Prisma } from '@bigday/database';
+import { maskMobile, type reportExportSchema } from '@bigday/validation';
+import type { Request } from 'express';
+import type { z } from 'zod';
+import { dealerFilter, requireDealer, type AdminAccess } from '../access/access.js';
+import { AuditService } from '../audit/audit.service.js';
+import { AppError } from '../common/app-error.js';
+import { CONFIG, type AppConfig } from '../common/config.js';
+import { CryptoService } from '../common/crypto.service.js';
+import { dayOf, startOfDay } from '../common/days.js';
+import { slice } from '../common/list.js';
+import { DatabaseService } from '../database/database.module.js';
+import { InventoryService } from '../inventory/inventory.service.js';
+import { StockService } from '../inventory/stock.service.js';
+import { SalesforceService } from '../salesforce/salesforce.service.js';
+import { toCsv } from './csv.js';
+import { sqlScope, utc } from './sql.js';
+
+type Input = z.output<typeof reportExportSchema>;
+interface Query { page: number; pageSize: number; search: string; choice: string | undefined; campaignId?: string | undefined; dealerId?: string | undefined; created: { gte?: Date; lt: Date } }
+interface Found { rows: ReportCell[][]; total: number }
+const text = (label: string): ReportColumn => ({ label, type: 'text' });
+const num = (label: string): ReportColumn => ({ label, type: 'number' });
+const date = (label: string): ReportColumn => ({ label, type: 'date' });
+const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
+/** Keeps memory and file size within what shared hosting allows. */
+export const MAX_EXPORT = 20_000;
+const BATCH = 1000;
+
+@Injectable()
+export class ReportsService {
+  constructor(
+    private readonly database: DatabaseService, private readonly stock: StockService, private readonly inventory: InventoryService, private readonly salesforce: SalesforceService,
+    private readonly audit: AuditService, private readonly crypto: CryptoService, @Inject(CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  async page(kind: string, input: Input & { page: number; pageSize: number }, admin: AdminAccess): Promise<ReportPage> {
+    const { report, query } = this.prepare(kind, input, admin);
+    const { page, pageSize } = input;
+    await this.stock.expireDue();
+    const { rows, total } = await this.find(report, admin, { ...query, page, pageSize });
+    return { columns: this.columns(report, query), items: rows, total, page, pageSize };
+  }
+
+  async export(kind: string, input: Input, admin: AdminAccess, req: Request): Promise<ReportFile> {
+    const { report, query } = this.prepare(kind, input, admin);
+    await this.stock.expireDue();
+    const columns = this.columns(report, query);
+    const mobiles = !!reportInfo(report).mobiles;
+    const rows: ReportCell[][] = [];
+    for (let page = 1; ; page++) {
+      const found = await this.find(report, admin, { ...query, page, pageSize: BATCH });
+      if (found.total > MAX_EXPORT) throw new AppError('VALIDATION_FAILED', 422, `This is ${found.total.toLocaleString('en-IN')} lines. A file can hold ${MAX_EXPORT.toLocaleString('en-IN')}. Choose a shorter period or one campaign.`);
+      rows.push(...(mobiles ? await this.withFullMobiles(columns, found.rows) : found.rows));
+      if (found.rows.length < BATCH) break;
+    }
+    // The search text is left out, because it can be a customer's name.
+    const { search, ...filters } = input;
+    await this.audit.record(this.database.client, req, { action: 'report.export', entityType: 'report', entityId: report, ...(input.dealerId && { dealerId: input.dealerId }), actorUserId: admin.userId, after: { rows: rows.length, searched: !!search, ...(mobiles && { fullMobiles: true }), ...filters } as Prisma.InputJsonObject });
+    return { fileName: `big-day-${report}-${dayOf(new Date(), this.config.BUSINESS_TIMEZONE)}.csv`, rows: rows.length, content: toCsv(columns, rows, this.config.BUSINESS_TIMEZONE) };
+  }
+
+  /** Only for downloads. Takes rows this person may already see. Ten digits, because Excel would read +91 as a formula. */
+  private async withFullMobiles(columns: ReportColumn[], rows: ReportCell[][]): Promise<ReportCell[][]> {
+    const mobile = columns.findIndex(c => c.label === 'Mobile'), reference = columns.findIndex(c => c.label === 'Reference');
+    const found = await this.database.client.participation.findMany({ where: { reference: { in: rows.map(r => String(r[reference])) } }, select: { reference: true, customer: { select: { mobileEncrypted: true } } } });
+    const numbers = new Map(found.map(p => [p.reference, this.crypto.decrypt(p.customer.mobileEncrypted).slice(-10)]));
+    return rows.map(r => r.with(mobile, numbers.get(String(r[reference])) ?? r[mobile]!));
+  }
+
+  /** Checks that this person may see this report with these filters. */
+  private prepare(kind: string, input: Input, admin: AdminAccess): { report: ReportKind; query: Omit<Query, 'page' | 'pageSize'> } {
+    if (!Object.hasOwn(REPORTS, kind)) throw new AppError('NOT_FOUND', 404, 'Not found.');
+    const report = kind as ReportKind;
+    const info = reportInfo(report);
+    if (!admin.permissions.has(info.permission)) throw new AppError('FORBIDDEN', 403, 'You do not have access to this.');
+    if (input.dealerId) requireDealer(admin, input.dealerId);
+    const { from, to, search, campaignId, dealerId } = input;
+    if (from && to && from > to) throw new AppError('VALIDATION_FAILED', 422, 'The first date must not be after the last date.');
+    const options = Object.keys(info.choice?.options ?? {});
+    const choice = input.choice || (info.choice && !info.choice.all ? options[0] : undefined);
+    if (choice && !options.includes(choice)) throw new AppError('VALIDATION_FAILED', 422, 'Please choose from the list.');
+    const zone = this.config.BUSINESS_TIMEZONE;
+    // Without a last date it ends now, so that new customers do not shift the pages of a download.
+    return { report, query: { search, choice, campaignId, dealerId, created: { ...(from && { gte: startOfDay(from, zone) }), lt: to ? startOfDay(to, zone, 1) : new Date() } } };
+  }
+
+  private find(kind: ReportKind, admin: AdminAccess, q: Query): Promise<Found> {
+    switch (kind) {
+      case 'performance': return this.performance(admin, q);
+      case 'customers': return this.customers(admin, q);
+      case 'gifts': return this.gifts(admin, q);
+      case 'salesforce': return this.leads(admin, q);
+      case 'users': return this.users(q);
+      case 'audit': return this.log(q);
+    }
+  }
+
+  private columns(kind: ReportKind, { choice }: Pick<Query, 'choice'>): ReportColumn[] {
+    switch (kind) {
+      case 'performance': return [...(choice === 'dealer' ? [] : [text('Campaign'), text('Campaign code')]), ...(choice === 'campaign' ? [] : [text('Dealer'), text('Dealer code')]), num('Customers'), num('Spins'), num('Waiting'), num('Given'), num('Cancelled'), num('Not collected in time')];
+      case 'customers': return [text('Customer'), text('Mobile'), text('Reference'), text('Campaign'), text('Dealer'), date('Registered'), text('Customer type'), text('City'), text('Gift'), text('Gift status'), date('Won'), date('Closed'), text('Closed by'), text('Remarks')];
+      case 'gifts': return [text('Gift'), text('Gift code'), text('Campaign'), text('Dealer'), num('Total'), num('Available'), num('Reserved'), num('Given'), num('Used %')];
+      case 'salesforce': return [text('Customer'), text('Mobile'), text('Reference'), text('Campaign'), text('Dealer'), date('Registered'), text('Status'), num('Tries'), text('Salesforce Lead ID'), date('Sent'), text('Error')];
+      case 'users': return [text('User'), text('Status'), text('Roles'), date('Last sign-in'), num('Sign-ins'), num('Changes')];
+      case 'audit': return [date('When'), text('User'), text('Action'), text('Record'), text('Dealer'), text('Details')];
+    }
+  }
+
+  private scope(admin: AdminAccess, q: Query): { dealerId?: string | { in: string[] }; campaignId?: string } {
+    const dealerId = q.dealerId ?? dealerFilter(admin);
+    return { ...(dealerId && { dealerId }), ...(q.campaignId && { campaignId: q.campaignId }) };
+  }
+
+  /** Dealers and campaigns without any customers are listed too. */
+  private async performance(admin: AdminAccess, q: Query): Promise<Found> {
+    const db = this.database.client;
+    const like = `%${q.search.replace(/[\\%_]/g, '\\$&')}%`;
+    const from = Prisma.sql`FROM campaign_dealers cd JOIN campaigns c ON c.id = cd.campaign_id JOIN dealers d ON d.id = cd.dealer_id
+      LEFT JOIN participations p ON p.campaign_id = cd.campaign_id AND p.dealer_id = cd.dealer_id AND p.created_at < ${utc(q.created.lt)} ${q.created.gte ? Prisma.sql`AND p.created_at >= ${utc(q.created.gte)}` : Prisma.empty}
+      LEFT JOIN spin_results s ON s.participation_id = p.id LEFT JOIN gift_issuances g ON g.spin_result_id = s.id
+      WHERE ${sqlScope(this.scope(admin, q), 'cd')} AND (c.name LIKE ${like} OR c.code LIKE ${like} OR d.name LIKE ${like} OR d.code LIKE ${like})`;
+    const by = q.choice === 'campaign' ? Prisma.sql`c.id` : q.choice === 'dealer' ? Prisma.sql`d.id` : Prisma.sql`c.id, d.id`;
+    const { skip, take } = slice(q);
+    const rows = await db.$queryRaw<Record<string, unknown>[]>`
+      SELECT MIN(c.name) AS campaign, MIN(c.code) AS campaignCode, MIN(d.name) AS dealer, MIN(d.code) AS dealerCode, COUNT(p.id) AS customers, COUNT(s.id) AS spins,
+        COALESCE(SUM(g.status = 'RESERVED'), 0) AS waiting, COALESCE(SUM(g.status = 'ISSUED'), 0) AS given, COALESCE(SUM(g.status = 'CANCELLED'), 0) AS cancelled, COALESCE(SUM(g.status = 'EXPIRED'), 0) AS expired
+      ${from} GROUP BY ${by} ORDER BY customers DESC, campaign, dealer, ${by} LIMIT ${take} OFFSET ${skip}`;
+    const [count] = await db.$queryRaw<{ n: bigint }[]>`SELECT COUNT(DISTINCT ${by}) AS n ${from}`;
+    return {
+      total: Number(count!.n),
+      rows: rows.map(r => [...(q.choice === 'dealer' ? [] : [r.campaign as string, r.campaignCode as string]), ...(q.choice === 'campaign' ? [] : [r.dealer as string, r.dealerCode as string]), ...['customers', 'spins', 'waiting', 'given', 'cancelled', 'expired'].map(k => Number(r[k]))]),
+    };
+  }
+
+  private async customers(admin: AdminAccess, q: Query): Promise<Found> {
+    const { participation } = this.database.client;
+    const where: Prisma.ParticipationWhereInput = {
+      ...this.scope(admin, q), createdAt: q.created, ...(q.search && { OR: [{ reference: { contains: q.search } }, { lead: { customerName: { contains: q.search } } }] }),
+      ...(q.choice === 'NONE' ? { spinResult: { is: null } } : q.choice && { spinResult: { is: { issuance: { is: { status: q.choice as 'RESERVED' } } } } }),
+    };
+    const rows = await participation.findMany({
+      where, ...slice(q), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      include: {
+        lead: { select: { customerName: true, customerType: true, city: true } }, customer: { select: { name: true, mobileLast4: true } }, spinResult: { include: { issuance: { include: { closedBy: { select: { name: true } } } } } },
+        campaignDealer: { select: { campaign: { select: { name: true } }, dealer: { select: { name: true } } } },
+      },
+    });
+    const { options } = REPORTS.customers.choice;
+    return {
+      total: await participation.count({ where }),
+      rows: rows.map(({ lead, customer, spinResult: s, campaignDealer: { campaign, dealer }, ...p }) => [
+        lead?.customerName ?? customer.name, maskMobile(customer.mobileLast4), p.reference, campaign.name, dealer.name, iso(p.createdAt), lead?.customerType ?? null, lead?.city ?? null,
+        s?.giftName ?? null, options[s?.issuance?.status ?? 'NONE'], iso(s?.createdAt), iso(s?.issuance?.closedAt), s?.issuance?.closedBy?.name ?? null, s?.issuance?.remarks ?? null,
+      ]),
+    };
+  }
+
+  private async gifts(admin: AdminAccess, { choice, created: _, ...q }: Query): Promise<Found> {
+    const { items, total } = await this.inventory.list(admin, { ...q, stock: choice as 'IN' | 'OUT' | undefined });
+    return { total, rows: items.map(r => [r.gift.name, r.gift.code, r.campaign.name, r.dealer.name, r.total, r.available, r.reserved, r.issued, r.total ? Math.round(((r.reserved + r.issued) / r.total) * 100) : 0]) };
+  }
+
+  private async leads(admin: AdminAccess, { choice, ...q }: Query): Promise<Found> {
+    const { items, total } = await this.salesforce.leads(admin, { ...q, status: choice as SyncStatus | 'WAITING' | undefined });
+    const { options } = REPORTS.salesforce.choice;
+    return { total, rows: items.map(l => [l.customer, l.mobile, l.reference, l.campaign, l.dealer, l.registeredAt, options[l.status === 'SUCCESS' || l.status === 'FAILED' ? l.status : 'WAITING'], l.attempts, l.salesforceLeadId, l.syncedAt, l.status === 'SUCCESS' ? null : l.error]) };
+  }
+
+  private async users(q: Query): Promise<Found> {
+    const db = this.database.client;
+    const where: Prisma.UserWhereInput = q.search ? { name: { contains: q.search } } : {};
+    const users = await db.user.findMany({ where, ...slice(q), orderBy: [{ name: 'asc' }, { id: 'asc' }], include: { roles: { select: { role: { select: { code: true } } } } } });
+    const actions = await db.auditLog.groupBy({ by: ['actorUserId', 'action'], _count: true, where: { actorUserId: { in: users.map(u => u.id) }, createdAt: q.created } });
+    const sum = (id: string, wanted: (action: string) => boolean) => actions.filter(a => a.actorUserId === id && wanted(a.action)).reduce((n, a) => n + a._count, 0);
+    return {
+      total: await db.user.count({ where }),
+      rows: users.map(u => [u.name, u.status === 'ACTIVE' ? 'Active' : 'Inactive', u.roles.map(r => ROLES[r.role.code as RoleCode]).join(', '), iso(u.lastLoginAt), sum(u.id, a => a === 'auth.sign_in'), sum(u.id, a => !a.startsWith('auth.') && !a.startsWith('report.'))]),
+    };
+  }
+
+  private async log(q: Query): Promise<Found> {
+    const { auditLog } = this.database.client;
+    const where: Prisma.AuditLogWhereInput = { createdAt: q.created, ...(q.choice && { action: { startsWith: `${q.choice}.` } }), ...(q.search && { OR: [{ actor: { name: { contains: q.search } } }, { entityId: q.search }] }) };
+    const rows = await auditLog.findMany({ where, ...slice(q), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], include: { actor: { select: { name: true } }, dealer: { select: { name: true } } } });
+    return { total: await auditLog.count({ where }), rows: rows.map(r => [iso(r.createdAt), r.actor?.name ?? 'System', r.action, r.entityId ? `${r.entityType} ${r.entityId}` : r.entityType, r.dealer?.name ?? null, changes(r.before, r.after)]) };
+  }
+}
+
+const show = (value: unknown) => { const s = value === undefined || value === null ? 'none' : typeof value === 'string' ? value : JSON.stringify(value); return s.length > 120 ? `${s.slice(0, 119)}…` : s; };
+/** "status: ACTIVE → PAUSED". Values that stayed the same are left out. */
+export function changes(before: unknown, after: unknown): string {
+  const object = (v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? v as Record<string, unknown> : {});
+  const a = object(before), b = object(after);
+  const parts = [...new Set([...Object.keys(a), ...Object.keys(b)])].filter(k => JSON.stringify(a[k]) !== JSON.stringify(b[k])).map(k => (k in a && k in b ? `${k}: ${show(a[k])} → ${show(b[k])}` : k in a ? `${k} was ${show(a[k])}` : `${k}: ${show(b[k])}`));
+  const all = parts.join('; ');
+  return all.length > 900 ? `${all.slice(0, 899)}…` : all;
+}

@@ -1,0 +1,119 @@
+'use client';
+import type { BrandingValues, BrandingView, CampaignSummary, ImageRef, Page, Theme } from '@bigday/shared-types';
+import { brandingSchema } from '@bigday/validation';
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react';
+import { ImagePicker, Input, Toast, useForm } from '@/components/form';
+import { readableOn, WheelPreview } from '@/components/wheel-preview';
+import { api, imageUrl, messageOf } from '@/lib/api';
+
+const COLOURS = { primary: 'Main colour and buttons', secondary: 'Second colour and pointer', background: 'Page background', wheelA: 'Wheel colour 1', wheelB: 'Wheel colour 2', result: 'Winner screen background' } as const;
+const RADIUS: Record<Theme['buttons'], string> = { pill: '99px', rounded: '12px', square: '0' };
+const SAMPLE = ['Gift 1', 'Gift 2', 'Gift 3', 'Gift 4'].map(name => ({ id: name, name, image: null }));
+
+export default function BrandingPage() {
+  const [scope, setScope] = useState('');
+  const [campaigns, setCampaigns] = useState<CampaignSummary[]>([]);
+  const [view, setView] = useState<BrandingView | null>(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const clear = useCallback(() => setNotice(''), []);
+  const url = scope ? `/admin/branding/campaigns/${scope}` : '/admin/branding/default';
+  useEffect(() => {
+    const stop = new AbortController();
+    api<Page<CampaignSummary>>('/admin/campaigns?pageSize=100', { signal: stop.signal }).then(p => setCampaigns(p.items), e => { if (!stop.signal.aborted) setError(messageOf(e)); });
+    return () => stop.abort();
+  }, []);
+  useEffect(() => {
+    const stop = new AbortController();
+    setView(null);
+    api<BrandingView>(url, { signal: stop.signal }).then(v => { setView(v); setError(''); }, e => { if (!stop.signal.aborted) setError(messageOf(e)); });
+    return () => stop.abort();
+  }, [url]);
+  const campaign = campaigns.find(c => c.id === scope);
+  return (
+    <>
+      <h1>Branding</h1>
+      <label className="field narrow">Edit the look of
+        <select value={scope} onChange={e => { setScope(e.target.value); setNotice(''); }}>
+          <option value="">All campaigns (default)</option>
+          {campaigns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </label>
+      <Toast message={notice} onDone={clear} />
+      <p className="error" role="alert">{error}</p>
+      {!view && !error && <p role="status">Loading…</p>}
+      {view && <BrandingForm key={url} url={url} view={view} campaign={campaign} onSaved={v => { setView(v); setNotice('Branding saved.'); }} />}
+    </>
+  );
+}
+
+function BrandingForm({ url, view, campaign, onSaved }: { url: string; view: BrandingView; campaign: CampaignSummary | undefined; onSaved: (view: BrandingView) => void }) {
+  const form = useForm();
+  const [own, setOwn] = useState<BrandingValues>(view.own);
+  const closed = campaign?.status === 'COMPLETED' || campaign?.status === 'ARCHIVED';
+  const [welcome, setWelcome] = useState(view.own.welcomeMessage);
+  const { fallback } = view;
+  const theme = { ...fallback.theme, ...own.theme } as Theme;
+  const setTheme = (key: keyof Theme, value: string | undefined) => setOwn(o => { const next = { ...o.theme, [key]: value }; if (value === undefined) delete next[key]; return { ...o, theme: next as Partial<Theme> }; });
+
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const data = Object.fromEntries(new FormData(event.currentTarget));
+    const body = form.check(brandingSchema, { ...data, theme: own.theme, companyLogoId: own.companyLogo?.id ?? null, campaignLogoId: own.campaignLogo?.id ?? null, bannerId: own.banner?.id ?? null });
+    if (body) void form.run(async () => { const saved = await api<BrandingView>(url, { method: 'PUT', body }); setOwn(saved.own); onSaved(saved); });
+  }
+  const image = (key: 'companyLogo' | 'campaignLogo' | 'banner', label: string, maxSide: number) =>
+    <ImagePicker label={label} value={own[key]} maxSide={maxSide} onChange={(v: ImageRef | null) => setOwn(o => ({ ...o, [key]: v }))} error={form.errors[`${key}Id`]} />;
+  return (
+    <div className="branding-layout">
+      <form className="panel" onSubmit={submit} noValidate aria-label="Branding"
+        onInput={e => { const box = e.target as HTMLTextAreaElement; if (box.name === 'welcomeMessage') setWelcome(box.value); }}>
+        <fieldset className="plain" disabled={closed}>
+          {closed && <p>This campaign is finished and can no longer be changed.</p>}
+          {campaign && <p>Anything you leave empty follows the default look.</p>}
+          {image('companyLogo', 'Company logo', 800)}
+          {image('campaignLogo', 'Campaign logo', 800)}
+          {image('banner', 'Banner', 2000)}
+          <fieldset>
+            <legend>Colours</legend>
+            {(Object.keys(COLOURS) as (keyof typeof COLOURS)[]).map(key => (
+              <div key={key} className="check">
+                <input type="color" id={`colour-${key}`} value={theme[key]} onChange={e => setTheme(key, e.target.value)} />
+                <label htmlFor={`colour-${key}`}>{COLOURS[key]}</label>
+                {own.theme[key] !== undefined && <button type="button" className="link push" aria-label={`Use the default: ${COLOURS[key]}`} onClick={() => setTheme(key, undefined)}>Use default</button>}
+              </div>
+            ))}
+          </fieldset>
+          <label className="field">Button shape
+            <select value={own.theme.buttons ?? ''} onChange={e => setTheme('buttons', e.target.value || undefined)}>
+              <option value="">Default</option><option value="pill">Fully rounded</option><option value="rounded">Slightly rounded</option><option value="square">Square</option>
+            </select>
+          </label>
+          <Input form={form} name="welcomeMessage" label="Welcome message" defaultValue={view.own.welcomeMessage ?? ''} maxLength={500} long />
+          <Input form={form} name="instructions" label="How to take part" defaultValue={view.own.instructions ?? ''} maxLength={5000} long />
+          {campaign && <Input form={form} name="termsAndConditions" label="Terms and conditions" defaultValue={view.termsAndConditions ?? ''} maxLength={20000} long />}
+          <p className="error" role="alert">{form.failure}</p>
+          {!closed && <div className="dialog-actions"><button className="button" disabled={form.busy}>{form.busy ? 'Saving…' : 'Save branding'}</button></div>}
+        </fieldset>
+      </form>
+      <Preview theme={theme} name={campaign?.name ?? 'Campaign name'} logo={own.companyLogo ?? fallback.companyLogo} campaignLogo={own.campaignLogo ?? fallback.campaignLogo} banner={own.banner ?? fallback.banner} welcome={welcome?.trim() || fallback.welcomeMessage} />
+    </div>
+  );
+}
+
+function Preview({ theme, name, logo, campaignLogo, banner, welcome }: { theme: Theme; name: string; logo: ImageRef | null; campaignLogo: ImageRef | null; banner: ImageRef | null; welcome: string | null }) {
+  const style = { background: theme.background, color: readableOn(theme.background), '--preview': theme.primary, '--on-preview': readableOn(theme.primary), '--preview-radius': RADIUS[theme.buttons] } as CSSProperties;
+  return (
+    <section className="preview" aria-label="Preview" style={style}>
+      <small>Preview</small>
+      <img className="logo" src={logo ? imageUrl(logo) : '/brand/ars-green-steel.png'} alt="Company logo" />
+      {banner && <img src={imageUrl(banner)} alt="Banner" />}
+      {campaignLogo && <img className="logo" src={imageUrl(campaignLogo)} alt="Campaign logo" />}
+      <h2>{name}</h2>
+      {welcome && <p>{welcome}</p>}
+      <span className="sample-button">Take part</span>
+      <WheelPreview gifts={SAMPLE} theme={theme} />
+      <div className="result" style={{ background: theme.result, color: readableOn(theme.result) }}><b>You won: Gift 1</b></div>
+    </section>
+  );
+}

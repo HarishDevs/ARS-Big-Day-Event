@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+packages/database/src/generated/
+.env
+.env.*
+!.env.example
+*.log
+uploads/
+backups/
+.dev/
+*-debug.log
+firebase-debug.log

@@ -1,0 +1,61 @@
+'use client';
+import type { Gift } from '@bigday/shared-types';
+import { giftCreateSchema, giftUpdateSchema } from '@bigday/validation';
+import { useState } from 'react';
+import { Dialog, ImagePicker, Input, StatusSelect, useForm } from '@/components/form';
+import { ACTIVE_OPTIONS, Badge, Filter, Results, Search, useList } from '@/components/list';
+import { api, imageUrl } from '@/lib/api';
+import { useAdmin } from '../layout';
+
+export default function GiftsPage() {
+  const manage = useAdmin().permissions.includes('gifts.manage');
+  const list = useList<Gift>('/admin/gifts', { search: '', status: '' });
+  const [editing, setEditing] = useState<Gift | 'new' | null>(null);
+  const [notice, setNotice] = useState('');
+  return (
+    <>
+      <div className="title-row"><h1>Gifts</h1>{manage && <button className="button" type="button" onClick={() => setEditing('new')}>Add gift</button>}</div>
+      <div className="filters">
+        <Search list={list} placeholder="Name, code or category" />
+        <Filter list={list} name="status" label="Status" all="All" options={ACTIVE_OPTIONS} />
+      </div>
+      <p role="status" className="status">{notice}</p>
+      <Results list={list} label="Gifts" columns={['Name', 'Code', 'Category', 'Status']} empty="No gifts match." row={g => (
+        <tr key={g.id}>
+          <th scope="row"><span className="with-thumb"><span className="thumb">{g.image && <img src={imageUrl(g.image)} alt="" loading="lazy" />}</span>{g.name}</span></th>
+          <td data-label="Code">{g.code}</td>
+          <td data-label="Category">{g.category ?? '–'}</td>
+          <td data-label="Status"><Badge status={g.status} /></td>
+          <td>{manage && <button type="button" className="link" aria-label={`Edit ${g.name}`} onClick={() => setEditing(g)}>Edit</button>}</td>
+        </tr>
+      )} />
+      {editing && <GiftDialog gift={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={message => { setEditing(null); setNotice(message); list.reload(); }} />}
+    </>
+  );
+}
+
+function GiftDialog({ gift, onClose, onSaved }: { gift: Gift | null; onClose: () => void; onSaved: (message: string) => void }) {
+  const form = useForm();
+  const [image, setImage] = useState(gift?.image ?? null);
+  function submit(data: FormData) {
+    const body = form.check(gift ? giftUpdateSchema : giftCreateSchema, { ...Object.fromEntries(data), imageId: image?.id ?? null });
+    if (body) void form.run(async () => {
+      await api(gift ? `/admin/gifts/${gift.id}` : '/admin/gifts', { method: gift ? 'PUT' : 'POST', body });
+      onSaved(gift ? 'Gift updated.' : 'Gift added.');
+    });
+  }
+  return (
+    <Dialog title={gift ? `Edit ${gift.name}` : 'Add gift'} form={form} onSubmit={submit} onClose={onClose}>
+      <Input form={form} name="name" label="Gift name" defaultValue={gift?.name} maxLength={120} autoFocus />
+      {gift ? <p>Code: <b>{gift.code}</b></p> : <Input form={form} name="code" label="Code" hint="A short name of your own, such as MIXER-01. It cannot be changed later." maxLength={40} />}
+      <ImagePicker label="Picture" value={image} onChange={setImage} error={form.errors.imageId} />
+        <Input form={form} name="category" label="Category (optional)" defaultValue={gift?.category ?? ''} maxLength={80} />
+        <Input form={form} name="description" label="Description (optional)" long defaultValue={gift?.description ?? ''} maxLength={500} />
+        <div className="pair">
+          <Input form={form} name="sku" label="SKU (optional)" defaultValue={gift?.sku ?? ''} maxLength={80} />
+          <Input form={form} name="externalReference" label="Other reference (optional)" defaultValue={gift?.externalReference ?? ''} maxLength={120} />
+        </div>
+        <StatusSelect value={gift?.status ?? 'ACTIVE'} />
+    </Dialog>
+  );
+}

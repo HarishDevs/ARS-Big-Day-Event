@@ -1,0 +1,19 @@
+# Local development only. Production uses the MySQL server that comes with cPanel.
+name: ars-big-day
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: ars-big-day-mysql-dev
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DEV_MYSQL_ROOT_PASSWORD:?set in .env}
+      MYSQL_DATABASE: bigday_dev
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]
+    ports: ["127.0.0.1:3310:3306"]
+    volumes: ["bigday_mysql_dev:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 2s
+      timeout: 3s
+      retries: 40
+volumes:
+  bigday_mysql_dev:
