@@ -23,7 +23,7 @@ Last updated: 2026-12-25
 - Phase 8 (Testing and hardening) is complete locally: 134 tests, a browser test and a load test. See the [testing guide](documentation/TESTING/README.md). Speed on GoDaddy is not measured.
 - Next: Phase 9 (Production deployment). It needs Q1, Q2, Q3 and Q6.
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
-- Nothing is deployed. The folder is a Git repository, branch `main`. Not pushed to GitHub yet (Q13).
+- Nothing is deployed. The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
 ## Open questions
 
@@ -40,7 +40,6 @@ Last updated: 2026-12-25
 | Q8 | Is P18 right for QR codes, and who prints them? | Printing |
 | Q9 | Approved wording for the consent line and "How your details are used". The current text is Claude's draft. | Going live |
 | Q12 | How long to keep used SMS codes and ended customer sessions? They hold encrypted mobile numbers and are never deleted now. | Going live |
-| Q13 | GitHub: the chosen repository is public and the account on this computer can only read it. Make it private, and give the account write access? | Pushing the code |
 | Q7 | Campaign dates, dealers, gifts, quantities, terms | Phase 5 content |
 
 ## Log
@@ -56,3 +55,4 @@ Last updated: 2026-12-25
 - 2026-12-25: The user chose full mobile numbers in downloads (D17).
 - 2026-12-25: Completed Phase 8 locally. Added a content security policy to the website and a "very busy" reply when the database cannot keep up.
 - 2026-12-25: The user asked to put the project on GitHub. Checked the files for secrets and committed them locally.
+- 2026-12-25: The user chose to push to the public GitHub repository (D18).

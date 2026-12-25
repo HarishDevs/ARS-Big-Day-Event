@@ -24,6 +24,7 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D15 | 2026-12-25 | Branding Admins may set how the winner is chosen and each gift's chance. Replaces the spec's rule that they must not change winning logic. |
 | D16 | 2026-12-25 | Coordinators manage their own dealers. Central and Dealer Coordinators both add and count stock; only Central moves stock between dealers. |
 | D17 | 2026-12-25 | Downloaded reports show full mobile numbers. Replaces P27. Lists on screen stay masked, as the spec asks. |
+| D18 | 2026-12-25 | The code is kept in the public GitHub repository `HarishDevs/ARS-Big-Day-Event`. |
 
 ## Defaults awaiting confirmation
 
