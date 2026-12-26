@@ -164,7 +164,7 @@ Not done or not verified:
 
 ## Phase 9
 
-**Live, not complete.** Version 0.10.4 runs at `https://bigday.arssteels.net` since 2026-12-26 and passes the smoke test. Signing in and a test campaign there are still to do.
+**Live, not complete.** Version 0.11.0 runs at `https://bigday.arssteels.net` since 2026-12-26 and passes the smoke test. Admin sign-in with Google works there. A real SMS and WhatsApp code and a test campaign are still to do.
 
 The first plan was cPanel (commit `a9a58f2`). On 2026-12-26 the hosting turned out to be GoDaddy's Node.js Hosting, so this was changed.
 
