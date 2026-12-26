@@ -1,6 +1,6 @@
 # Security audit, 2026-12-26
 
-No way was found to get in, to see another dealer's data or to change the winner. One small weakness is open: BUG-011.
+No way was found to get in, to see another dealer's data or to change the winner. One small weakness remains, accepted by the owner: BUG-011.
 
 | Checked | Result | Where |
 |---|---|---|
@@ -24,7 +24,7 @@ No way was found to get in, to see another dealer's data or to change the winner
 
 ## Open
 
-- **BUG-011:** whether a number is an admin's can be guessed from the reply time, or from an error while the gateway is down. Needs a decision.
+- **BUG-011:** whether a number is an admin's can be guessed from the reply time, or from an error while the gateway is down. The owner chose to leave it (D31).
 - **`TRUST_PROXY_HOPS`** must be 1 on the live site. If it is not, all visitors share one limit. Not confirmed.
 - **The SmartPing password** was shared in chat. Whether it was changed is not confirmed.
 - **Firebase project shared with other systems:** anyone can make an account there. Big Day checks its own user list; whether the others do is not known (Q2).

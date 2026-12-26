@@ -167,7 +167,7 @@ Not done or not verified:
 Asked for by the user after Phase 9 went live. Reports: [final report](TESTING/reports/FINAL_QA_REPORT.md) and the others beside it.
 
 - A Playwright suite in Chromium, Firefox and WebKit, on seven screen sizes.
-- 13 bugs fixed in version 0.15.0, each with a test. One weakness is open and needs a decision (BUG-011).
+- 13 bugs fixed in version 0.15.0, each with a test. One small weakness stays, by the user's decision (BUG-011, D31).
 - Not tested: the live site, real SMS, WhatsApp, Google, Firebase and Salesforce, and real phones.
 
 ## Phase 9

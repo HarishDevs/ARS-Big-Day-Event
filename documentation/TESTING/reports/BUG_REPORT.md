@@ -1,6 +1,6 @@
 # Bugs found in the audit of 2026-12-26
 
-Thirteen bugs were proven and fixed in the source. Each has a test that was seen to fail on the old code and passes now; BUG-010 was measured under load before and after. One weakness is still open.
+Thirteen bugs were proven and fixed in the source. Each has a test that was seen to fail on the old code and passes now; BUG-010 was measured under load before and after. One weakness was accepted by the owner (D31).
 
 Severity: P0 critical, P1 high, P2 medium, P3 low, P4 cosmetic. "How to see it" is on version 0.14.0.
 
@@ -16,7 +16,7 @@ Severity: P0 critical, P1 high, P2 medium, P3 low, P4 cosmetic. "How to see it" 
 | BUG-008 | P3 | Every admin page | Fixed |
 | BUG-009 | P4 | Every admin page | Fixed |
 | BUG-010 | P1 | Admin sign-in; the same gap in ten other places | Fixed |
-| BUG-011 | P3 | Asking for an admin code | **Open:** needs a decision |
+| BUG-011 | P3 | Asking for an admin code | Accepted by the owner, not fixed |
 | BUG-012 | P4 | Stock forms | Fixed |
 | BUG-013 | P4 | Customer steps | Fixed |
 | BUG-014 | P4 | Every page, in Firefox | Fixed |
@@ -84,7 +84,7 @@ Severity: P0 critical, P1 high, P2 medium, P3 low, P4 cosmetic. "How to see it" 
 - **Fix:** the existing `retryDeadlock` now covers them all. They only touch the database and are undone completely first, so repeating is safe.
 - **Test:** `regression/bugs.spec.ts` signs in 120 people. The same load after the fix: 265 of 265.
 
-## BUG-011 (open): a patient stranger can find out whether a number belongs to an admin
+## BUG-011 (accepted on 2026-12-26, D31): a patient stranger can find out whether a number belongs to an admin
 
 - **Route:** `POST /admin/auth/otp/send`.
 - **What happens:** the words are the same for every number, but for a real admin the reply waits for the SMS gateway, so it is slower. If the gateway fails, only a real admin's number gives an error.

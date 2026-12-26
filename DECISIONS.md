@@ -37,6 +37,7 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D28 | 2026-12-26 | SMS codes go to SmartPing through a small relay file on the user's cPanel, because SmartPing does not answer the hosting server. Remove it if SmartPing allows that server. |
 | D29 | 2026-12-26 | Staff see full mobile numbers on screen, not only in downloads. Replaces the spec's masking rule and the last sentence of D17. In the database numbers stay encrypted, with a hash to find repeats; the user considered removing both and chose to keep them. |
 | D30 | 2026-12-26 | The whole website gets a new, professional design: customer pages and admin site. The user asked for it; the choices in it are P35. |
+| D31 | 2026-12-26 | BUG-011 stays as it is: the reply time, or an error while the SMS gateway is down, can show whether a number is an admin's. In return, admins are told when their code could not be sent. |
 
 ## Defaults awaiting confirmation
 

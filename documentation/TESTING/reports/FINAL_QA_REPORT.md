@@ -4,7 +4,7 @@ Version 0.15.0. Details: [bugs](BUG_REPORT.md), [coverage](TEST_COVERAGE_REPORT.
 
 ## Summary
 
-- **14 problems found: 13 fixed, 1 open** (low severity, needs a decision).
+- **14 problems found: 13 fixed, 1 not fixed** (low severity, accepted by the owner).
 - 258 test runs in the final run: 257 passed, 1 failed because this computer stalled. It passed 5 of 5 times when repeated.
 - No way was found into the app, to another dealer's data, or to a chosen gift.
 - **Not ready to be called production-ready yet:** some checks can only be done on the live site or by the owner. They are listed below.
@@ -46,6 +46,6 @@ The runs of the Playwright suite. API and database tests (166, all passed) come 
 | Backups of the live database (Q13) | Owner, with GoDaddy | Open |
 | Start with an empty database (Q14) | Owner | Open |
 | Approved consent and privacy wording (Q9) | Owner | Open |
-| Decision on BUG-011 | Owner | Open |
+| Decision on BUG-011 | Owner | Done: left as it is (D31) |
 
 No database change was needed for any fix, so going back to 0.14.0 is safe.

@@ -21,7 +21,7 @@ Last updated: 2026-12-26
 - Phase 6 (Salesforce) is built and tested locally against a stand-in. Nothing has been sent to the real Salesforce. To complete it: Q6.
 - Phase 7 (Dashboards and reports) is complete locally: a home page per role, six reports with Excel downloads, and the audit log.
 - Phase 8 (Testing and hardening) is complete locally: automated tests, a browser test and a load test. See the [testing guide](documentation/TESTING/README.md). Speed on GoDaddy is not measured.
-- Full audit on 2026-12-26 with Playwright: 13 bugs fixed, 1 weakness open (Q16). See the [final report](documentation/TESTING/reports/FINAL_QA_REPORT.md).
+- Full audit on 2026-12-26 with Playwright: 13 bugs fixed, 1 small weakness accepted (D31). See the [final report](documentation/TESTING/reports/FINAL_QA_REPORT.md).
 - Phase 9 (Production deployment): version 0.12.0 is live (0.15.0 is on the branch `live`, waiting to be pulled; it includes 0.13.0 and 0.14.0) at `https://bigday.arssteels.net` since 2026-12-26, on GoDaddy Node.js Hosting (D20), pulled from the branch `live` (D23, D24). The smoke test passes. The Super Admin can sign in. A test campaign worked. Not confirmed there yet: `TRUST_PROXY_HOPS`. Before the first real campaign: Q7, Q9, Q13, Q14. Steps: [guide](documentation/DEPLOYMENT/GODADDY.md), section 3. There is no staging (D22).
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
@@ -44,7 +44,6 @@ Last updated: 2026-12-26
 | Q12 | How long to keep used SMS codes and ended customer sessions? They hold encrypted mobile numbers and are never deleted now. | Going live |
 | Q13 | Does GoDaddy back up the managed MySQL database, and how is it restored? If not, the app needs a backup of its own ([details](documentation/DEPLOYMENT/BACKUP.md)). | Going live |
 | Q14 | After testing on the live site: start with a new, empty database before the first real campaign? Test entries cannot be deleted. | Going live |
-| Q16 | A stranger can tell from the reply time, or from an error while the SMS gateway is down, whether a number is an admin's (BUG-011). The sure fix is to answer before the SMS is sent; admins are then not told when it could not be sent. Do that, or leave it? | Security, low |
 | Q7 | Campaign dates, dealers, gifts, quantities, terms | Phase 5 content |
 
 ## Log
@@ -94,3 +93,4 @@ Last updated: 2026-12-26
 - 2026-12-26: The user first asked to remove the hashing of mobile numbers, then chose to show full numbers on screen and keep the stored numbers protected (D29). Version 0.13.0. Corrected the privacy text.
 - 2026-12-26: The user asked for a complete, professional redesign (D30). Redesigned the customer pages, admin site, sign-in and QR posters, version 0.14.0. Checked on phone and desktop, with a pale brand colour and Tamil text.
 - 2026-12-26: The user asked for a complete audit with Playwright. Built the suite, found 14 problems and fixed 13, among them admin sign-ins that failed when several came at once, and a space in a stock count that set the stock to 0. Version 0.15.0. The live site was not tested.
+- 2026-12-26: Version 0.15.0 is on GitHub, not yet pulled on GoDaddy. The user chose to leave BUG-011 as it is (D31).

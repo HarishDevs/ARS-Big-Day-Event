@@ -81,7 +81,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - Give every route `@Public()`, `@CustomerOnly()`, `@AnyAdmin()` or `@RequirePermission()`. Without one it refuses everybody.
 - Limit dealer data with `dealerFilter` and `requireDealer`. Never trust a dealer ID from a request.
 - Record admin changes with `AuditService` in the same transaction.
-- Admin and customer codes share the gateway only. Never mix their tables (`admin_codes`, `otp_verifications`), limits or sessions, and never let a reply show whether a number is an admin's.
+- Admin and customer codes share the gateway only. Never mix their tables (`admin_codes`, `otp_verifications`), limits or sessions, and never let a reply's text show whether a number is an admin's. The reply time, and the error when a code could not be sent, may (D31).
 - Log a gateway failure only through `smsFailure`: replies may hold the number or the code.
 - From Firebase, accept only `phone` and `google.com` with a verified address. Email with a password is also on in that project, and anyone can make such an account.
 - The relay takes a number and a code only, holds the approved text itself, and stores nothing. Keep it so: its address is public.
