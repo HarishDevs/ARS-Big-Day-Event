@@ -46,12 +46,20 @@ That address exists in cPanel and points to the cPanel server. It has to point t
 
 ## 4. From testing to the first real campaign
 
-Test entries cannot be deleted in the app: they stay in the reports, use up stock, and block those mobile numbers in that campaign.
+Test entries stay in the reports, use up stock, and block those mobile numbers in that campaign, until a Super Admin deletes them.
 
-1. While testing, leave the three `SALESFORCE_` settings empty, or test leads go to the sales team.
-2. When testing is finished, give the app a **new, empty database** and set `FIRST_ADMIN_NAME` and `FIRST_ADMIN_MOBILE` again. The app sets everything up from the beginning. How GoDaddy replaces a database is not known yet.
+1. While testing, leave the Salesforce connection empty, or test leads go to the sales team.
+2. When testing is finished, sign in as Super Admin and delete the test campaign (on its page), then test dealers, gifts and users (in their lists). Its customers, spins and stock go with the campaign. The audit log stays.
 3. Enter the real dealers, gifts and campaign, then connect Salesforce.
-4. **Never do step 2 once real customers have taken part.**
+4. **A deletion cannot be undone.** Once real customers have taken part, download the reports first.
+
+## Settings
+
+A Super Admin changes sign-in, code limits, SMS, WhatsApp, Google, Salesforce and the customers' texts under **Settings** in the admin site. That needs no new version and no restart. A value saved there comes before the one on the hosting page.
+
+The hosting page keeps: the database, `MOBILE_HASH_KEY`, `MOBILE_ENCRYPTION_KEY`, `WEB_ORIGIN` and `TRUST_PROXY_HOPS`. Never change the two keys: stored numbers and saved passwords could no longer be read.
+
+**Nobody can sign in after a change?** Set `IGNORE_SAVED_SETTINGS=true` on the hosting page and start the app again. It then uses the hosting page's values. Sign in, correct the settings, remove that line and start again.
 
 ## SMS through cPanel
 
@@ -61,7 +69,7 @@ SmartPing does not answer the hosting server, but it answers Singapore, where th
 2. Open https://arssteels.net/bigday-sms.php. It must say `SmartPing: answers this server`. If not, stop: the relay will not help.
 3. Type the SmartPing password in `bigday-sms-settings.php`, between the quotes. Upload it to the **home folder, above `public_html`**, and set its permissions to 0600. Then delete the copy with the password from this computer.
 4. Open the address again. It must say `Settings file: complete`.
-5. On the hosting page set `SMS_PROVIDER=relay`, `SMS_RELAY_URL` and `SMS_RELAY_KEY` from `bigday.env`, and remove every `SMARTPING_` setting. Version 0.12.0 or later must be there first: older ones refuse to start with `relay`.
+5. Under Settings in the admin site, or on the hosting page, set `SMS_PROVIDER=relay`, `SMS_RELAY_URL` and `SMS_RELAY_KEY` from `bigday.env`, and remove every `SMARTPING_` setting. Version 0.12.0 or later must be there first: older ones refuse to start with `relay`.
 6. Publish, then ask for a code by SMS.
 
 To change the password later, change it in the settings file only. To stop using the relay, set `SMS_PROVIDER=smartping` with the `SMARTPING_` settings, and delete both files.

@@ -8,7 +8,7 @@ import { Privacy, StepTitle, Terms } from './step-title';
 
 const AUTOFILL: Record<string, string> = { city: 'address-level2', email: 'email' };
 
-export function Register({ page: { campaign }, onDone, onExpired }: { page: PlayPage; onDone: (state: PlayState) => void; onExpired: () => void }) {
+export function Register({ page: { campaign, texts }, onDone, onExpired }: { page: PlayPage; onDone: (state: PlayState) => void; onExpired: () => void }) {
   const form = useForm();
   const fields = campaign.registrationFields;
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -30,11 +30,11 @@ export function Register({ page: { campaign }, onDone, onExpired }: { page: Play
         ? <Choice key={f.key} field={f} form={form} />
         : <Input key={f.key} form={form} name={f.key} label={f.required ? f.label : `${f.label} (optional)`} long={f.type === 'longtext'} maxLength={f.type === 'longtext' ? 1000 : 120} autoComplete={AUTOFILL[f.key] ?? 'off'} />))}
       <div className="field">
-        <label className="check"><input type="checkbox" name="consent" aria-invalid={!!form.errors.consent} aria-describedby="consent-error" /><span>I accept the terms and conditions, and that ARS Green Steel may contact me about my enquiry.</span></label>
+        <label className="check"><input type="checkbox" name="consent" aria-invalid={!!form.errors.consent} aria-describedby="consent-error" /><span>{texts.consent}</span></label>
         <span id="consent-error" className="error">{form.errors.consent}</span>
       </div>
       <Terms text={campaign.termsAndConditions} />
-      <Privacy />
+      <Privacy text={texts.privacy} />
       <p className="error" role="alert">{form.failure}</p>
       <button className="button big" disabled={form.busy}>{form.busy ? 'Please wait…' : 'Continue to the wheel'}</button>
     </form>

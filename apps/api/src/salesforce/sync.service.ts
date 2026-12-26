@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { SyncRun } from '@bigday/shared-types';
-import type { SalesforceSyncOutbox } from '@bigday/database';
+import type { Prisma, SalesforceSyncOutbox } from '@bigday/database';
 import { CONFIG, type AppConfig } from '../common/config.js';
 import { CryptoService } from '../common/crypto.service.js';
 import { DatabaseService } from '../database/database.module.js';
@@ -74,12 +74,14 @@ export class SalesforceSync {
   private async send(connection: SalesforceConnection, job: { id: string; leadId: string; attempts: number; lock: string }, { settings, lengths }: StoredSettings): Promise<SalesforceError | null> {
     const db = this.database.client;
     const mine = { id: job.id, lockedBy: job.lock };
-    const lead = await db.customerLead.findUniqueOrThrow({ where: { id: job.leadId }, include: leadInclude });
+    const lead = await db.customerLead.findUnique({ where: { id: job.leadId }, include: leadInclude });
+    // Deleted since it was claimed.
+    if (!lead) return null;
     const mobile = this.crypto.decrypt(lead.participation.customer.mobileEncrypted);
     const free = { lockedAt: null, lockedBy: null };
     try {
       const salesforceLeadId = await connection.upsertLead(settings.externalIdField!, lead.participation.reference, buildLead(lead, mobile, settings, lengths, this.config.BUSINESS_TIMEZONE));
-      await db.salesforceSyncLog.create({ data: { outboxId: job.id, attempt: job.attempts, status: 'SUCCESS' } });
+      await this.log({ outboxId: job.id, attempt: job.attempts, status: 'SUCCESS' });
       const done = { ...free, salesforceLeadId, lastError: null, syncedAt: new Date() };
       const { count } = await db.salesforceSyncOutbox.updateMany({ where: { ...mine, resend: false }, data: { ...done, status: 'SUCCESS' } });
       // The customer spun while the lead was on its way.
@@ -90,10 +92,15 @@ export class SalesforceSync {
       const status = error.effect === 'final' || job.attempts >= settings.maxAttempts ? 'FAILED' : 'RETRY_SCHEDULED';
       const personal = [mobile, mobile.slice(-10), lead.customerName, lead.city, ...Object.values((lead.extraFields ?? {}) as Record<string, string>)];
       const message = withoutPersonal(error.message, personal);
-      await db.salesforceSyncLog.create({ data: { outboxId: job.id, attempt: job.attempts, status, httpStatus: error.http, errorCode: error.code, errorMessage: message } });
+      await this.log({ outboxId: job.id, attempt: job.attempts, status, httpStatus: error.http, errorCode: error.code, errorMessage: message });
       await db.salesforceSyncOutbox.updateMany({ where: mine, data: { ...free, status, lastError: `${error.code}: ${message}`, nextAttemptAt: new Date(Date.now() + waitAfter(job.attempts)) } });
       return new SalesforceError(error.code, message, error.effect, error.http);
     }
+  }
+
+  /** The customer may have been deleted while the lead was on its way. There is nothing left to write to then. */
+  private async log(data: Prisma.SalesforceSyncLogUncheckedCreateInput): Promise<void> {
+    try { await this.database.client.salesforceSyncLog.create({ data }); } catch (error) { if ((error as { code?: string }).code !== 'P2003') throw error; }
   }
 }
 

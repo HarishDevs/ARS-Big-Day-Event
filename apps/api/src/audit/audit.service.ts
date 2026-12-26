@@ -4,7 +4,7 @@ import type { Request } from 'express';
 import { CryptoService } from '../common/crypto.service.js';
 
 export interface AuditEntry {
-  action: string; entityType: string; entityId?: string; actorUserId?: string; dealerId?: string;
+  action: string; entityType: string; entityId?: string; actorUserId?: string; dealerId?: string; dealerName?: string;
   before?: Prisma.InputJsonValue; after?: Prisma.InputJsonValue;
 }
 

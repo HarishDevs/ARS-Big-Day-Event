@@ -325,7 +325,7 @@ test('admin: a gateway failure is reported without details, and ways that are no
   assert.equal(failed.status, 503);
   assert.ok(!JSON.stringify(failed.error).includes(mobile.slice(3)));
   assert.equal((await db.adminCode.findFirstOrThrow({ where: { user: { mobileLast4: mobile.slice(-4) } } })).delivery, 'FAILED');
-  assert.deepEqual((await call('GET', '/admin/auth/ways')).data, { sms: true, whatsapp: true });
+  assert.deepEqual((await call('GET', '/admin/auth/ways')).data, { sms: true, whatsapp: true, google: true, phone: true, firebase: null });
 });
 
 test('admin: Google signs in the user with that address, and only a proven address counts', async () => {

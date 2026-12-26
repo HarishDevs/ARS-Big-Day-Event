@@ -52,6 +52,8 @@ function toAppError(error: unknown): AppError | null {
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     if (error.code === 'P2002') return fromStatus(409);
     if (error.code === 'P2025') return fromStatus(404);
+    // Something it belongs to has just been deleted, or is still in use.
+    if (error.code === 'P2003') return new AppError('CONFLICT', 409, 'Something this belongs to was just changed or deleted. Please reload the page.');
     return null;
   }
   const status = error instanceof HttpException ? error.getStatus() : (error as { status?: unknown } | null)?.status;

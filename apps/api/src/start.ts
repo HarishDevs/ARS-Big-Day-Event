@@ -5,7 +5,9 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { createDatabase, databaseIsSupported, migrate, seedRoles } from '@bigday/database';
 import type { AppConfig } from './common/config.js';
 import { CryptoService } from './common/crypto.service.js';
+import type { DatabaseService } from './database/database.module.js';
 import { SalesforceSync } from './salesforce/sync.service.js';
+import { SettingsService } from './settings/settings.service.js';
 import { addFirstEmail, createSuperAdmin } from './users/first-admin.js';
 
 /** In a release the migrations are next to the code; in the project they belong to the database package. */
@@ -14,6 +16,7 @@ const MIGRATIONS = ['../../../migrations', '../../../packages/database/prisma/mi
 /** Runs before the API answers anybody. Safe to repeat, and safe when two copies start at once. If it throws, the API must not start. */
 export async function prepareDatabase(config: AppConfig, say: (line: string) => void = console.log): Promise<void> {
   const db = createDatabase(config.DATABASE_URL, 1);
+  let used = config;
   try {
     const [row] = await db.$queryRaw<{ v: string }[]>`SELECT VERSION() AS v`;
     if (!databaseIsSupported(row!.v)) throw new Error(`Database ${row!.v} is too old. MySQL 8.0.16 or MariaDB 10.2.1 is needed.`);
@@ -36,11 +39,13 @@ export async function prepareDatabase(config: AppConfig, say: (line: string) => 
         say('There is a Super Admin. Remove the FIRST_ADMIN settings.');
       }
     } });
+    used = await new SettingsService({ client: db } as DatabaseService, new CryptoService(config), config).current();
   } finally { await db.$disconnect(); }
-  if (config.SMS_PROVIDER === 'none') say('No SMS gateway: customers cannot get a code.');
-  const ways = [config.SMS_PROVIDER !== 'none' && 'SMS', config.CEOITBOX_API_KEY && 'WhatsApp', config.FIREBASE_PROJECT_ID && 'Google and Firebase'].filter(Boolean);
+  if (config.IGNORE_SAVED_SETTINGS) say('IGNORE_SAVED_SETTINGS is on: the settings saved in the admin site are not used.');
+  if (used.SMS_PROVIDER === 'none') say('No SMS gateway: customers cannot get a code.');
+  const ways = [used.ADMIN_SMS && used.SMS_PROVIDER !== 'none' && 'SMS', used.ADMIN_WHATSAPP && used.CEOITBOX_API_KEY && 'WhatsApp', used.FIREBASE_PROJECT_ID && (used.ADMIN_GOOGLE || used.ADMIN_FIREBASE_PHONE) && 'Google and Firebase'].filter(Boolean);
   say(`Admins can sign in with: ${ways.join(', ') || 'nothing is set up'}.`);
-  if (!config.SALESFORCE_LOGIN_URL) say('Salesforce is not set up: leads wait in the queue.');
+  if (!used.SALESFORCE_LOGIN_URL) say('Salesforce is not set up: leads wait in the queue.');
 }
 
 /** Sends waiting leads every few minutes. Several copies may do this at once: each lead is claimed by one. */

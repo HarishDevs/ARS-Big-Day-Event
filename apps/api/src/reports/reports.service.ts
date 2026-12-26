@@ -20,7 +20,7 @@ import { sqlScope, utc } from './sql.js';
 
 type Input = z.output<typeof reportExportSchema>;
 interface Query { page: number; pageSize: number; search: string; choice: string | undefined; campaignId?: string | undefined; dealerId?: string | undefined; created: { gte?: Date; lt: Date } }
-interface Found { rows: ReportCell[][]; total: number }
+interface Found { rows: ReportCell[][]; total: number; customers?: string[] }
 const text = (label: string): ReportColumn => ({ label, type: 'text' });
 const num = (label: string): ReportColumn => ({ label, type: 'number' });
 const date = (label: string): ReportColumn => ({ label, type: 'date' });
@@ -40,8 +40,8 @@ export class ReportsService {
     const { report, query } = this.prepare(kind, input, admin);
     const { page, pageSize } = input;
     await this.stock.expireDue();
-    const { rows, total } = await this.find(report, admin, { ...query, page, pageSize });
-    return { columns: this.columns(report, query), items: rows, total, page, pageSize };
+    const { rows, total, customers } = await this.find(report, admin, { ...query, page, pageSize });
+    return { columns: this.columns(report, query), items: rows, total, page, pageSize, ...(customers && admin.permissions.has('data.delete') && { customers }) };
   }
 
   async export(kind: string, input: Input, admin: AdminAccess, req: Request): Promise<ReportFile> {
@@ -142,7 +142,7 @@ export class ReportsService {
     });
     const { options } = REPORTS.customers.choice;
     return {
-      total: await participation.count({ where }),
+      total: await participation.count({ where }), customers: rows.map(r => r.customerId),
       rows: rows.map(({ lead, customer, spinResult: s, campaignDealer: { campaign, dealer }, ...p }) => [
         lead?.customerName ?? customer.name, this.crypto.showMobile(customer), p.reference, campaign.name, dealer.name, iso(p.createdAt), lead?.customerType ?? null, lead?.city ?? null,
         s?.giftName ?? null, options[s?.issuance?.status ?? 'NONE'], iso(s?.createdAt), iso(s?.issuance?.closedAt), s?.issuance?.closedBy?.name ?? null, s?.issuance?.remarks ?? null,
@@ -175,9 +175,9 @@ export class ReportsService {
 
   private async log(q: Query): Promise<Found> {
     const { auditLog } = this.database.client;
-    const where: Prisma.AuditLogWhereInput = { createdAt: q.created, ...(q.choice && { action: { startsWith: `${q.choice}.` } }), ...(q.search && { OR: [{ actor: { name: { contains: literal(q.search) } } }, { entityId: q.search }] }) };
+    const where: Prisma.AuditLogWhereInput = { createdAt: q.created, ...(q.choice && { action: { startsWith: `${q.choice}.` } }), ...(q.search && { OR: [{ actor: { name: { contains: literal(q.search) } } }, { actorName: { contains: literal(q.search) } }, { entityId: q.search }] }) };
     const rows = await auditLog.findMany({ where, ...slice(q), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], include: { actor: { select: { name: true } }, dealer: { select: { name: true } } } });
-    return { total: await auditLog.count({ where }), rows: rows.map(r => [iso(r.createdAt), r.actor?.name ?? 'System', r.action, r.entityId ? `${r.entityType} ${r.entityId}` : r.entityType, r.dealer?.name ?? null, changes(r.before, r.after)]) };
+    return { total: await auditLog.count({ where }), rows: rows.map(r => [iso(r.createdAt), r.actor?.name ?? r.actorName ?? 'System', r.action, r.entityId ? `${r.entityType} ${r.entityId}` : r.entityType, r.dealer?.name ?? r.dealerName ?? null, changes(r.before, r.after)]) };
   }
 }
 

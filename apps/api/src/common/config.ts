@@ -1,3 +1,4 @@
+import { DEFAULT_CONSENT, DEFAULT_PRIVACY, SETTING_LIMITS } from '@bigday/shared-types';
 import { z } from 'zod';
 
 export const CONFIG = Symbol('CONFIG');
@@ -9,6 +10,14 @@ const key = z.string().transform((value, ctx) => {
   return z.NEVER;
 });
 const isOrigin = (v: string) => URL.canParse(v) && new URL(v).origin === v;
+
+/** A whole number within the limits that the admin site shows too. */
+function number(name: keyof typeof SETTING_LIMITS, normal: number) {
+  const [min, max] = SETTING_LIMITS[name];
+  const message = `must be a whole number from ${min} to ${max}`;
+  return z.coerce.number(message).int(message).min(min, message).max(max, message).default(normal);
+}
+const text = (max: number) => z.string().trim().max(max, `must have ${max} characters or fewer`);
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -24,6 +33,9 @@ const schema = z.object({
     try { return !!new Intl.DateTimeFormat('en', { timeZone: zone }); } catch { return false; }
   }, 'is not a known time zone'),
   FIREBASE_PROJECT_ID: z.string().regex(/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/, 'is not a Firebase project ID').optional(),
+  // The website is built with these two. Only needed here after they are changed in the admin site.
+  FIREBASE_WEB_API_KEY: z.string().regex(/^[\w-]{10,100}$/, 'is not a Firebase web API key').optional(),
+  FIREBASE_AUTH_DOMAIN: z.string().regex(/^[a-z0-9-]+\.firebaseapp\.com$/, 'must end in .firebaseapp.com').optional(),
   // Local testing with the Firebase emulator, whose tokens are not signed.
   FIREBASE_AUTH_EMULATOR: z.stringbool().default(false),
   // none: sending is switched off. file: codes go to .dev/sms-outbox.txt on this computer.
@@ -43,12 +55,26 @@ const schema = z.object({
   CEOITBOX_PHONE_ID: z.string().optional(),
   CEOITBOX_TEMPLATE: z.string().default('wa_login_otp_v1'),
   CEOITBOX_LANGUAGE: z.string().default('en'),
-  OTP_EXPIRY_SECONDS: z.coerce.number().int().min(60).max(1800).default(300),
-  OTP_RESEND_SECONDS: z.coerce.number().int().min(15).max(600).default(30),
-  OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
-  OTP_HOURLY_PER_MOBILE: z.coerce.number().int().min(1).max(50).default(5),
+  OTP_EXPIRY_SECONDS: number('OTP_EXPIRY_SECONDS', 300),
+  OTP_RESEND_SECONDS: number('OTP_RESEND_SECONDS', 30),
+  OTP_MAX_ATTEMPTS: number('OTP_MAX_ATTEMPTS', 5),
+  OTP_HOURLY_PER_MOBILE: number('OTP_HOURLY_PER_MOBILE', 5),
   // Generous, because every visitor at a dealer may share one connection.
-  OTP_HOURLY_PER_IP: z.coerce.number().int().min(1).max(10_000).default(300),
+  OTP_HOURLY_PER_IP: number('OTP_HOURLY_PER_IP', 300),
+  CUSTOMER_SESSION_MINUTES: number('CUSTOMER_SESSION_MINUTES', 30),
+  // Which ways of signing in are offered to admins, once they are set up.
+  ADMIN_SMS: z.stringbool().default(true),
+  ADMIN_WHATSAPP: z.stringbool().default(true),
+  ADMIN_GOOGLE: z.stringbool().default(true),
+  ADMIN_FIREBASE_PHONE: z.stringbool().default(true),
+  ADMIN_SIGN_INS_PER_15_MINUTES: number('ADMIN_SIGN_INS_PER_15_MINUTES', 30),
+  ADMIN_SESSION_HOURS: number('ADMIN_SESSION_HOURS', 12),
+  ADMIN_IDLE_MINUTES: number('ADMIN_IDLE_MINUTES', 120),
+  // Texts on the customer's registration page.
+  CONSENT_TEXT: text(500).default(DEFAULT_CONSENT),
+  PRIVACY_TEXT: text(4000).default(DEFAULT_PRIVACY),
+  // A way back in if saved settings lock everyone out: the settings saved in the admin site are then not used.
+  IGNORE_SAVED_SETTINGS: z.stringbool().default(false),
   // The API prepares its database when it starts and sends waiting leads by itself. For hosts without a command line or cron.
   SELF_SERVICE: z.stringbool().default(false),
   // The website's server.js, when this app also serves the website. The package sets it.
@@ -62,9 +88,19 @@ const schema = z.object({
   SALESFORCE_LOGIN_URL: z.string().refine(isOrigin, 'must be an address without a path, such as https://yourcompany.my.salesforce.com').optional(),
   SALESFORCE_CLIENT_ID: z.string().optional(),
   SALESFORCE_CLIENT_SECRET: z.string().optional(),
+  // Usually long enough for the spin, so that Salesforce gets the gift with the lead.
+  LEAD_WAIT_MINUTES: number('LEAD_WAIT_MINUTES', 10),
   SALESFORCE_API_VERSION: z.string().regex(/^v\d{2,3}\.0$/, 'must look like v68.0').default('v68.0'),
   TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
-}).superRefine((c, ctx) => {
+});
+type Checked = z.output<typeof schema>;
+/** What each setting may be, on its own. */
+export const settingShape = schema.shape;
+
+/** Settings that must fit together. Used at start-up and when a Super Admin saves settings. */
+export function problemsIn(c: Checked): { path: string; message: string }[] {
+  const problems: { path: string; message: string }[] = [];
+  const ctx = { addIssue: ({ path, message }: { code: 'custom'; path: [string]; message: string }) => { problems.push({ path: path[0], message }); } };
   if (c.MOBILE_HASH_KEY.equals(c.MOBILE_ENCRYPTION_KEY))
     ctx.addIssue({ code: 'custom', path: ['MOBILE_ENCRYPTION_KEY'], message: 'must differ from MOBILE_HASH_KEY' });
   if (c.NODE_ENV === 'production' && !c.WEB_ORIGIN.startsWith('https://'))
@@ -88,8 +124,9 @@ const schema = z.object({
     ctx.addIssue({ code: 'custom', path: ['SALESFORCE_LOGIN_URL'], message: 'must be the My Domain address, ending in .my.salesforce.com' });
   if (c.FIREBASE_AUTH_EMULATOR && (c.NODE_ENV === 'production' || !c.FIREBASE_PROJECT_ID?.startsWith('demo-')))
     ctx.addIssue({ code: 'custom', path: ['FIREBASE_AUTH_EMULATOR'], message: 'needs a project ID starting with demo- and is never allowed in production' });
-});
-export type AppConfig = z.output<typeof schema>;
+  return problems;
+}
+export type AppConfig = Checked;
 
 /** GoDaddy Node.js Hosting gives its database as five separate settings. */
 function databaseUrl(env: NodeJS.ProcessEnv): string | undefined {
@@ -101,6 +138,7 @@ function databaseUrl(env: NodeJS.ProcessEnv): string | undefined {
 /** Stops the app at start-up if a setting is wrong. Names the setting but never prints its value. */
 export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
   const result = schema.safeParse(Object.fromEntries(Object.entries({ ...env, DATABASE_URL: databaseUrl(env) }).filter(([, v]) => v !== undefined && v !== '')));
-  if (result.success) return result.data;
-  throw new Error('Invalid settings:\n' + result.error.issues.map(i => `  ${i.path.join('.')}: ${i.message}`).join('\n'));
+  const problems = result.success ? problemsIn(result.data) : result.error.issues.map(i => ({ path: i.path.join('.'), message: i.message }));
+  if (result.success && !problems.length) return result.data;
+  throw new Error('Invalid settings:\n' + problems.map(p => `  ${p.path}: ${p.message}`).join('\n'));
 }

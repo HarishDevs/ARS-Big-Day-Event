@@ -15,7 +15,8 @@ try {
   const app = await createApp(config, [], website && { pages: website.pages });
   // The host asks for this address, and allows only this port.
   if (website) await app.listen(Number(port), '0.0.0.0'); else await app.listen(port);
-  if (config.SELF_SERVICE && config.SALESFORCE_LOGIN_URL) sendLeadsRegularly(app);
+  // Always: the connection can be filled in later in the admin site. Nothing happens while sending is off.
+  if (config.SELF_SERVICE) sendLeadsRegularly(app);
   if (website) console.log(`ARS Big Day is running. Website and API: ${config.WEB_ORIGIN}`);
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'The API could not start.');

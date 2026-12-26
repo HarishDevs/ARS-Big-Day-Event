@@ -444,14 +444,14 @@ model InventoryTransfer {
   campaignId   String   @map("campaign_id") @db.Char(36)
   fromDealerId String   @map("from_dealer_id") @db.Char(36)
   toDealerId   String   @map("to_dealer_id") @db.Char(36)
-  actorUserId  String   @map("actor_user_id") @db.Char(36)
+  actorUserId  String?  @map("actor_user_id") @db.Char(36)
   reason       String?  @db.VarChar(500)
   createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
 
   campaign     Campaign                @relation(fields: [campaignId], references: [id], onDelete: Restrict)
   fromDealer   Dealer                  @relation("TransferFrom", fields: [fromDealerId], references: [id], onDelete: Restrict)
   toDealer     Dealer                  @relation("TransferTo", fields: [toDealerId], references: [id], onDelete: Restrict)
-  actor        User                    @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  actor        User?                   @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
   items        InventoryTransferItem[]
   transactions InventoryTransaction[]
 
@@ -729,6 +729,9 @@ model AuditLog {
   id          String   @id @default(uuid(7)) @db.Char(36)
   actorUserId String?  @map("actor_user_id") @db.Char(36)
   dealerId    String?  @map("dealer_id") @db.Char(36)
+  /// Filled in when the user or dealer is deleted; the ID beside it is then empty.
+  actorName   String?  @map("actor_name") @db.VarChar(120)
+  dealerName  String?  @map("dealer_name") @db.VarChar(160)
   action      String   @db.VarChar(80)
   entityType  String   @map("entity_type") @db.VarChar(60)
   entityId    String?  @map("entity_id") @db.VarChar(60)

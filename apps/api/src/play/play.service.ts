@@ -12,14 +12,13 @@ import { DatabaseService } from '../database/database.module.js';
 import { imageRef } from '../files/files.controller.js';
 import { StockService } from '../inventory/stock.service.js';
 import { sendAgain } from '../salesforce/queue.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { pickWinner } from './winner.js';
 
 const conflict = (message: string) => new AppError('CONFLICT', 409, message);
 // Without letters and numbers that look alike, because staff read references aloud.
 const LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const newReference = () => `BD-${Array.from({ length: 8 }, () => LETTERS[randomInt(LETTERS.length)]).join('')}`;
-/** Usually long enough for the spin, so that Salesforce gets the gift with the lead. */
-const SEND_AFTER = 10 * 60_000;
 const STATE = { SCHEDULED: 'UPCOMING', ACTIVE: 'OPEN', PAUSED: 'PAUSED', COMPLETED: 'ENDED', ARCHIVED: 'ENDED' } as const;
 
 const include = {
@@ -43,7 +42,7 @@ function resultOf({ reference, campaignDealer: { campaign, dealer }, spinResult 
 export class PlayService {
   constructor(
     private readonly database: DatabaseService, private readonly clock: CampaignClock, private readonly stock: StockService,
-    private readonly branding: BrandingService, private readonly crypto: CryptoService,
+    private readonly branding: BrandingService, private readonly crypto: CryptoService, private readonly settings: SettingsService,
   ) {}
 
   async page(campaignCode: string, dealerCode: string): Promise<PlayPage> {
@@ -52,15 +51,26 @@ export class PlayService {
     const link = await db.campaignDealer.findFirst({ where: { status: 'ACTIVE', dealer: { code: dealerCode, status: 'ACTIVE' }, campaign: { code: campaignCode, status: { not: 'DRAFT' } } }, include: { campaign: true, dealer: true } });
     if (!link) throw new AppError('NOT_FOUND', 404, 'This page does not exist. Please check the QR code or address.');
     const { campaign: c, dealer } = link;
-    const [branding, gifts] = await Promise.all([this.branding.view(c.id), this.gifts(db, link)]);
+    const [branding, gifts, settings] = await Promise.all([this.branding.view(c.id), this.gifts(db, link), this.settings.current()]);
     return {
       state: STATE[c.status as keyof typeof STATE],
       campaign: {
         code: c.code, name: c.name, description: c.description, startsAt: c.startsAt.toISOString(), endsAt: c.endsAt.toISOString(),
         termsAndConditions: c.termsAndConditions, registrationFields: (c.registrationConfig ?? []) as unknown as RegistrationField[],
       },
-      dealer: { code: dealer.code, name: dealer.name, city: dealer.city }, branding: branding.effective, wheel: gifts.map(g => g.slice),
+      dealer: { code: dealer.code, name: dealer.name, city: dealer.city }, branding: branding.effective, texts: { consent: settings.CONSENT_TEXT, privacy: settings.PRIVACY_TEXT }, wheel: gifts.map(g => g.slice),
     };
+  }
+
+  /**
+   * A Super Admin may delete the campaign, dealer or customer during a request. Prisma reads linked records one after the other, so the work can then fail anywhere.
+   * The customer's session is deleted with them, and that decides what to answer.
+   */
+  async guarded<T>(session: CustomerSession, work: () => Promise<T>): Promise<T> {
+    try { return await work(); } catch (error) {
+      if (await this.database.client.customerSession.count({ where: { id: session.id } })) throw error;
+      throw new AppError('UNAUTHENTICATED', 401, 'Please verify your mobile number.');
+    }
   }
 
   async state(session: CustomerSession): Promise<PlayState> {
@@ -83,6 +93,7 @@ export class PlayService {
     const { name, consent: _, ...answers } = new ZodPipe(registrationSchema(fields)).transform(body) as { name: string; consent: true } & Record<string, string>;
     const { customerType, city, ...extra } = Object.fromEntries(Object.entries(answers).filter(([, answer]) => answer));
     const { campaignId, dealerId, mobileLookupHash, mobileEncrypted } = session;
+    const { LEAD_WAIT_MINUTES } = await this.settings.current();
     for (let attempt = 1; ; attempt++) {
       try {
         await this.stock.transaction(async tx => {
@@ -92,7 +103,7 @@ export class PlayService {
           });
           const { id: participationId } = await tx.participation.create({ data: { reference: newReference(), campaignId, dealerId, customerId: customer.id, mobileLookupHash, consentAt: new Date() } });
           // The Salesforce queue row is saved here and sent later, so Salesforce can never hold up a customer.
-          await tx.customerLead.create({ data: { participationId, customerName: name, customerType: customerType ?? null, city: city ?? null, extraFields: extra, outbox: { create: { nextAttemptAt: new Date(Date.now() + SEND_AFTER) } } } });
+          await tx.customerLead.create({ data: { participationId, customerName: name, customerType: customerType ?? null, city: city ?? null, extraFields: extra, outbox: { create: { nextAttemptAt: new Date(Date.now() + LEAD_WAIT_MINUTES * 60_000) } } } });
           await tx.customerSession.update({ where: { id: session.id }, data: { customerId: customer.id } });
         });
         break;

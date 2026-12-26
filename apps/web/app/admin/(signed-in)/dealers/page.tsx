@@ -2,6 +2,7 @@
 import type { DealerDetail, DealerSummary } from '@bigday/shared-types';
 import { dealerCreateSchema, dealerUpdateSchema } from '@bigday/validation';
 import { useCallback, useState } from 'react';
+import { DeleteDialog, useMayDelete, type Doomed } from '@/components/delete-dialog';
 import { Dialog, Input, StatusSelect, Toast, useForm } from '@/components/form';
 import { ACTIVE_OPTIONS, Badge, Filter, Results, Search, useList } from '@/components/list';
 import { api, messageOf } from '@/lib/api';
@@ -10,6 +11,8 @@ import { useAdmin } from '../layout';
 export default function DealersPage() {
   const manage = useAdmin().permissions.includes('dealers.manage');
   const list = useList<DealerSummary>('/admin/dealers', { search: '', status: '' });
+  const mayDelete = useMayDelete();
+  const [doomed, setDoomed] = useState<Doomed | null>(null);
   const [editing, setEditing] = useState<DealerDetail | 'new' | null>(null);
   const [notice, setNotice] = useState('');
   const clear = useCallback(() => setNotice(''), []);
@@ -31,10 +34,11 @@ export default function DealersPage() {
           <td data-label="Code">{d.code}</td>
           <td data-label="City">{d.city ?? '–'}</td>
           <td data-label="Status"><Badge status={d.status} /></td>
-          <td>{manage && <button type="button" className="link" aria-label={`Edit ${d.name}`} onClick={() => void open(d.id)}>Edit</button>}</td>
+          <td className="actions">{manage && <button type="button" className="link" aria-label={`Edit ${d.name}`} onClick={() => void open(d.id)}>Edit</button>}{mayDelete && <button type="button" className="link danger" aria-label={`Delete ${d.name}`} onClick={() => setDoomed({ kind: 'dealers', id: d.id })}>Delete</button>}</td>
         </tr>
       )} />
       {editing && <DealerDialog dealer={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={message => { setEditing(null); setNotice(message); list.reload(); }} />}
+      {doomed && <DeleteDialog {...doomed} onClose={() => setDoomed(null)} onDeleted={message => { setDoomed(null); setNotice(message); list.reload(); }} />}
     </>
   );
 }

@@ -8,6 +8,7 @@ import { dayOf, startOfDay } from '../common/days.js';
 import { DatabaseService } from '../database/database.module.js';
 import { StockService } from '../inventory/stock.service.js';
 import { readSettings } from '../salesforce/settings.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { sqlScope, utc } from './sql.js';
 
 const DAYS = 14;
@@ -15,7 +16,7 @@ type Filter = { campaignId?: string | undefined; dealerId?: string | undefined }
 
 @Injectable()
 export class DashboardService {
-  constructor(private readonly database: DatabaseService, private readonly clock: CampaignClock, private readonly stock: StockService, @Inject(CONFIG) private readonly config: AppConfig) {}
+  constructor(private readonly database: DatabaseService, private readonly clock: CampaignClock, private readonly stock: StockService, private readonly settings: SettingsService, @Inject(CONFIG) private readonly config: AppConfig) {}
 
   async view(admin: AdminAccess, q: Filter): Promise<Dashboard> {
     if (q.dealerId) requireDealer(admin, q.dealerId, 'campaigns.manage');
@@ -96,9 +97,10 @@ export class DashboardService {
 
   private async system(): Promise<Dashboard['system']> {
     const db = this.database.client;
+    const c = await this.settings.current();
     return {
-      users: await db.user.count({ where: { status: 'ACTIVE' } }), adminSignIn: !!this.config.FIREBASE_PROJECT_ID, whatsapp: !!this.config.CEOITBOX_API_KEY,
-      customerCodes: ({ none: 'OFF', file: 'TEST', smartping: 'ON', relay: 'ON' } as const)[this.config.SMS_PROVIDER], salesforce: (await readSettings(db)).settings.enabled,
+      users: await db.user.count({ where: { status: 'ACTIVE' } }), adminSignIn: !!c.FIREBASE_PROJECT_ID && (c.ADMIN_GOOGLE || c.ADMIN_FIREBASE_PHONE), whatsapp: !!c.CEOITBOX_API_KEY && c.ADMIN_WHATSAPP,
+      customerCodes: ({ none: 'OFF', file: 'TEST', smartping: 'ON', relay: 'ON' } as const)[c.SMS_PROVIDER], salesforce: (await readSettings(db)).settings.enabled,
     };
   }
 }

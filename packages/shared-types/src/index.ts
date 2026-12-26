@@ -40,6 +40,7 @@ export const PERMISSIONS = {
   'branding.manage': ['BRANDING_ADMIN'],
   'settings.manage': [],
   'audit.view': [],
+  'data.delete': [],
 } as const satisfies Record<string, readonly RoleCode[]>;
 export type PermissionCode = keyof typeof PERMISSIONS;
 
@@ -57,7 +58,8 @@ export interface AdminUser {
   roles: RoleCode[]; dealers: Pick<DealerSummary, 'id' | 'code' | 'name'>[]; lastLoginAt: string | null;
 }
 /** Ways to get an admin sign-in code that are set up on the server. */
-export interface AdminSignInWays { sms: boolean; whatsapp: boolean }
+/** firebase: the web settings saved in the admin site, or null to use those the website was built with. They are public by design. */
+export interface AdminSignInWays { sms: boolean; whatsapp: boolean; google: boolean; phone: boolean; firebase: { projectId: string; apiKey: string; authDomain: string } | null }
 export interface OtpSent { verificationId: string; expiresInSeconds: number; resendInSeconds: number }
 
 export type RecordStatus = 'ACTIVE' | 'INACTIVE';
@@ -147,6 +149,7 @@ export interface PlayPage {
   campaign: { code: string; name: string; description: string | null; startsAt: string; endsAt: string; termsAndConditions: string | null; registrationFields: RegistrationField[] };
   dealer: { code: string; name: string; city: string | null };
   branding: FullBranding;
+  texts: { consent: string; privacy: string };
   wheel: WheelSlice[];
 }
 export interface WinResult {
@@ -189,7 +192,7 @@ export interface Dashboard {
 }
 
 export const AUDIT_AREAS = {
-  auth: 'Sign-in', user: 'Users', dealer: 'Dealers', campaign: 'Campaigns', gift: 'Gifts and collection', inventory: 'Stock', branding: 'Branding', file: 'Pictures', salesforce: 'Salesforce', report: 'Report downloads',
+  auth: 'Sign-in', user: 'Users', dealer: 'Dealers', campaign: 'Campaigns', gift: 'Gifts and collection', inventory: 'Stock', branding: 'Branding', file: 'Pictures', customer: 'Customers', salesforce: 'Salesforce', report: 'Report downloads', settings: 'Settings',
 } as const;
 interface ReportInfo { label: string; about: string; permission: PermissionCode; search: string; dates?: string; scope?: true; mobiles?: true; choice?: { label: string; all?: string; options: Record<string, string> } }
 /** mobiles: the report has customers' full mobile numbers. choice.all is the label for no choice. Without it the first option is the default. */
@@ -206,5 +209,41 @@ export const reportInfo = (kind: ReportKind): ReportInfo => REPORTS[kind];
 export type ReportCell = string | number | null;
 /** Dates are sent as ISO text and shown in India time. */
 export interface ReportColumn { label: string; type: 'text' | 'number' | 'date' }
-export interface ReportPage extends Page<ReportCell[]> { columns: ReportColumn[] }
+/** customers: the customer behind each line, for people who may delete them. */
+export interface ReportPage extends Page<ReportCell[]> { columns: ReportColumn[]; customers?: string[] }
 export interface ReportFile { fileName: string; rows: number; content: string }
+
+export const DELETE_KINDS = ['campaigns', 'dealers', 'gifts', 'users', 'customers'] as const;
+export type DeleteKind = (typeof DELETE_KINDS)[number];
+/** What a person sees before deleting for good. name is what they have to type. */
+export interface DeletePreview { kind: DeleteKind; id: string; name: string; counts: { label: string; count: number }[]; notes: string[] }
+
+/** What Super Admins set in the admin site. The names are those of config.ts, where the value from the hosting page or a default applies until one is saved. */
+export const SETTING_SECTIONS = {
+  'sign-in': ['ADMIN_SMS', 'ADMIN_WHATSAPP', 'ADMIN_GOOGLE', 'ADMIN_FIREBASE_PHONE', 'OTP_EXPIRY_SECONDS', 'OTP_RESEND_SECONDS', 'OTP_MAX_ATTEMPTS', 'OTP_HOURLY_PER_MOBILE', 'OTP_HOURLY_PER_IP', 'ADMIN_SIGN_INS_PER_15_MINUTES', 'ADMIN_SESSION_HOURS', 'ADMIN_IDLE_MINUTES', 'CUSTOMER_SESSION_MINUTES'],
+  sms: ['SMS_PROVIDER', 'SMS_RELAY_URL', 'SMS_RELAY_KEY', 'SMARTPING_USERNAME', 'SMARTPING_PASSWORD', 'SMARTPING_SENDER_ID', 'SMARTPING_TEMPLATE_ID', 'SMARTPING_ENTITY_ID', 'SMARTPING_TEXT'],
+  whatsapp: ['CEOITBOX_API_KEY', 'CEOITBOX_PHONE_ID', 'CEOITBOX_TEMPLATE', 'CEOITBOX_LANGUAGE'],
+  google: ['FIREBASE_PROJECT_ID', 'FIREBASE_WEB_API_KEY', 'FIREBASE_AUTH_DOMAIN'],
+  salesforce: ['SALESFORCE_LOGIN_URL', 'SALESFORCE_CLIENT_ID', 'SALESFORCE_CLIENT_SECRET', 'SALESFORCE_API_VERSION', 'LEAD_WAIT_MINUTES'],
+  texts: ['CONSENT_TEXT', 'PRIVACY_TEXT'],
+} as const;
+export type SettingSection = keyof typeof SETTING_SECTIONS;
+export type SettingName = (typeof SETTING_SECTIONS)[SettingSection][number];
+/** Kept encrypted, and never sent to the browser. */
+export const SECRET_SETTINGS = ['SMS_RELAY_KEY', 'SMARTPING_PASSWORD', 'CEOITBOX_API_KEY', 'SALESFORCE_CLIENT_SECRET'] as const satisfies SettingName[];
+export type SecretSetting = (typeof SECRET_SETTINGS)[number];
+/** The smallest and largest value of every setting that is a number. */
+export const SETTING_LIMITS = {
+  OTP_EXPIRY_SECONDS: [60, 1800], OTP_RESEND_SECONDS: [15, 600], OTP_MAX_ATTEMPTS: [1, 10], OTP_HOURLY_PER_MOBILE: [1, 50], OTP_HOURLY_PER_IP: [1, 10_000],
+  ADMIN_SIGN_INS_PER_15_MINUTES: [10, 1000], ADMIN_SESSION_HOURS: [1, 72], ADMIN_IDLE_MINUTES: [5, 1440], CUSTOMER_SESSION_MINUTES: [10, 240], LEAD_WAIT_MINUTES: [0, 120],
+} as const satisfies Partial<Record<SettingName, readonly [number, number]>>;
+export type SettingValue = string | number | boolean | null;
+export interface SettingsView {
+  values: Record<Exclude<SettingName, SecretSetting>, SettingValue>;
+  /** Whether each secret has a value. */
+  secrets: Record<SecretSetting, boolean>;
+  /** IGNORE_SAVED_SETTINGS is on at the hosting page, so what is saved here has no effect. */
+  ignored: boolean;
+}
+export const DEFAULT_CONSENT = 'I accept the terms and conditions, and that ARS Green Steel may contact me about my enquiry.';
+export const DEFAULT_PRIVACY = "ARS Green Steel uses your name, mobile number and answers to run this campaign, to hold your gift, and to contact you about your enquiry. The dealer's staff can see your name, mobile number and some of your answers.";

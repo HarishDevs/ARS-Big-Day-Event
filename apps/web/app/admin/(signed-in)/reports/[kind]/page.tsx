@@ -3,6 +3,7 @@ import { reportInfo, REPORTS, type ReportCell, type ReportColumn, type ReportFil
 import Link from 'next/link';
 import { useParams, useSearchParams } from 'next/navigation';
 import { Suspense, useCallback, useState } from 'react';
+import { DeleteDialog, useMayDelete, type Doomed } from '@/components/delete-dialog';
 import { Toast } from '@/components/form';
 import { Filter, Results, Search, useQuery } from '@/components/list';
 import { ScopeFilters } from '@/components/scope-filters';
@@ -20,6 +21,8 @@ function Report({ kind }: { kind: ReportKind }) {
     search: '', ...(info.dates && { from: '', to: '' }), ...(info.scope && { campaignId: start('campaignId'), dealerId: start('dealerId') }),
     ...(info.choice && { choice: start('choice') || (info.choice.all ? '' : Object.keys(info.choice.options)[0]!) }),
   });
+  const mayDelete = useMayDelete();
+  const [doomed, setDoomed] = useState<Doomed | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -65,10 +68,11 @@ function Report({ kind }: { kind: ReportKind }) {
             {cells.map((value, i) => { const column = columns[i]!; return i
               ? <td key={column.label} data-label={column.label} className={column.type}>{show(value, column)}</td>
               : <th key={column.label} scope="row" className={column.type}>{show(value, column)}</th>; })}
-            <td />
+            <td className="actions">{mayDelete && list.result?.customers?.[line] && <button type="button" className="link danger" aria-label={`Delete ${cells[0]}`} onClick={() => setDoomed({ kind: 'customers', id: list.result!.customers![line]! })}>Delete</button>}</td>
           </tr>
         )} />
       </div>
+      {doomed && <DeleteDialog {...doomed} onClose={() => setDoomed(null)} onDeleted={message => { setDoomed(null); setNotice(message); list.reload(); }} />}
     </>
   );
 }

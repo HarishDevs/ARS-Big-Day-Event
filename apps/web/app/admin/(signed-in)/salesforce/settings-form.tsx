@@ -1,6 +1,7 @@
 'use client';
 import { SALESFORCE_SOURCES, type SalesforceField, type SalesforceOverview, type SalesforceSettings, type SalesforceSource } from '@bigday/shared-types';
 import { salesforceSettingsSchema } from '@bigday/validation';
+import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
 import { Input, useForm } from '@/components/form';
 import { api } from '@/lib/api';
@@ -32,7 +33,7 @@ export function SettingsForm({ settings, connection, onSaved }: { settings: Sale
       <h2>Settings</h2>
       <p>{connection.ready
         ? <>Connected app for <b>{connection.address}</b>, version {connection.apiVersion}.</>
-        : <><b>The connection is not set up yet.</b> The address, client ID and client secret go in the server&apos;s settings file, never on this page.</>}</p>
+        : <><b>The connection is not set up yet.</b> Fill in the address, client ID and client secret under <Link href="/admin/settings#salesforce">Settings</Link>.</>}</p>
       <label className="check"><input type="checkbox" name="enabled" defaultChecked={settings.enabled} />Send customers to Salesforce</label>
       <div className="pair">
         <Input form={form} name="externalIdField" label="External ID field on Lead" hint="Holds our reference, so one customer never becomes two leads." defaultValue={settings.externalIdField ?? ''} maxLength={80} spellCheck={false} />

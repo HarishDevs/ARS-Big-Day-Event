@@ -57,7 +57,7 @@ export function StatusSelect({ value, inactive = 'Inactive' }: { value: string; 
   return <label className="field">Status<select name="status" defaultValue={value}><option value="ACTIVE">Active</option><option value="INACTIVE">{inactive}</option></select></label>;
 }
 
-export function Dialog({ title, form, onSubmit, onClose, action = 'Save', back = 'Cancel', children }: { title: string; form: Form; onSubmit: (data: FormData) => void; onClose: () => void; action?: string; back?: string; children: ReactNode }) {
+export function Dialog({ title, form, onSubmit, onClose, action = 'Save', back = 'Cancel', danger, ready = true, children }: { title: string; form: Form; onSubmit: (data: FormData) => void; onClose: () => void; action?: string; back?: string; danger?: boolean; ready?: boolean; children: ReactNode }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const id = useId();
   useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); }, []);
@@ -73,7 +73,7 @@ export function Dialog({ title, form, onSubmit, onClose, action = 'Save', back =
         <p className="error" role="alert">{form.failure}</p>
         <div className="dialog-actions">
           <button type="button" className="button quiet" disabled={form.busy} onClick={() => dialog.current?.close()}>{back}</button>
-          <button type="submit" className="button" disabled={form.busy}>{form.busy ? 'Please wait…' : action}</button>
+          <button type="submit" className={`button ${danger ? 'danger' : ''}`} disabled={form.busy || !ready}>{form.busy ? 'Please wait…' : action}</button>
         </div>
       </form>
     </dialog>

@@ -100,6 +100,12 @@ dialog h1 { font-size: 1.35rem; overflow-wrap: anywhere; }
 dialog .dialog-actions { position: sticky; bottom: -1px; margin: 0 -24px -24px; padding: 14px 24px; background: var(--tint); border-top: 1px solid var(--edge); }
 
 /* Forms */
+.link.danger { color: var(--alarm); }
+/* Two columns, with the boxes of a row on one line however long their labels are */
+.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 16px 20px; align-items: end; overflow-wrap: anywhere; }
+.settings > * { min-width: 0; }
+.settings :is(input, select, textarea) { width: 100%; min-width: 0; }
+@media (min-width: 860px) { .settings { grid-template-columns: 1fr 1fr; } }
 fieldset { border: 1px solid var(--edge); border-radius: var(--radius-control); padding: 10px 14px 14px; margin: 0; min-width: 0; }
 fieldset.plain { padding: 0; border: 0; }
 legend { font-weight: 700; padding: 0 6px; }
@@ -214,7 +220,7 @@ details > summary { cursor: pointer; color: var(--blue); font-weight: 700; paddi
 @container (width >= 760px) {
   .report.many tbody th { position: sticky; inset-inline-start: 0; background: var(--surface); box-shadow: 1px 0 var(--edge); }
 }
-@container (width < 760px) { .report td:not([data-label]) { display: none; } }
+@container (width < 760px) { .report td:empty { display: none; } }
 
 @media (width < 480px) {
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }

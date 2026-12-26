@@ -83,7 +83,7 @@ test('someone without access sees the same page, and gets no code', async ({ pag
 });
 
 test('every admin page sends a signed-out visitor to sign in', async ({ page }) => {
-  for (const path of ['', '/collections', '/stock', '/stock/history', '/reports', '/reports/audit', '/campaigns', '/campaigns/new', '/gifts', '/dealers', '/branding', '/salesforce', '/users']) {
+  for (const path of ['', '/collections', '/stock', '/stock/history', '/reports', '/reports/audit', '/campaigns', '/campaigns/new', '/gifts', '/dealers', '/branding', '/salesforce', '/settings', '/users']) {
     await page.goto(`/admin${path}`);
     await expect(page, path).toHaveURL(/\/admin\/login/);
   }

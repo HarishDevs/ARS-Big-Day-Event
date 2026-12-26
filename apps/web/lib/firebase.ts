@@ -1,15 +1,18 @@
 // Loaded only on the sign-in page.
+import type { AdminSignInWays } from '@bigday/shared-types';
 import { initializeApp } from 'firebase/app';
-import { browserPopupRedirectResolver, connectAuthEmulator, GoogleAuthProvider, inMemoryPersistence, initializeAuth, RecaptchaVerifier, signInWithPhoneNumber, signInWithPopup, signOut, type User, type ConfirmationResult } from 'firebase/auth';
+import { browserPopupRedirectResolver, connectAuthEmulator, GoogleAuthProvider, inMemoryPersistence, initializeAuth, RecaptchaVerifier, signInWithPhoneNumber, signInWithPopup, signOut, type Auth, type User, type ConfirmationResult } from 'firebase/auth';
 
-const auth = initializeAuth(initializeApp({
-  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY!,
-  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN!,
-  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID!,
-}), { persistence: inMemoryPersistence });
-if (process.env.NEXT_PUBLIC_FIREBASE_EMULATOR) {
-  connectAuthEmulator(auth, process.env.NEXT_PUBLIC_FIREBASE_EMULATOR, { disableWarnings: true });
-  auth.settings.appVerificationDisabledForTesting = true;
+export type WebSettings = NonNullable<AdminSignInWays['firebase']>;
+let auth: Auth;
+/** Call this first. Later calls change nothing: Firebase can be started once on a page. */
+export function connect({ apiKey, authDomain, projectId }: WebSettings): void {
+  if (auth) return;
+  auth = initializeAuth(initializeApp({ apiKey, authDomain, projectId }), { persistence: inMemoryPersistence });
+  if (process.env.NEXT_PUBLIC_FIREBASE_EMULATOR) {
+    connectAuthEmulator(auth, process.env.NEXT_PUBLIC_FIREBASE_EMULATOR, { disableWarnings: true });
+    auth.settings.appVerificationDisabledForTesting = true;
+  }
 }
 
 export async function sendCode(mobile: string, container: HTMLElement): Promise<ConfirmationResult> {

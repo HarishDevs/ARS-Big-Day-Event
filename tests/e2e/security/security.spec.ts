@@ -14,7 +14,7 @@ test('XSS: names typed by customers and staff are shown as text everywhere', asy
   const staff = await browser.newContext({ baseURL: WEB });
   await as('SUPER_ADMIN', [], staff);
   const admin = await staff.newPage();
-  for (const path of ['/admin/collections', '/admin/stock', '/admin/campaigns', '/admin/dealers', '/admin/gifts', '/admin/reports/customers', '/admin/reports/audit', '/admin/salesforce', `/admin/campaigns/${campaign.id}`, `/admin/campaigns/${campaign.id}/qr`, '/admin/branding', '/admin']) {
+  for (const path of ['/admin/collections', '/admin/stock', '/admin/campaigns', '/admin/dealers', '/admin/gifts', '/admin/reports/customers', '/admin/reports/audit', '/admin/salesforce', '/admin/settings', `/admin/campaigns/${campaign.id}`, `/admin/campaigns/${campaign.id}/qr`, '/admin/branding', '/admin']) {
     await admin.goto(path);
     await expect(admin.getByRole('heading', { level: 1 })).toBeVisible();
     await admin.waitForLoadState('networkidle');
@@ -58,7 +58,9 @@ test('replies to customers hold no stock numbers, IDs or other customers', async
   const dealer = await bench.dealer();
   const campaign = await bench.campaign([dealer], [[7, 0]], ['Mug', 'Cap']);
   const { text, data } = await call('GET', `/play/campaigns/${campaign.code}/${dealer.code}`);
-  expect(text).not.toMatch(/inventoryId|available|weight|quantity|winningStrategy|mobile/i);
+  // The privacy text itself speaks of the mobile number. Everything else is checked.
+  expect(Object.keys(data.texts).sort()).toEqual(['consent', 'privacy']);
+  expect(JSON.stringify({ ...data, texts: null })).not.toMatch(/inventoryId|available|weight|quantity|winningStrategy|mobile/i);
   expect(text).not.toContain(campaign.id);
   expect(Object.keys(data.wheel[0]).sort()).toEqual(['image', 'inStock', 'name']);
   const mobile = newMobile();

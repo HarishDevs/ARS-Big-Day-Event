@@ -1,5 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
-import { CONFIG, type AppConfig } from '../common/config.js';
+import { Injectable } from '@nestjs/common';
+import { SettingsService } from '../settings/settings.service.js';
 
 /** final: this lead is refused. retry: try this lead later. stop: nothing can be sent now, so leave the other leads alone. */
 type Effect = 'final' | 'retry' | 'stop';
@@ -17,18 +17,16 @@ const STOP = new Set(['INVALID_SESSION_ID', 'REQUEST_LIMIT_EXCEEDED', 'API_DISAB
 
 @Injectable()
 export class SalesforceClient {
-  constructor(@Inject(CONFIG) private readonly config: AppConfig) {}
-
-  get ready(): boolean { return !!this.config.SALESFORCE_LOGIN_URL; }
+  constructor(private readonly settings: SettingsService) {}
 
   /** Signs in with the client credentials flow. The access token is kept only as long as the returned connection. */
   async connect(): Promise<SalesforceConnection> {
-    const { SALESFORCE_LOGIN_URL: address, SALESFORCE_CLIENT_ID: id, SALESFORCE_CLIENT_SECRET: secret, SALESFORCE_API_VERSION: version } = this.config;
-    if (!address || !id || !secret) throw new SalesforceError('NOT_CONNECTED', 'The Salesforce connection is not set up on the server.', 'stop');
+    const { SALESFORCE_LOGIN_URL: address, SALESFORCE_CLIENT_ID: id, SALESFORCE_CLIENT_SECRET: secret, SALESFORCE_API_VERSION: version } = await this.settings.current();
+    if (!address || !id || !secret) throw new SalesforceError('NOT_CONNECTED', 'The Salesforce connection is not set up yet. Fill it in under Settings.', 'stop');
     const signIn = async () => {
       const { status, body } = await send(`${address}/services/oauth2/token`, { method: 'POST', body: new URLSearchParams({ grant_type: 'client_credentials', client_id: id, client_secret: secret }) });
       const token = (body as { access_token?: unknown } | null)?.access_token;
-      if (status !== 200 || typeof token !== 'string') throw new SalesforceError('SIGN_IN_FAILED', 'Salesforce refused the sign-in. Check the connected app and the SALESFORCE settings on the server.', 'stop', status);
+      if (status !== 200 || typeof token !== 'string') throw new SalesforceError('SIGN_IN_FAILED', 'Salesforce refused the sign-in. Check the connected app, and the Salesforce connection under Settings.', 'stop', status);
       return token;
     };
     return new SalesforceConnection(`${address}/services/data/${version}`, signIn, await signIn());

@@ -23,8 +23,10 @@ import { RateLimitService } from './common/rate-limit.service.js';
 import { requireOwnOrigin, warnIfAddressHidden } from './common/web.js';
 import { CustomerAuthController } from './customer-auth/customer-auth.controller.js';
 import { CustomerAuthService } from './customer-auth/customer-auth.service.js';
-import { createSmsSender, createWhatsAppSender, SMS_SENDER, WHATSAPP_SENDER, type SmsSender } from './customer-auth/sms.js';
+import { Gateways, TEST_SENDERS, type SmsSender } from './customer-auth/sms.js';
 import { DatabaseModule } from './database/database.module.js';
+import { DeletingController } from './deleting/deleting.controller.js';
+import { DeletingService } from './deleting/deleting.service.js';
 import { DealersController } from './dealers/dealers.controller.js';
 import { FilesController } from './files/files.controller.js';
 import { IMAGE_TYPES } from './files/image.js';
@@ -42,6 +44,8 @@ import { SalesforceClient } from './salesforce/client.js';
 import { SalesforceController } from './salesforce/salesforce.controller.js';
 import { SalesforceService } from './salesforce/salesforce.service.js';
 import { SalesforceSync } from './salesforce/sync.service.js';
+import { SettingsController } from './settings/settings.controller.js';
+import { SettingsService } from './settings/settings.service.js';
 import { UsersController } from './users/users.controller.js';
 import { UsersService } from './users/users.service.js';
 import { websiteOn, type Pages } from './website.js';
@@ -52,8 +56,8 @@ export interface Outside { quiet?: boolean; pages?: Pages | undefined; firebaseK
 @Global()
 @Module({})
 class CommonModule {
-  static with(config: AppConfig, sms: SmsSender, whatsapp: SmsSender): DynamicModule {
-    const providers = [{ provide: CONFIG, useValue: config }, { provide: SMS_SENDER, useValue: sms }, { provide: WHATSAPP_SENDER, useValue: whatsapp }, CryptoService, RateLimitService, AuditService, CampaignClock, StockService];
+  static with(config: AppConfig, { sms, whatsapp }: Outside): DynamicModule {
+    const providers = [{ provide: CONFIG, useValue: config }, { provide: TEST_SENDERS, useValue: { sms, whatsapp } }, CryptoService, SettingsService, Gateways, RateLimitService, AuditService, CampaignClock, StockService];
     return { module: CommonModule, providers, exports: providers };
   }
 }
@@ -72,8 +76,8 @@ class AdminAuthModule {
 }
 
 @Module({
-  controllers: [UsersController, DealersController, FilesController, GiftsController, CampaignsController, BrandingController, InventoryController, CollectionsController, PlayController, SalesforceController, ReportsController],
-  providers: [UsersService, CampaignsService, BrandingService, InventoryService, CollectionsService, PlayService, SalesforceClient, SalesforceService, SalesforceSync, DashboardService, ReportsService],
+  controllers: [UsersController, DealersController, FilesController, GiftsController, CampaignsController, BrandingController, InventoryController, CollectionsController, PlayController, SalesforceController, ReportsController, SettingsController, DeletingController],
+  providers: [UsersService, CampaignsService, BrandingService, InventoryService, CollectionsService, PlayService, SalesforceClient, SalesforceService, SalesforceSync, DashboardService, ReportsService, DeletingService],
 })
 class MainModule {}
 
@@ -83,7 +87,7 @@ class AppModule {
     return {
       module: AppModule,
       imports: [
-        CommonModule.with(config, outside.sms ?? createSmsSender(config), outside.whatsapp ?? createWhatsAppSender(config)), DatabaseModule, MainModule,
+        CommonModule.with(config, outside), DatabaseModule, MainModule,
         CustomerAuthModule,
         AdminAuthModule.with(outside.firebaseKeys ?? googleKeys()),
         ...extra,

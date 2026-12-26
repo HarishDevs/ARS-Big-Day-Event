@@ -5,13 +5,17 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, messageOf } from '@/lib/api';
 import type { ConfirmationResult } from '@/lib/firebase';
+import { BUILT_IN } from '@/lib/firebase-settings';
 
 type Sent = { mobile: string } & ({ by: 'sms' | 'whatsapp'; verificationId: string } | { by: 'firebase'; confirmation: ConfirmationResult });
 
-const loadFirebase = () => import('@/lib/firebase');
+async function loadFirebase(ways: AdminSignInWays) {
+  const firebase = await import('@/lib/firebase');
+  firebase.connect(ways.firebase ?? BUILT_IN);
+  return firebase;
+}
 
-/** firebase: whether this build has the settings for signing in with Google or a Firebase code. */
-export function LoginForm({ firebase: hasFirebase }: { firebase: boolean }) {
+export function LoginForm() {
   const router = useRouter();
   const captcha = useRef<HTMLDivElement>(null);
   const [sent, setSent] = useState<Sent | null>(null);
@@ -21,18 +25,22 @@ export function LoginForm({ firebase: hasFirebase }: { firebase: boolean }) {
 
   useEffect(() => {
     // If the server cannot say, offer SMS: pressing it then shows what is wrong.
-    api<AdminSignInWays>('/admin/auth/ways').then(setWays, () => setWays({ sms: true, whatsapp: false }));
-    // Ready before the click, because a browser only allows Google's window straight after one.
-    if (hasFirebase) loadFirebase().catch(() => {});
-  }, [hasFirebase]);
+    api<AdminSignInWays>('/admin/auth/ways').then(found => {
+      const able = !!(found.firebase ?? BUILT_IN).apiKey;
+      const next = { ...found, google: found.google && able, phone: found.phone && able };
+      setWays(next);
+      // Ready before the click, because a browser only allows Google's window straight after one.
+      if (next.google || next.phone) loadFirebase(next).catch(() => {});
+    }, () => setWays({ sms: true, whatsapp: false, google: false, phone: false, firebase: null }));
+  }, []);
 
   async function withGoogle() {
-    if (busy) return;
+    if (busy || !ways) return;
     setBusy(true);
     setError('');
     let firebase: Awaited<ReturnType<typeof loadFirebase>> | undefined;
     try {
-      firebase = await loadFirebase();
+      firebase = await loadFirebase(ways);
       await api('/admin/auth/firebase/verify', { method: 'POST', body: { idToken: await firebase.google() } });
       router.replace('/admin');
     } catch (failure) {
@@ -43,18 +51,18 @@ export function LoginForm({ firebase: hasFirebase }: { firebase: boolean }) {
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || !ways) return;
     const value = String(new FormData(event.currentTarget).get(sent ? 'code' : 'mobile')).trim();
     const mobile = sent ? sent.mobile : normalizeMobile(value);
     if (!mobile) { setError('Enter a valid 10-digit mobile number.'); return; }
     if (sent && !/^\d{6}$/.test(value)) { setError('Enter the 6-digit code.'); return; }
     // Which button was pressed. Pressing Enter uses the first one.
-    const by = sent?.by ?? ((event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ?? 'sms') as Sent['by'];
+    const by = sent?.by ?? ((event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ?? (ways.sms ? 'sms' : ways.whatsapp ? 'whatsapp' : 'firebase')) as Sent['by'];
     setBusy(true);
     setError('');
     let firebase: Awaited<ReturnType<typeof loadFirebase>> | undefined;
     try {
-      if (by === 'firebase') firebase = await loadFirebase();
+      if (by === 'firebase') firebase = await loadFirebase(ways);
       if (!sent) {
         setSent(by === 'firebase'
           ? { mobile, by: 'firebase', confirmation: await firebase!.sendCode(mobile, captcha.current!) }
@@ -97,9 +105,9 @@ export function LoginForm({ firebase: hasFirebase }: { firebase: boolean }) {
         <>
           {ways?.sms !== false && <button className="button" type="submit" value="sms" disabled={busy || !ways}>{busy ? 'Please wait…' : 'Send code by SMS'}</button>}
           {ways?.whatsapp && <button className={`button${ways.sms ? ' quiet' : ''}`} type="submit" value="whatsapp" disabled={busy}>Send code on WhatsApp</button>}
-          {hasFirebase && <>
-            <button className="link" type="submit" value="firebase" disabled={busy}>Send code with Firebase</button>
-            <p className="or">or</p>
+          {ways?.phone && <button className="link" type="submit" value="firebase" disabled={busy}>Send code with Firebase</button>}
+          {ways?.google && <>
+            {(ways.sms || ways.whatsapp || ways.phone) && <p className="or">or</p>}
             <button className="button quiet" type="button" disabled={busy} onClick={withGoogle}>Sign in with Google</button>
           </>}
         </>

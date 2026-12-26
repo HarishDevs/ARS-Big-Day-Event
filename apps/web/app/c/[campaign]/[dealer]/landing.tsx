@@ -29,7 +29,7 @@ export function Intro({ page: { campaign, dealer, branding, wheel, state }, onSt
   );
 }
 
-export function Landing({ page: { campaign, branding, wheel } }: { page: PlayPage }) {
+export function Landing({ page: { campaign, branding, wheel, texts } }: { page: PlayPage }) {
   return (
     <div className="sheet about">
       {branding.banner && <img className="banner" src={imageUrl(branding.banner)} alt="" />}
@@ -48,7 +48,7 @@ export function Landing({ page: { campaign, branding, wheel } }: { page: PlayPag
         <p>One entry for each mobile number in this campaign, at any dealer.</p>
         <p>Open from {showDate(campaign.startsAt)} to {showDate(campaign.endsAt)}.</p>
         {campaign.description && <p className="long">{campaign.description}</p>}
-        <div className="small-print"><Terms text={campaign.termsAndConditions} /><Privacy /></div>
+        <div className="small-print"><Terms text={campaign.termsAndConditions} /><Privacy text={texts.privacy} /></div>
       </section>
     </div>
   );

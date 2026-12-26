@@ -25,7 +25,7 @@ const policy = Object.entries({
   'img-src': ["'self'", 'data:', 'blob:', api],
   'font-src': ["'self'"],
   'connect-src': ["'self'", api, emulator, dev && 'ws:', 'https://identitytoolkit.googleapis.com', 'https://securetoken.googleapis.com', 'https://www.google.com/recaptcha/'],
-  'frame-src': ['https://www.google.com/recaptcha/', 'https://recaptcha.google.com', signIn],
+  'frame-src': ['https://www.google.com/recaptcha/', 'https://recaptcha.google.com', signIn, 'https://*.firebaseapp.com'],
   'object-src': ["'none'"], 'base-uri': ["'none'"], 'form-action': ["'self'"], 'frame-ancestors': ["'none'"],
 }).map(([name, from]) => `${name} ${from.filter(Boolean).join(' ')}`).join('; ');
 

@@ -21,7 +21,7 @@ for (const [width, height] of SIZES) test(`${width}x${height}: nothing sticks ou
   await customer.spin(LONG); await look('customer result');
   await page.goto('/admin/login'); await page.getByLabel('Mobile number').waitFor(); await look('login');
   await as('SUPER_ADMIN');
-  for (const path of ['', '/collections', '/stock', '/stock/history', '/reports', '/reports/customers', '/campaigns', `/campaigns/${campaign.id}`, '/gifts', '/dealers', '/branding', '/salesforce', '/users']) {
+  for (const path of ['', '/collections', '/stock', '/stock/history', '/reports', '/reports/customers', '/campaigns', `/campaigns/${campaign.id}`, '/gifts', '/dealers', '/branding', '/salesforce', '/settings', '/users']) {
     await page.goto(`/admin${path}`);
     await page.getByRole('heading', { level: 1 }).waitFor();
     await page.waitForLoadState('networkidle');

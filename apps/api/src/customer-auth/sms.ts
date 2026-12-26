@@ -1,4 +1,6 @@
 import type { AppConfig } from '../common/config.js';
+import { Inject, Injectable } from '@nestjs/common';
+import { SettingsService } from '../settings/settings.service.js';
 import { appendFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,9 +11,6 @@ export interface SmsSender {
   readonly name: string;
   send(message: OtpMessage): Promise<{ providerMessageId?: string }>;
 }
-export const SMS_SENDER = Symbol('SMS_SENDER');
-/** Only for admins: customers get their codes by SMS. */
-export const WHATSAPP_SENDER = Symbol('WHATSAPP_SENDER');
 
 /** Local testing. Nothing is sent; the code goes to a file that Git ignores. */
 class FileSender implements SmsSender {
@@ -97,4 +96,13 @@ export function createSmsSender(config: AppConfig): SmsSender {
   if (config.SMS_PROVIDER === 'smartping') return new SmartPingSender(config);
   if (config.SMS_PROVIDER === 'relay') return new RelaySender(config);
   return config.SMS_PROVIDER === 'file' ? new FileSender() : new NoSender();
+}
+
+export const TEST_SENDERS = Symbol('TEST_SENDERS');
+/** The gateways as they are set up at this moment. WhatsApp is only for admins: customers get their codes by SMS. */
+@Injectable()
+export class Gateways {
+  constructor(private readonly settings: SettingsService, @Inject(TEST_SENDERS) private readonly tests: { sms?: SmsSender | undefined; whatsapp?: SmsSender | undefined }) {}
+  async sms(): Promise<SmsSender> { return this.tests.sms ?? createSmsSender(await this.settings.current()); }
+  async whatsapp(): Promise<SmsSender> { return this.tests.whatsapp ?? createWhatsAppSender(await this.settings.current()); }
 }

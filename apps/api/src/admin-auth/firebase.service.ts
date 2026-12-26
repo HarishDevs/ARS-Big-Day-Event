@@ -1,7 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createRemoteJWKSet, errors, jwtVerify, UnsecuredJWT, type JWTPayload, type JWTVerifyGetKey } from 'jose';
 import { AppError } from '../common/app-error.js';
-import { CONFIG, type AppConfig } from '../common/config.js';
+import { SettingsService } from '../settings/settings.service.js';
 
 export const FIREBASE_KEYS = Symbol('FIREBASE_KEYS');
 /** Google's public keys for Firebase ID tokens. No private key is needed to check a token. */
@@ -12,17 +12,17 @@ const MAX_SIGN_IN_AGE_SECONDS = 600;
 @Injectable()
 export class FirebaseService {
   private readonly logger = new Logger('Firebase');
-  constructor(@Inject(CONFIG) private readonly config: AppConfig, @Inject(FIREBASE_KEYS) private readonly keys: JWTVerifyGetKey) {}
+  constructor(private readonly settings: SettingsService, @Inject(FIREBASE_KEYS) private readonly keys: JWTVerifyGetKey) {}
 
   /** Proves who someone is, not what they may do. */
   async verify(idToken: string): Promise<{ uid: string; mobile: string } | { email: string }> {
-    const projectId = this.config.FIREBASE_PROJECT_ID;
+    const { FIREBASE_PROJECT_ID: projectId, FIREBASE_AUTH_EMULATOR: emulator } = await this.settings.current();
     if (!projectId) throw new AppError('SERVICE_UNAVAILABLE', 503, 'Admin sign-in is not set up yet.');
     const expected = { issuer: `https://securetoken.google.com/${projectId}`, audience: projectId, requiredClaims: ['sub', 'iat', 'exp', 'auth_time'], clockTolerance: 30 };
     let claims: JWTPayload;
     try {
       // config.ts allows the emulator only outside production and only for demo- projects.
-      claims = this.config.FIREBASE_AUTH_EMULATOR
+      claims = emulator
         ? UnsecuredJWT.decode(idToken, expected).payload
         : (await jwtVerify(idToken, this.keys, { ...expected, algorithms: ['RS256'] })).payload;
     } catch (error) {

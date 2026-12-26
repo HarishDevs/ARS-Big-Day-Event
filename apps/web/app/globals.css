@@ -26,6 +26,8 @@ img { display: block; max-width: 100%; height: auto; }
   text-align: center; text-decoration: none; cursor: pointer;
 }
 .button:not(:disabled):hover { background: var(--navy); }
+.button.danger { background: var(--alarm); }
+.button.danger:not(:disabled):hover { background: #7f0c1b; }
 .button.quiet { background: var(--surface); border-color: var(--line); color: var(--ink); }
 .button.quiet:not(:disabled):hover { background: var(--tint); border-color: var(--ink); }
 button:disabled { opacity: .55; cursor: default; }

@@ -26,6 +26,7 @@ const TABLE: Record<string, Who> = {
   'GET /admin/collections': [S, C, D], 'POST /admin/collections/:id/issue': [S, C, D], 'POST /admin/collections/:id/cancel': [S, C],
   'GET /admin/reports/:kind': [S, C, D], 'POST /admin/reports/:kind/export': [S, C, D],
   'GET /admin/salesforce': [S, C], 'GET /admin/salesforce/leads': [S, C], 'PUT /admin/salesforce/settings': [S], 'POST /admin/salesforce/check': [S],
+  'GET /admin/settings': [S], 'PUT /admin/settings/:section': [S], 'POST /admin/settings/test/:channel': [S], 'GET /admin/delete/:kind/:id': [S], 'POST /admin/delete/:kind/:id': [S],
   'POST /admin/salesforce/run': [S], 'POST /admin/salesforce/retry-failed': [S], 'POST /admin/salesforce/leads/:id/retry': [S],
 };
 let t: TestApi;
@@ -43,7 +44,7 @@ test('every route refuses everyone who is not in the table, and lets the others 
   const wrong: string[] = [];
   for (const [route, who] of Object.entries(TABLE)) {
     const [method, path] = route.split(' ') as [string, string];
-    const url = path.replace(':kind', 'customers').replaceAll(/:\w+/g, () => randomUUID());
+    const url = path.replace(':kind', 'customers').replace(':section', 'texts').replace(':channel', 'sms').replaceAll(/:\w+/g, () => randomUUID());
     for (const person of ['nobody', 'customer', ...ROLES] as const) {
       let cookie: string | undefined;
       if (person === 'customer') {

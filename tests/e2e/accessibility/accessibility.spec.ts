@@ -32,7 +32,7 @@ test('admin: every page and form passes the same rules', async ({ page, as }) =>
   await as('SUPER_ADMIN');
   const dealer = await bench.dealer();
   const campaign = await bench.campaign([dealer], [[3]], ['Mug']);
-  for (const path of ['', '/collections', '/stock', '/stock/history', '/reports', '/reports/customers', '/reports/audit', '/campaigns', '/campaigns/new', `/campaigns/${campaign.id}`, `/campaigns/${campaign.id}/qr`, '/gifts', '/dealers', '/branding', '/salesforce', '/users']) {
+  for (const path of ['', '/collections', '/stock', '/stock/history', '/reports', '/reports/customers', '/reports/audit', '/campaigns', '/campaigns/new', `/campaigns/${campaign.id}`, `/campaigns/${campaign.id}/qr`, '/gifts', '/dealers', '/branding', '/salesforce', '/settings', '/users']) {
     await page.goto(`/admin${path}`);
     await page.getByRole('heading', { level: 1 }).waitFor();
     await page.waitForLoadState('networkidle');

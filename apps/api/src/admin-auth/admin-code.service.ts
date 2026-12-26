@@ -1,12 +1,12 @@
 import { randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import type { OtpSent } from '@bigday/shared-types';
 import { AppError } from '../common/app-error.js';
-import { CONFIG, type AppConfig } from '../common/config.js';
 import { CryptoService } from '../common/crypto.service.js';
 import { RateLimitService, retryDeadlock } from '../common/rate-limit.service.js';
-import { SMS_SENDER, smsFailure, type SmsSender, WHATSAPP_SENDER } from '../customer-auth/sms.js';
+import { Gateways, smsFailure, type SmsSender } from '../customer-auth/sms.js';
 import { DatabaseService } from '../database/database.module.js';
+import { SettingsService } from '../settings/settings.service.js';
 
 export type Channel = 'sms' | 'whatsapp';
 
@@ -16,42 +16,48 @@ export type Channel = 'sms' | 'whatsapp';
  */
 @Injectable()
 export class AdminCodeService {
-  private readonly senders: Record<Channel, SmsSender>;
   private readonly logger = new Logger('AdminCode');
   constructor(
     private readonly database: DatabaseService,
     private readonly crypto: CryptoService,
     private readonly limits: RateLimitService,
-    @Inject(CONFIG) private readonly config: AppConfig,
-    @Inject(SMS_SENDER) sms: SmsSender,
-    @Inject(WHATSAPP_SENDER) whatsapp: SmsSender,
-  ) { this.senders = { sms, whatsapp }; }
+    private readonly settings: SettingsService,
+    private readonly gateways: Gateways,
+  ) {}
 
-  /** Which ways are set up. */
-  ways(): Record<Channel, boolean> {
-    return { sms: this.senders.sms.name !== 'none', whatsapp: this.senders.whatsapp.name !== 'none' };
+  /** Which ways are set up and switched on. */
+  async ways(): Promise<Record<Channel, boolean>> {
+    const [sms, whatsapp] = await Promise.all([this.sender('sms'), this.sender('whatsapp')]);
+    return { sms: !!sms, whatsapp: !!whatsapp };
+  }
+  private async sender(channel: Channel): Promise<SmsSender | null> {
+    const settings = await this.settings.current();
+    if (!settings[channel === 'sms' ? 'ADMIN_SMS' : 'ADMIN_WHATSAPP']) return null;
+    const sender = await this.gateways[channel]();
+    return sender.name === 'none' ? null : sender;
   }
 
   /** userId is null for a number that is not an active admin's. Nothing is sent then, but the reply is the same. */
   async send(channel: Channel, mobile: string, userId: string | null): Promise<OtpSent> {
-    const sender = this.senders[channel];
-    if (sender.name === 'none') throw new AppError('SERVICE_UNAVAILABLE', 503, 'This way of signing in is not set up yet.');
+    const config = await this.settings.current();
+    const sender = await this.sender(channel);
+    if (!sender) throw new AppError('SERVICE_UNAVAILABLE', 503, 'This way of signing in is not set up yet.');
     const db = this.database.client;
     const numberHash = this.crypto.lookupHash('mobile', mobile);
-    await this.limits.hit(`admin-code-wait:${channel}:${numberHash}`, 1, this.config.OTP_RESEND_SECONDS);
-    await this.limits.hit(`admin-code:${numberHash}`, this.config.OTP_HOURLY_PER_MOBILE, 3600);
+    await this.limits.hit(`admin-code-wait:${channel}:${numberHash}`, 1, config.OTP_RESEND_SECONDS);
+    await this.limits.hit(`admin-code:${numberHash}`, config.OTP_HOURLY_PER_MOBILE, 3600);
     const id = randomUUID();
     if (userId) {
       const code = String(randomInt(1_000_000)).padStart(6, '0');
       await retryDeadlock(() => db.$transaction(async tx => {
         await tx.adminCode.updateMany({ where: { userId, status: 'PENDING' }, data: { status: 'SUPERSEDED' } });
         await tx.adminCode.create({ data: {
-          id, userId, codeHash: this.codeHash(id, code), maxAttempts: this.config.OTP_MAX_ATTEMPTS, provider: sender.name,
-          expiresAt: new Date(Date.now() + this.config.OTP_EXPIRY_SECONDS * 1000),
+          id, userId, codeHash: this.codeHash(id, code), maxAttempts: config.OTP_MAX_ATTEMPTS, provider: sender.name,
+          expiresAt: new Date(Date.now() + config.OTP_EXPIRY_SECONDS * 1000),
         } });
       }));
       try {
-        const { providerMessageId } = await sender.send({ mobile, code, expiresInMinutes: Math.floor(this.config.OTP_EXPIRY_SECONDS / 60) });
+        const { providerMessageId } = await sender.send({ mobile, code, expiresInMinutes: Math.floor(config.OTP_EXPIRY_SECONDS / 60) });
         await db.adminCode.update({ where: { id }, data: { delivery: 'SENT', providerMessageId: providerMessageId ?? null } });
       } catch (error) {
         const reason = smsFailure(error);
@@ -60,7 +66,7 @@ export class AdminCodeService {
         throw new AppError('SERVICE_UNAVAILABLE', 503, 'The code could not be sent. Please try again shortly.');
       }
     }
-    return { verificationId: id, expiresInSeconds: this.config.OTP_EXPIRY_SECONDS, resendInSeconds: this.config.OTP_RESEND_SECONDS };
+    return { verificationId: id, expiresInSeconds: config.OTP_EXPIRY_SECONDS, resendInSeconds: config.OTP_RESEND_SECONDS };
   }
 
   /** Returns whose code it was and what sent it. It can be used once. */

@@ -13,9 +13,9 @@ export class PlayController {
   page(@Param('campaign', new ZodPipe(codeSchema)) campaign: string, @Param('dealer', new ZodPipe(codeSchema)) dealer: string) { return this.play.page(campaign, dealer); }
 
   @CustomerOnly() @Get('me')
-  state(@Customer() session: CustomerSession) { return this.play.state(session); }
+  state(@Customer() session: CustomerSession) { return this.play.guarded(session, () => this.play.state(session)); }
   @CustomerOnly() @Post('register') @HttpCode(200)
-  register(@Customer() session: CustomerSession, @Body() body: unknown) { return this.play.register(session, body); }
+  register(@Customer() session: CustomerSession, @Body() body: unknown) { return this.play.guarded(session, () => this.play.register(session, body)); }
   @CustomerOnly() @Post('spin') @HttpCode(200)
-  spin(@Customer() session: CustomerSession) { return this.play.spin(session); }
+  spin(@Customer() session: CustomerSession) { return this.play.guarded(session, () => this.play.spin(session)); }
 }

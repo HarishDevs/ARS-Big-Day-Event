@@ -5,10 +5,9 @@ import { AppError } from '../common/app-error.js';
 import { CONFIG, type AppConfig } from '../common/config.js';
 import { hashToken, readCookie } from '../common/web.js';
 import { DatabaseService } from '../database/database.module.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { RULE, type AdminAccess, type RequestWithAccess, type Rule } from './access.js';
 
-export const ADMIN_SESSION_MS = 12 * 3_600_000;
-export const ADMIN_IDLE_MS = 2 * 3_600_000;
 const SEEN_EVERY_MS = 5 * 60_000;
 
 @Injectable()
@@ -16,6 +15,7 @@ export class AccessGuard implements CanActivate {
   constructor(
     private readonly reflector: Reflector,
     private readonly database: DatabaseService,
+    private readonly settings: SettingsService,
     @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -41,8 +41,9 @@ export class AccessGuard implements CanActivate {
   /** Read on every request, so a change to a user takes effect at once. */
   private async loadAdmin(token: string | undefined): Promise<AdminAccess> {
     const now = Date.now();
+    const { ADMIN_IDLE_MINUTES } = await this.settings.current();
     const session = token && await this.database.client.adminSession.findFirst({
-      where: { tokenHash: hashToken(token), revokedAt: null, expiresAt: { gt: new Date(now) }, lastSeenAt: { gt: new Date(now - ADMIN_IDLE_MS) }, user: { status: 'ACTIVE' } },
+      where: { tokenHash: hashToken(token), revokedAt: null, expiresAt: { gt: new Date(now) }, lastSeenAt: { gt: new Date(now - ADMIN_IDLE_MINUTES * 60_000) }, user: { status: 'ACTIVE' } },
       include: { user: { include: {
         roles: { include: { role: { include: { permissions: { include: { permission: true } } } } } },
         dealers: { include: { dealer: { select: { id: true, code: true, name: true, status: true } } } },

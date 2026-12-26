@@ -42,6 +42,9 @@ Base path: `/api/v1`
 | PUT, POST | `/admin/salesforce/settings`, `/admin/salesforce/check` | Save the settings; compare them with the real Lead fields. Needs `salesforce.manage` |
 | POST | `/admin/salesforce/run` | Send up to 25 due leads now. Needs `salesforce.manage` |
 | POST | `/admin/salesforce/leads/:id/retry`, `/admin/salesforce/retry-failed` | Queue failed leads again. Needs `salesforce.manage` |
+| GET, PUT | `/admin/settings`, `/admin/settings/:section` | Read all settings, without secrets; save one section. Needs `settings.manage` |
+| POST | `/admin/settings/test/:channel` | Send a test code by `sms` or `whatsapp` to your own number. Needs `settings.manage` |
+| GET, POST | `/admin/delete/:kind/:id` | What goes with it; delete for good with `confirm` set to the name. Kinds: `campaigns`, `dealers`, `gifts`, `users`, `customers`. Needs `data.delete` |
 | GET | `/admin/dashboard` | Home page totals (`campaignId`, `dealerId`). Parts a person may not see are `null` |
 | GET | `/admin/reports/:kind` | `performance`, `customers`, `gifts` need `reports.view`; `salesforce` needs `salesforce.view`; `users`, `audit` need `audit.view`. Filters: `search`, `from`, `to`, `campaignId`, `dealerId`, `choice`, `page`, `pageSize` |
 | POST | `/admin/reports/:kind/export` | The same filters in the body. Returns the CSV text, with full mobile numbers for `customers` and `salesforce`, and records the download |

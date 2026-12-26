@@ -1,7 +1,7 @@
 import { bench, expect, newMobile, test, type Role } from '../helpers/bench.ts';
 import { AdminList, CustomerJourney } from '../helpers/pages.ts';
 
-const PAGES = { '/admin/collections': 'Gift collection', '/admin/stock': 'Stock', '/admin/reports': 'Reports', '/admin/campaigns': 'Campaigns', '/admin/gifts': 'Gifts', '/admin/dealers': 'Dealers', '/admin/branding': 'Branding', '/admin/salesforce': 'Salesforce', '/admin/users': 'Users' };
+const PAGES = { '/admin/collections': 'Gift collection', '/admin/stock': 'Stock', '/admin/reports': 'Reports', '/admin/campaigns': 'Campaigns', '/admin/gifts': 'Gifts', '/admin/dealers': 'Dealers', '/admin/branding': 'Branding', '/admin/salesforce': 'Salesforce', '/admin/users': 'Users', '/admin/settings': 'Settings' };
 const MAY: Record<Role, (keyof typeof PAGES)[]> = {
   SUPER_ADMIN: Object.keys(PAGES) as (keyof typeof PAGES)[],
   CENTRAL_COORDINATOR: ['/admin/collections', '/admin/stock', '/admin/reports', '/admin/campaigns', '/admin/gifts', '/admin/dealers', '/admin/salesforce'],

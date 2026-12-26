@@ -1,15 +1,15 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { Page, SalesforceOverview, SalesforceSettings, SyncLead, SyncStatus } from '@bigday/shared-types';
 import type { Prisma } from '@bigday/database';
 import type { Request } from 'express';
 import { dealerFilter, requireDealer, type AdminAccess } from '../access/access.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AppError } from '../common/app-error.js';
-import { CONFIG, type AppConfig } from '../common/config.js';
 import { CryptoService } from '../common/crypto.service.js';
 import { literal, pageOf, slice } from '../common/list.js';
 import { retryDeadlock } from '../common/rate-limit.service.js';
 import { DatabaseService } from '../database/database.module.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { SalesforceClient, SalesforceError } from './client.js';
 import { checkFields } from './lead.js';
 import { readLastRun, readSettings, SETTINGS_KEY } from './settings.js';
@@ -24,7 +24,7 @@ export interface LeadQuery { page: number; pageSize: number; search: string; sta
 
 @Injectable()
 export class SalesforceService {
-  constructor(private readonly database: DatabaseService, private readonly client: SalesforceClient, private readonly audit: AuditService, private readonly crypto: CryptoService, @Inject(CONFIG) private readonly config: AppConfig) {}
+  constructor(private readonly database: DatabaseService, private readonly client: SalesforceClient, private readonly audit: AuditService, private readonly crypto: CryptoService, private readonly app: SettingsService) {}
 
   async overview(admin: AdminAccess): Promise<SalesforceOverview> {
     const db = this.database.client;
@@ -36,9 +36,10 @@ export class SalesforceService {
     const counts: Record<SyncStatus, number> = { PENDING: 0, PROCESSING: 0, SUCCESS: 0, RETRY_SCHEDULED: 0, FAILED: 0 };
     for (const g of groups) counts[g.status] = g._count;
     const manage = admin.permissions.has('salesforce.manage');
+    const { SALESFORCE_LOGIN_URL: address, SALESFORCE_API_VERSION: apiVersion } = await this.app.current();
     return {
       enabled: settings.enabled, counts, lastSyncedAt: last._max.syncedAt?.toISOString() ?? null, lastRun: manage ? lastRun : null, settings: manage ? settings : null,
-      connection: manage ? { ready: this.client.ready, address: this.config.SALESFORCE_LOGIN_URL ?? null, apiVersion: this.config.SALESFORCE_API_VERSION } : null,
+      connection: manage ? { ready: !!address, address: address ?? null, apiVersion } : null,
     };
   }
 

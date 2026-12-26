@@ -1,9 +1,10 @@
 'use client';
 import { CAMPAIGN_NEXT, type CampaignDetail, type CampaignStatus } from '@bigday/shared-types';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { DealerPicker } from '@/components/dealer-picker';
+import { DeleteDialog, useMayDelete, type Doomed } from '@/components/delete-dialog';
 import { Dialog, Toast, useForm } from '@/components/form';
 import { api, messageOf } from '@/lib/api';
 import { showDate } from '@/lib/dates';
@@ -28,6 +29,9 @@ export default function CampaignPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const clear = useCallback(() => setNotice(''), []);
+  const router = useRouter();
+  const mayDelete = useMayDelete();
+  const [deleting, setDeleting] = useState(false);
   const [next, setNext] = useState<CampaignStatus | null>(null);
   useEffect(() => {
     const stop = new AbortController();
@@ -47,6 +51,7 @@ export default function CampaignPage() {
         <div className="dialog-actions">
           <Link className="button quiet" href={`/admin/campaigns/${id}/qr`}>QR codes</Link>
           {manage && CAMPAIGN_NEXT[campaign.status].map((s, i) => <button key={s} type="button" className={`button ${i ? 'quiet' : ''}`} onClick={() => setNext(s)}>{label(s)}</button>)}
+          {mayDelete && <button type="button" className="link danger" onClick={() => setDeleting(true)}>Delete campaign</button>}
         </div>
       </div>
       <Toast message={notice} onDone={clear} />
@@ -54,6 +59,7 @@ export default function CampaignPage() {
       {editable && <DealersPanel key={campaign.dealers.map(d => d.id + d.status).join()} campaign={campaign} onSaved={saved('Dealers saved.')} />}
       <WheelEditor campaign={campaign} editable={editable} onSaved={() => { void api<CampaignDetail>(`/admin/campaigns/${id}`).then(saved('Gifts saved.'), e => setError(messageOf(e))); }} />
       {next && <StatusDialog campaign={campaign} status={next} label={label(next)} onClose={() => setNext(null)} onSaved={c => { setNext(null); saved('Status changed.')(c); }} />}
+      {deleting && <DeleteDialog kind="campaigns" id={id} onClose={() => setDeleting(false)} onDeleted={() => router.replace('/admin/campaigns')} />}
     </>
   );
 }

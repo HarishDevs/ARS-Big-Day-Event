@@ -42,6 +42,7 @@ The load test takes `PAST`, `AT_ONCE` and `POOL` (database connections) from the
 | 18.2 Spin | `play.test.ts`; equal parts, grey gifts and where the wheel stops: `e2e.test.mjs` |
 | 18.3 Inventory | `inventory.test.ts`, `play.test.ts`, `load.mjs`, database tests |
 | 18.4 Admin | `access.test.ts` tries every route as every role; `auth`, `master-data` and `reports` tests |
+| Deleting (D32), settings (D33) | `deleting.test.ts`, `settings.test.ts`, `modules/super-admin.spec.ts` |
 | 18.5 Salesforce | `salesforce.test.ts`, against a stand-in, including a restart |
 | 18.6 Deployment | `migrate.test.ts`, `start.test.ts`, `website.test.ts`, `reach.test.ts`, `tests/unpack.test.mjs`; rehearsed by hand in a container (see [progress](../PROGRESS.md)); `npm run smoke` on the live site |
 

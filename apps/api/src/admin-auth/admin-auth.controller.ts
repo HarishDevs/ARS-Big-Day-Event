@@ -4,7 +4,6 @@ import type { AdminProfile, AdminSignInWays } from '@bigday/shared-types';
 import { adminOtpSendSchema, otpVerifySchema } from '@bigday/validation';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
-import { ADMIN_IDLE_MS, ADMIN_SESSION_MS } from '../access/access.guard.js';
 import { Admin, AnyAdmin, Public, type AdminAccess } from '../access/access.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AppError } from '../common/app-error.js';
@@ -14,6 +13,7 @@ import { RateLimitService, retryDeadlock } from '../common/rate-limit.service.js
 import { clearCookie, hashToken, newToken, setCookie } from '../common/web.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { DatabaseService } from '../database/database.module.js';
+import { SettingsService } from '../settings/settings.service.js';
 import { AdminCodeService } from './admin-code.service.js';
 import { FirebaseService } from './firebase.service.js';
 
@@ -30,6 +30,7 @@ export class AdminAuthController {
     private readonly crypto: CryptoService,
     private readonly limits: RateLimitService,
     private readonly audit: AuditService,
+    private readonly settings: SettingsService,
     @Inject(CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -37,6 +38,8 @@ export class AdminAuthController {
   async firebaseSignIn(@Body(new ZodPipe(verifySchema)) { idToken }: z.output<typeof verifySchema>, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
     await this.limit(req);
     const proven = await this.firebase.verify(idToken);
+    const on = await this.firebaseWays();
+    if (!('mobile' in proven ? on.phone : on.google)) throw new AppError('SERVICE_UNAVAILABLE', 503, 'This way of signing in is switched off.');
     if ('mobile' in proven) return this.open(await this.find({ mobileLookupHash: this.crypto.lookupHash('mobile', proven.mobile) }), 'firebase', req, res, proven.uid);
     // MySQL treats letters with and without accents as equal, so compare the address again.
     const user = await this.find({ email: proven.email });
@@ -44,7 +47,10 @@ export class AdminAuthController {
   }
 
   @Public() @Get('ways')
-  ways(): AdminSignInWays { return this.codes.ways(); }
+  async ways(): Promise<AdminSignInWays> {
+    const { FIREBASE_PROJECT_ID: projectId, FIREBASE_WEB_API_KEY: apiKey, FIREBASE_AUTH_DOMAIN: authDomain } = await this.settings.current();
+    return { ...await this.codes.ways(), ...await this.firebaseWays(), firebase: projectId && apiKey && authDomain ? { projectId, apiKey, authDomain } : null };
+  }
 
   @Public() @Post('otp/send') @HttpCode(200)
   async sendCode(@Body(new ZodPipe(adminOtpSendSchema)) { mobile, by }: z.output<typeof adminOtpSendSchema>, @Req() req: Request) {
@@ -63,8 +69,12 @@ export class AdminAuthController {
     return this.open(await this.find({ id: userId }), provider, req, res);
   }
 
-  private limit(req: Request) {
-    return this.limits.hit(`admin-sign-in:${this.crypto.lookupHash('ip', req.ip ?? '')}`, 30, 900);
+  private async firebaseWays(): Promise<{ google: boolean; phone: boolean }> {
+    const c = await this.settings.current();
+    return { google: !!c.FIREBASE_PROJECT_ID && c.ADMIN_GOOGLE, phone: !!c.FIREBASE_PROJECT_ID && c.ADMIN_FIREBASE_PHONE };
+  }
+  private async limit(req: Request) {
+    return this.limits.hit(`admin-sign-in:${this.crypto.lookupHash('ip', req.ip ?? '')}`, (await this.settings.current()).ADMIN_SIGN_INS_PER_15_MINUTES, 900);
   }
   private find(where: { id: string } | { mobileLookupHash: string } | { email: string }): Promise<Found | null> {
     return this.database.client.user.findUnique({ where, include: { roles: true } });
@@ -81,7 +91,8 @@ export class AdminAuthController {
     }
     const token = newToken();
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + ADMIN_SESSION_MS);
+    const { ADMIN_SESSION_HOURS, ADMIN_IDLE_MINUTES } = await this.settings.current();
+    const expiresAt = new Date(now.getTime() + ADMIN_SESSION_HOURS * 3_600_000);
     await retryDeadlock(() => this.database.client.$transaction(async tx => {
       // The verified mobile number decides who this is; keep the Firebase ID in step with it.
       if (uid && user.firebaseUid !== uid) {
@@ -89,7 +100,7 @@ export class AdminAuthController {
         await tx.user.update({ where: { id: user.id }, data: { firebaseUid: uid } });
       }
       await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: now } });
-      await tx.adminSession.deleteMany({ where: { userId: user.id, OR: [{ expiresAt: { lt: now } }, { lastSeenAt: { lt: new Date(now.getTime() - ADMIN_IDLE_MS) } }] } });
+      await tx.adminSession.deleteMany({ where: { userId: user.id, OR: [{ expiresAt: { lt: now } }, { lastSeenAt: { lt: new Date(now.getTime() - ADMIN_IDLE_MINUTES * 60_000) } }] } });
       await tx.adminSession.create({ data: { userId: user.id, tokenHash: hashToken(token), expiresAt, lastSeenAt: now, ipHash: this.crypto.lookupHash('ip', req.ip ?? ''), userAgent: req.headers['user-agent']?.slice(0, 255) ?? null } });
       await this.audit.record(tx, req, { action: 'auth.sign_in', entityType: 'user', entityId: user.id, actorUserId: user.id, after: { by } });
     }));

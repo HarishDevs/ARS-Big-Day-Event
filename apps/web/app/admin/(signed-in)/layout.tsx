@@ -28,6 +28,7 @@ const GROUPS: { label: string; pages: NavPage[] }[] = [
   { label: 'System', pages: [
     { href: '/admin/salesforce', label: 'Salesforce', icon: 'cloud', permission: 'salesforce.view' },
     { href: '/admin/users', label: 'Users', icon: 'users', permission: 'users.manage' },
+    { href: '/admin/settings', label: 'Settings', icon: 'settings', permission: 'settings.manage' },
   ] },
 ];
 

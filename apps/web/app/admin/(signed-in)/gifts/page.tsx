@@ -2,6 +2,7 @@
 import type { Gift } from '@bigday/shared-types';
 import { giftCreateSchema, giftUpdateSchema } from '@bigday/validation';
 import { useCallback, useState } from 'react';
+import { DeleteDialog, useMayDelete, type Doomed } from '@/components/delete-dialog';
 import { Dialog, ImagePicker, Input, StatusSelect, Toast, useForm } from '@/components/form';
 import { ACTIVE_OPTIONS, Badge, Filter, Results, Search, useList } from '@/components/list';
 import { api, imageUrl } from '@/lib/api';
@@ -10,6 +11,8 @@ import { useAdmin } from '../layout';
 export default function GiftsPage() {
   const manage = useAdmin().permissions.includes('gifts.manage');
   const list = useList<Gift>('/admin/gifts', { search: '', status: '' });
+  const mayDelete = useMayDelete();
+  const [doomed, setDoomed] = useState<Doomed | null>(null);
   const [editing, setEditing] = useState<Gift | 'new' | null>(null);
   const [notice, setNotice] = useState('');
   const clear = useCallback(() => setNotice(''), []);
@@ -27,10 +30,11 @@ export default function GiftsPage() {
           <td data-label="Code">{g.code}</td>
           <td data-label="Category">{g.category ?? '–'}</td>
           <td data-label="Status"><Badge status={g.status} /></td>
-          <td>{manage && <button type="button" className="link" aria-label={`Edit ${g.name}`} onClick={() => setEditing(g)}>Edit</button>}</td>
+          <td className="actions">{manage && <button type="button" className="link" aria-label={`Edit ${g.name}`} onClick={() => setEditing(g)}>Edit</button>}{mayDelete && <button type="button" className="link danger" aria-label={`Delete ${g.name}`} onClick={() => setDoomed({ kind: 'gifts', id: g.id })}>Delete</button>}</td>
         </tr>
       )} />
       {editing && <GiftDialog gift={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={message => { setEditing(null); setNotice(message); list.reload(); }} />}
+      {doomed && <DeleteDialog {...doomed} onClose={() => setDoomed(null)} onDeleted={message => { setDoomed(null); setNotice(message); list.reload(); }} />}
     </>
   );
 }

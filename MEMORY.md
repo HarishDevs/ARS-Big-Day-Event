@@ -22,7 +22,8 @@ Last updated: 2026-12-26
 - Phase 7 (Dashboards and reports) is complete locally: a home page per role, six reports with Excel downloads, and the audit log.
 - Phase 8 (Testing and hardening) is complete locally: automated tests, a browser test and a load test. See the [testing guide](documentation/TESTING/README.md). Speed on GoDaddy is not measured.
 - Full audit on 2026-12-26 with Playwright: 13 bugs fixed, 1 small weakness accepted (D31). See the [final report](documentation/TESTING/reports/FINAL_QA_REPORT.md).
-- Phase 9 (Production deployment): version 0.12.0 is live (0.15.0 is on the branch `live`, waiting to be pulled; it includes 0.13.0 and 0.14.0) at `https://bigday.arssteels.net` since 2026-12-26, on GoDaddy Node.js Hosting (D20), pulled from the branch `live` (D23, D24). The smoke test passes. The Super Admin can sign in. A test campaign worked. Not confirmed there yet: `TRUST_PROXY_HOPS`. Before the first real campaign: Q7, Q9, Q13, Q14. Steps: [guide](documentation/DEPLOYMENT/GODADDY.md), section 3. There is no staging (D22).
+- Phase 9 (Production deployment): version 0.12.0 is live (0.16.0 is on the branch `live`, waiting to be pulled; it includes 0.13.0 to 0.15.0) at `https://bigday.arssteels.net` since 2026-12-26, on GoDaddy Node.js Hosting (D20), pulled from the branch `live` (D23, D24). The smoke test passes. The Super Admin can sign in. A test campaign worked. Not confirmed there yet: `TRUST_PROXY_HOPS`. Before the first real campaign: Q7, Q9, Q13. Super Admins can delete the test data (Q14). Steps: [guide](documentation/DEPLOYMENT/GODADDY.md), section 3. There is no staging (D22).
+- Since 0.16.0 Super Admins can delete everything except the audit log (D32) and change the settings in the admin site (D33). Tested locally only.
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -40,10 +41,10 @@ Last updated: 2026-12-26
 | Q10 | Confirm the lead mapping (P24), and whether to also fill `Scheme_Event_Name__c`, `Lead_Type__c`, `Dealer_Code__c` or `Preferred_Dealers__c` | Phase 6, live leads |
 | Q11 | Does Salesforce block or allow a lead whose mobile number already exists? A blocked lead shows as failed here. | Phase 6, live leads |
 | Q8 | Is P18 right for QR codes, and who prints them? | Printing |
-| Q9 | Approved wording for the consent line and "How your details are used". The current text is Claude's draft. It now says that dealer staff can see the mobile number (D29); before, it wrongly said only the last four digits, although downloads showed all. | Going live |
-| Q12 | How long to keep used SMS codes and ended customer sessions? They hold encrypted mobile numbers and are never deleted now. | Going live |
+| Q9 | Approved wording for the consent line and "How your details are used". The current text is Claude's draft. It now says that dealer staff can see the mobile number (D29); before, it wrongly said only the last four digits, although downloads showed all. A Super Admin can change both texts under Settings. | Going live |
+| Q12 | How long to keep used SMS codes and ended customer sessions? They hold encrypted mobile numbers and go only when the customer, dealer or campaign is deleted. | Going live |
 | Q13 | Does GoDaddy back up the managed MySQL database, and how is it restored? If not, the app needs a backup of its own ([details](documentation/DEPLOYMENT/BACKUP.md)). | Going live |
-| Q14 | After testing on the live site: start with a new, empty database before the first real campaign? Test entries cannot be deleted. | Going live |
+| Q14 | Test data on the live site can now be deleted by a Super Admin (D32), so a new database is not needed for that. Has it been deleted? The audit log keeps its lines. | Going live |
 | Q7 | Campaign dates, dealers, gifts, quantities, terms | Phase 5 content |
 
 ## Log
@@ -94,3 +95,4 @@ Last updated: 2026-12-26
 - 2026-12-26: The user asked for a complete, professional redesign (D30). Redesigned the customer pages, admin site, sign-in and QR posters, version 0.14.0. Checked on phone and desktop, with a pale brand colour and Tamil text.
 - 2026-12-26: The user asked for a complete audit with Playwright. Built the suite, found 14 problems and fixed 13, among them admin sign-ins that failed when several came at once, and a space in a stock count that set the stock to 0. Version 0.15.0. The live site was not tested.
 - 2026-12-26: Version 0.15.0 is on GitHub, not yet pulled on GoDaddy. The user chose to leave BUG-011 as it is (D31).
+- 2026-12-26: The user wants Super Admins to delete all data (D32) and to do all configuration in the admin site (D33). Built both, version 0.16.0, with a migration that adds two columns and makes one optional. Found while testing: a customer busy at the moment of a deletion got an error; fixed.

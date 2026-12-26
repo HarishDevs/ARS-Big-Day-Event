@@ -13,7 +13,9 @@
 | Giving a gift twice, or stock going missing | One conditional update decides who gets it; every change is in the history and the audit log with the person's name |
 | Choosing or repeating a win from the browser | The API picks the gift from live stock with a secure random number; the request carries no gift, and one participation has one result |
 | The next person on a shared tablet seeing a customer's result | Finish ends the session and clears the page. Without it the session ends after 30 minutes |
-| Leaking the Salesforce secret or customer details | The secret is only in `.env` and is sent only to an address ending in `.my.salesforce.com`; redirects are refused; names and numbers are removed from saved error messages |
+| Leaking the Salesforce secret or customer details | The secret is in the server's settings, or encrypted in the database if saved under Settings; it is never shown again, and is sent only to an address ending in `.my.salesforce.com`; redirects are refused; names and numbers are removed from saved error messages |
+| Deleting by mistake or by a misused account | Super Admins only, after typing the name, which the API checks. The audit log keeps who, when and what, and cannot be deleted. There is no undo: only a backup brings data back |
+| Settings that send secrets elsewhere or lock everyone out | Super Admins only. A changed relay or Salesforce address needs its secret again; the last way to sign in cannot be switched off; every change is in the audit log without secrets |
 | Reports or downloads showing too much | The dealer limit and permission are checked in the API for each report; staff see full numbers, but only of their own dealers' customers (D17, D29); each download is in the audit log, without the search text. Downloaded files are outside our control, so staff must keep them safe |
 | A customer name that runs as a formula in Excel | Text that starts like a formula is marked as text in downloads |
 | Forgetting to protect a route | A route without an access rule refuses everybody |
