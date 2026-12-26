@@ -62,7 +62,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `apps/web/app/admin/` | Admin screens and `admin.css` |
 | `apps/web/components/` | Shared form, list, dealer picker, daily chart and the wheel (`wheel-preview.tsx`), used by customers and admins |
 | `apps/web/lib/` | API calls, Firebase sign-in, India-time dates, picture shrinking, wheel sounds |
-| `scripts/` | `release.mjs` builds the upload packages, `smoke.mjs` checks a live site |
+| `scripts/` | `release.mjs` builds the packages, `live-branches.mjs` puts them on the branches `live-api` and `live-web` that GoDaddy pulls, `smoke.mjs` checks a live site |
 | `infrastructure/deployment/` | Start-up files and settings examples for the server |
 | `tests/` | Browser test and load test |
 | `documentation/gift-pictures/` | Gift pictures from the v3 page, to upload in the gift master |
@@ -99,6 +99,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - The host gives `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD`; `config.ts` makes `DATABASE_URL` from them. Only ports 80, 443 and that database can be reached from there.
 - A release may only add to the tables: preview and live share one database, and an earlier version must still run on it.
 - `npm run release` makes the zips. Folders named `node_modules` and `.next` travel under another name (`unpack.cjs`).
+- Never edit the `live-` branches by hand; they are made from `main`.
 - The version is in the root `package.json`. Tag it in Git.
 - Never edit an applied migration, not even its line endings: `.gitattributes` keeps them the same.
 - Add every new route to the table in `access.test.ts`.

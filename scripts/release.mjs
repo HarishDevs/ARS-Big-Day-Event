@@ -100,6 +100,13 @@ for (const name of [apiName, webName]) {
   if (size > 100) stop(`${zip} is over the host's limit of 100 MB.`);
   console.log(`release/${target}/${zip}  ${files.length} files, ${size.toFixed(1)} MB`);
 }
+// The settings to upload on the hosting page, next to the zips and never inside them.
+const settings = path.join(root, `.env.${target}.server`);
+if (existsSync(settings)) {
+  const lines = readFileSync(settings, 'utf8').split(/\r?\n/).filter(line => /^[A-Z_]+=.+/.test(line));
+  writeFileSync(path.join(out, `${apiName}.env`), `${['NODE_ENV=production', ...lines].join('\n')}\n`);
+  console.log(`release/${target}/${apiName}.env  private settings for the hosting page. Never commit or send it.`);
+}
 const important = [...warnings].filter(w => !/Failed to resolve dependency/.test(w.message));
 if (important.length) console.log(important.map(w => w.message.split('\n')[0]).join('\n'));
 console.log('The local build now has the live addresses. Run "npm run build" before testing on this computer again.');

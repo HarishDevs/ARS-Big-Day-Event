@@ -29,6 +29,7 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D20 | 2026-12-26 | Host on GoDaddy's Node.js Hosting, which is part of the Deluxe plan, with its managed MySQL. Not cPanel. |
 | D21 | 2026-12-26 | Changes are committed, given a version number and pushed to GitHub. |
 | D22 | 2026-12-26 | There is no staging. Testing is done directly on the live site. Replaces the staging addresses in the spec. |
+| D23 | 2026-12-26 | GoDaddy pulls the apps from GitHub instead of uploaded zips. |
 
 ## Defaults awaiting confirmation
 
