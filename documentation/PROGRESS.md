@@ -6,7 +6,7 @@
 | 2 Authentication | Built and tested locally, 2026-12-25. More ways for admins added 2026-12-26. Real SMS and Google work on the live site; WhatsApp not confirmed |
 | 3 Master data | Complete locally, 2026-12-25 |
 | 4 Inventory | Complete locally, 2026-12-25 |
-| 5 Customer application | Complete locally with test codes, 2026-12-25. SMS works on the live site; not yet tried there as a customer |
+| 5 Customer application | Complete locally with test codes, 2026-12-25. A test campaign worked on the live site, 2026-12-26 |
 | 6 Salesforce | Built and tested locally against a stand-in, 2026-12-25. Not complete: never connected to the real Salesforce |
 | 7 Dashboards and reports | Complete locally, 2026-12-25 |
 | 8 to 9 | Not started |
@@ -164,7 +164,7 @@ Not done or not verified:
 
 ## Phase 9
 
-**Live, not complete.** Version 0.12.0 runs at `https://bigday.arssteels.net` since 2026-12-26 and passes the smoke test. Admin sign-in with Google and with a real SMS code works there. A WhatsApp code and a test campaign are still to do.
+**Live, not complete.** Version 0.12.0 runs at `https://bigday.arssteels.net` since 2026-12-26 and passes the smoke test. Admin sign-in with Google and with a real SMS code works there. A test campaign worked too. A WhatsApp code is not confirmed.
 
 The first plan was cPanel (commit `a9a58f2`). On 2026-12-26 the hosting turned out to be GoDaddy's Node.js Hosting, so this was changed.
 

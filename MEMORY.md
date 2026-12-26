@@ -17,11 +17,11 @@ Last updated: 2026-12-26
 - Phase 2 (Authentication) is complete, apart from two optional ways for admins: customer codes by SMS (SmartPing); admin sign-in by SMS, WhatsApp (CEOITBox), Google or a Firebase phone code (D25 to D27). Google sign-in and a real code by SMS work on the live site. Not confirmed: WhatsApp (Q15) and Firebase phone codes (Q2).
 - Phase 3 (Master data) is complete locally: dealers, gifts, pictures, campaigns, wheel set-up and branding.
 - Phase 4 (Inventory) is complete locally: stock, history, transfers, reservation and gift collection.
-- Phase 5 (Customer application) is complete locally: campaign page, code, registration, spin, result and QR posters. SMS works on the live site; a customer's journey there is not tested yet.
+- Phase 5 (Customer application) is complete: campaign page, code, registration, spin, result and QR posters. The user ran a test campaign on the live site on 2026-12-26 and it worked.
 - Phase 6 (Salesforce) is built and tested locally against a stand-in. Nothing has been sent to the real Salesforce. To complete it: Q6.
 - Phase 7 (Dashboards and reports) is complete locally: a home page per role, six reports with Excel downloads, and the audit log.
 - Phase 8 (Testing and hardening) is complete locally: automated tests, a browser test and a load test. See the [testing guide](documentation/TESTING/README.md). Speed on GoDaddy is not measured.
-- Phase 9 (Production deployment): version 0.12.0 is live at `https://bigday.arssteels.net` since 2026-12-26, on GoDaddy Node.js Hosting (D20), pulled from the branch `live` (D23, D24). The smoke test passes. The Super Admin can sign in. Not confirmed there yet: `TRUST_PROXY_HOPS` and a test campaign. Steps: [guide](documentation/DEPLOYMENT/GODADDY.md), section 3. There is no staging (D22).
+- Phase 9 (Production deployment): version 0.12.0 is live at `https://bigday.arssteels.net` since 2026-12-26, on GoDaddy Node.js Hosting (D20), pulled from the branch `live` (D23, D24). The smoke test passes. The Super Admin can sign in. A test campaign worked. Not confirmed there yet: `TRUST_PROXY_HOPS`. Before the first real campaign: Q7, Q9, Q13, Q14. Steps: [guide](documentation/DEPLOYMENT/GODADDY.md), section 3. There is no staging (D22).
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -88,3 +88,4 @@ Last updated: 2026-12-26
 - 2026-12-26: The user chose the relay (D28) and pointed to SmartPing's document again; the request follows its JSON method. Built and tested the relay, version 0.12.0. Corrected the meaning of codes 6001 and 7001 in the guide.
 - 2026-12-26: The user uploaded the relay to cPanel. SmartPing answers that server.
 - 2026-12-26: The first real SMS code arrived, through the relay. Version 0.12.0 is live and passes the smoke test.
+- 2026-12-26: The user ran a test campaign on the live site; it worked.
