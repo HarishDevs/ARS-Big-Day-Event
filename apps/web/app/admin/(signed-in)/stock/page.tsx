@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { Toast } from '@/components/form';
 import { Filter, Results, Search, useList } from '@/components/list';
 import { ScopeFilters } from '@/components/scope-filters';
+import { Icon } from '@/components/icon';
 import { api, imageUrl, messageOf } from '@/lib/api';
 import { useAdmin } from '../layout';
 import { StockDialog, type StockAction } from './stock-dialog';
@@ -32,8 +33,8 @@ export default function StockPage() {
   return (
     <>
       <div className="title-row"><h1>Stock</h1><div className="dialog-actions">
-        {manage && <button type="button" className="button quiet" onClick={() => void runCheck()}>Check records</button>}
-        <Link className="button quiet" href="/admin/stock/history">History</Link>
+        {manage && <button type="button" className="button quiet" onClick={() => void runCheck()}><Icon name="done" />Check records</button>}
+        <Link className="button quiet" href="/admin/stock/history"><Icon name="calendar" />History</Link>
       </div></div>
       <div className="filters">
         <Search list={list} placeholder="Gift name or code" />
@@ -57,7 +58,7 @@ export default function StockPage() {
               {manage && !finished && act('add', 'Add')}
               {manage && act('count', 'Count')}
               {permissions.includes('inventory.transfer') && !finished && r.available > 0 && act('transfer', 'Move')}
-              <Link className="link" aria-label={`History: ${r.gift.name} at ${r.dealer.name}`} href={`/admin/stock/history?${new URLSearchParams({ campaignId: r.campaign.id, dealerId: r.dealer.id, giftId: r.gift.id })}`}>History</Link>
+              <Link className="link" aria-label={`History: ${r.gift.name} at ${r.dealer.name}`} href={`/admin/stock/history?${new URLSearchParams({ campaignId: r.campaign.id, dealerId: r.dealer.id, giftId: r.gift.id })}`}><Icon name="calendar" />History</Link>
             </td>
           </tr>
         );

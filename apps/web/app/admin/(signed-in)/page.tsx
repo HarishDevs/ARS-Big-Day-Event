@@ -1,16 +1,17 @@
 'use client';
 import { ROLES, type Dashboard } from '@bigday/shared-types';
 import Link from 'next/link';
+import { Icon, type IconName } from '@/components/icon';
 import { DailyChart } from '@/components/daily-chart';
 import { useQuery } from '@/components/list';
 import { ScopeFilters } from '@/components/scope-filters';
 import { useAdmin } from './layout';
 
-function Tile({ label, value, href, alert }: { label: string; value: number; href?: string; alert?: boolean }) {
+function Tile({ label, value, href, alert, icon }: { label: string; value: number; href?: string; alert?: boolean; icon?: IconName }) {
   return (
     <div className={alert && value ? 'alert' : undefined}>
       <dt>{href ? <Link href={href}>{label}</Link> : label}</dt>
-      <dd>{value.toLocaleString('en-IN')}</dd>
+      <dd>{value.toLocaleString('en-IN')}{icon && <span className="figure-icon"><Icon name={icon} /></span>}</dd>
     </div>
   );
 }
@@ -41,23 +42,23 @@ export default function AdminHome() {
   const to = (kind: string, choice = '') => `/admin/reports/${kind}?${new URLSearchParams(Object.entries({ choice, campaignId: query.campaignId ?? '', dealerId: query.dealerId ?? '' }).filter(([, v]) => v))}`;
   return (
     <>
-      <div><h1>Welcome, {admin.name}</h1>
-        <p className="muted">{admin.roles.map(r => ROLES[r]).join(', ')}{admin.dealers !== 'ALL' && admin.dealers.length > 0 && ` for ${admin.dealers.map(x => x.name).join(', ')}`}</p></div>
+      <div className="welcome"><h1>Welcome, {admin.name}</h1>
+        <p>{admin.roles.map(r => ROLES[r]).join(', ')}{admin.dealers !== 'ALL' && admin.dealers.length > 0 && ` for ${admin.dealers.map(x => x.name).join(', ')}`}</p></div>
       {admin.permissions.includes('reports.view') && <div className="filters"><ScopeFilters list={list} /></div>}
       {error && <p className="error" role="alert">{error} <button type="button" className="link" onClick={list.reload}>Try again</button></p>}
       {!d && loading && <p role="status">Loading…</p>}
       {d && (
         <div className="dashboard" aria-busy={loading}>
           <dl className="figures" aria-label="Overview">
-            <Tile label="Active campaigns" value={d.campaigns.active} href="/admin/campaigns" />
+            <Tile icon="campaign" label="Active campaigns" value={d.campaigns.active} href="/admin/campaigns" />
             {d.activity && <>
-              <Tile label="Customers" value={d.activity.customers} href={to('customers')} />
-              <Tile label="Spins" value={d.activity.spins} href={to('performance')} />
+              <Tile icon="users" label="Customers" value={d.activity.customers} href={to('customers')} />
+              <Tile icon="wheel" label="Spins" value={d.activity.spins} href={to('performance')} />
             </>}
-            {d.stock && <Tile label="Gifts available" value={d.stock.available} href={to('gifts')} />}
+            {d.stock && <Tile icon="gift" label="Gifts available" value={d.stock.available} href={to('gifts')} />}
             {d.setup && !d.activity && <>
-              <Tile label="Active dealers" value={d.setup.dealers} href="/admin/dealers" />
-              <Tile label="Active gifts" value={d.setup.gifts} href="/admin/gifts" />
+              <Tile icon="dealer" label="Active dealers" value={d.setup.dealers} href="/admin/dealers" />
+              <Tile icon="gift" label="Active gifts" value={d.setup.gifts} href="/admin/gifts" />
             </>}
           </dl>
           {d.activity && <WonGifts activity={d.activity} to={to} />}
@@ -67,13 +68,13 @@ export default function AdminHome() {
               <section className="panel" aria-labelledby="todo"><h2 id="todo">Campaigns that need something</h2>
                 {d.setup.attention.length
                   ? <ul className="attention">{d.setup.attention.map(c => <li key={c.id}><Link href={`/admin/campaigns/${c.id}`}>{c.name}</Link><span>{c.problems.join(' ')}</span></li>)}</ul>
-                  : <p>Nothing is missing.</p>}
+                  : <p className="fine"><Icon name="done" />Nothing is missing.</p>}
               </section>
             )}
           </div>}
           <div className="columns">
             {d.stock && (
-              <section className="panel" aria-labelledby="stock"><h2 id="stock">Stock</h2>
+              <section className="panel" aria-labelledby="stock"><h2 id="stock"><Icon name="stock" />Stock</h2>
                 <dl className="rows">
                   <Tile label="Available" value={d.stock.available} href={to('gifts')} />
                   <Tile label="Reserved for winners" value={d.stock.reserved} href={to('gifts')} />
@@ -82,7 +83,7 @@ export default function AdminHome() {
               </section>
             )}
             {d.setup && (
-              <section className="panel" aria-labelledby="setup"><h2 id="setup">Set-up</h2>
+              <section className="panel" aria-labelledby="setup"><h2 id="setup"><Icon name="settings" />Set-up</h2>
                 <dl className="rows">
                   <Tile label="All campaigns" value={d.campaigns.total} href="/admin/campaigns" />
                   <Tile label="Active dealers" value={d.setup.dealers} href="/admin/dealers" />
@@ -93,7 +94,7 @@ export default function AdminHome() {
               </section>
             )}
             {d.salesforce && (
-              <section className="panel" aria-labelledby="sf"><h2 id="sf">Salesforce</h2>
+              <section className="panel" aria-labelledby="sf"><h2 id="sf"><Icon name="cloud" />Salesforce</h2>
                 <dl className="rows">
                   <Tile label="Waiting to be sent" value={d.salesforce.waiting} href={to('salesforce', 'WAITING')} />
                   <Tile label="Failed" value={d.salesforce.failed} href={to('salesforce', 'FAILED')} alert />
@@ -101,7 +102,7 @@ export default function AdminHome() {
               </section>
             )}
             {d.system && (
-              <section className="panel" aria-labelledby="system"><h2 id="system">Connections</h2>
+              <section className="panel" aria-labelledby="system"><h2 id="system"><Icon name="shield" />Connections</h2>
                 <dl className="rows">
                   <div><dt>Admin sign-in with Google and Firebase</dt><dd>{d.system.adminSignIn ? 'Set up' : 'Not set up'}</dd></div>
                   <div><dt>Admin codes on WhatsApp</dt><dd>{d.system.whatsapp ? 'On' : 'Off'}</dd></div>

@@ -1,6 +1,7 @@
 'use client';
 import type { Page } from '@bigday/shared-types';
 import { useEffect, useState, type ReactNode } from 'react';
+import { Icon } from '@/components/icon';
 import { api, messageOf } from '@/lib/api';
 
 /** Loads something and loads it again when a filter changes. */
@@ -41,7 +42,7 @@ export const useList = <T,>(path: string, start: Record<string, string>) => useQ
 export type List<T> = Query<Page<T>>;
 
 export function Search({ list, placeholder }: { list: Filters; placeholder: string }) {
-  return <label className="field">Search<input type="search" value={list.query.search ?? ''} maxLength={100} placeholder={placeholder} onChange={e => list.filter({ search: e.target.value })} /></label>;
+  return <label className="field">Search<span className="search-box"><Icon name="search" /><input type="search" value={list.query.search ?? ''} maxLength={100} placeholder={placeholder} onChange={e => list.filter({ search: e.target.value })} /></span></label>;
 }
 export function Filter({ list, name, label, all, options }: { list: Filters; name: string; label: string; all?: string | undefined; options: Record<string, string> }) {
   return (
@@ -71,15 +72,15 @@ export function Results<T>({ list, label, columns, empty, row }: { list: List<T>
             <thead><tr>{columns.map(c => <th key={c}>{c}</th>)}<th><span className="hidden">Actions</span></th></tr></thead>
             <tbody>{result.items.map(row)}</tbody>
           </table>
-          {!result.items.length && <p className="empty">{Object.entries(list.query).some(([k, v]) => k !== 'page' && v) ? empty : 'Nothing here yet.'}</p>}
+          {!result.items.length && <p className="empty"><Icon name="search" />{Object.entries(list.query).some(([k, v]) => k !== 'page' && v) ? empty : 'Nothing here yet.'}</p>}
         </div>
       )}
       {!result && loading && <p role="status">Loading…</p>}
       {result && (pages > 1 || result.page > 1) && (
         <nav className="pager" aria-label="Pages">
-          <button type="button" className="button quiet" disabled={result.page <= 1} onClick={() => list.goTo(result.page - 1)}>Previous</button>
+          <button type="button" className="button quiet" disabled={result.page <= 1} onClick={() => list.goTo(result.page - 1)}><Icon name="back" />Previous</button>
           <span>Page {result.page} of {pages}</span>
-          <button type="button" className="button quiet" disabled={result.page >= pages} onClick={() => list.goTo(result.page + 1)}>Next</button>
+          <button type="button" className="button quiet" disabled={result.page >= pages} onClick={() => list.goTo(result.page + 1)}>Next<Icon name="next" /></button>
         </nav>
       )}
     </>

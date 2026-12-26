@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { renderSVG } from 'uqr';
+import { Icon } from '@/components/icon';
 import { api, messageOf } from '@/lib/api';
 
 export default function QrPage() {
@@ -22,7 +23,7 @@ export default function QrPage() {
       <Link className="screen-only back" href={`/admin/campaigns/${id}`}>Back to {campaign.name}</Link>
       <div className="title-row screen-only">
         <div><h1>QR codes</h1><p>Each code opens this campaign for one dealer. Print one page per dealer, or download the code for your own design.</p></div>
-        {dealers.length > 0 && <button type="button" className="button" onClick={() => print()}>Print {dealers.length === 1 ? 'the page' : `all ${dealers.length} pages`}</button>}
+        {dealers.length > 0 && <button type="button" className="button" onClick={() => print()}><Icon name="print" />Print {dealers.length === 1 ? 'the page' : `all ${dealers.length} pages`}</button>}
       </div>
       {dealers.length === 0 && <p>Add a dealer to this campaign first.</p>}
       <div className="posters">
@@ -31,13 +32,11 @@ export default function QrPage() {
           const picture = `data:image/svg+xml,${encodeURIComponent(renderSVG(address, { ecc: 'M', border: 4 }))}`;
           return (
             <article key={d.id} className="poster">
-              <img className="logo" src="/brand/ars-green-steel.png" alt="" />
-              <p className="call">Scan to Spin &amp; Win</p>
-              <h2>{campaign.name}</h2>
+              <div className="poster-top"><img className="logo" src="/brand/ars-green-steel.svg" alt="" /><p className="call">Scan to Spin &amp; Win</p><h2>{campaign.name}</h2><img className="poster-gifts" src="/brand/poster-gifts.webp" alt="" /></div>
               <img className="qr" src={picture} alt={`QR code for ${d.name}`} />
-              <p><b>{d.name}</b></p>
+              <p className="poster-dealer"><Icon name="pin" /><b>{d.name}</b></p>
               <p className="address">{address}</p>
-              <p className="screen-only"><a className="link" href={address} target="_blank" rel="noopener">Open<span className="hidden"> the page for {d.name}</span></a> <a className="link" href={picture} download={`${campaign.code}-${d.code}.svg`}>Download<span className="hidden"> the code for {d.name}</span></a></p>
+              <p className="screen-only"><a className="link" href={address} target="_blank" rel="noopener"><Icon name="open" />Open<span className="hidden"> the page for {d.name}</span></a> <a className="link" href={picture} download={`${campaign.code}-${d.code}.svg`}><Icon name="download" />Download<span className="hidden"> the code for {d.name}</span></a></p>
             </article>
           );
         })}

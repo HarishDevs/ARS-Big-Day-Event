@@ -1,19 +1,17 @@
-import Image from 'next/image';
 import type { ReactNode } from 'react';
-import { Blade } from '@/components/blade';
+import { Icon, type IconName } from '@/components/icon';
 
-/** A page with a single message or form. */
-export function Notice({ title, children }: { title: string; children: ReactNode }) {
+/** A page with a single message or form, on the ARS scene. */
+export function Notice({ title, icon = 'info', children }: { title: string; icon?: IconName; children: ReactNode }) {
   return (
-    <main className="stage">
-      <div className="stage-art">
-        <span className="plate"><Image src="/brand/ars-green-steel.png" alt="ARS Green Steel" width={120} height={60} priority /></span>
-        <Blade />
-      </div>
-      <div className="stage-text">
-        <h1>{title}</h1>
+    <main className="scene stage">
+      <span className="plate"><img src="/brand/ars-green-steel.svg" alt="ARS Green Steel" width="96" height="50" /></span>
+      <span className="gap" />
+      <div className="card">
+        <div className="card-title"><Icon name={icon} /><h1>{title}</h1></div>
         {children}
       </div>
+      <span className="gap" />
     </main>
   );
 }

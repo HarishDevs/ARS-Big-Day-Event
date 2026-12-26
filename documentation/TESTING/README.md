@@ -5,9 +5,9 @@ Every suite uses databases of its own, ending in `_test`, and removes and rebuil
 | Command | What it does | Needs |
 |---|---|---|
 | `npm run build` | Always first: the tests run the built code | |
-| `npm test` | 166 tests: validation, database rules, API | The database (`npm run db:up`) |
+| `npm test` | 183 tests: validation, database rules, API | The database (`npm run db:up`) |
 | `npm run test:relay` | 2 tests: the SMS relay in real PHP 7.4 and 8.3 | Docker |
-| `npm run test:qa` | 84 tests with Playwright: every page, role, form and workflow, attacks, seven screen sizes, accessibility and speed. 5 to 7 minutes | Port 4000 free; browsers from `npx playwright install` |
+| `npm run test:qa` | 97 runs of 77 tests with Playwright: every page, role, form and workflow, attacks, seven screen sizes, accessibility and speed. 5 to 7 minutes | Port 4000 free; browsers from `npx playwright install` |
 | `npm run test:e2e` | 6 tests in a real browser, with the built website and the real API | Chrome or Edge; port 4000 free |
 | `npm run test:load` | Speed and stock with 30,000 past customers and 100 new ones in a second. About 2 minutes | |
 
@@ -29,8 +29,10 @@ docker run -d --rm --init --ipc=host --name bigday-qa-firefox -p 127.0.0.1:4555:
 ```
 
 ```powershell
-$env:QA_FIREFOX = 'ws://127.0.0.1:4555/'; npm run test:qa
+$env:QA_FIREFOX = 'ws://127.0.0.1:4555/'; $env:QA_WEBKIT = 'ws://127.0.0.1:4555/'; npm run test:qa
 ```
+
+Use the container for WebKit too: its Windows version now and then loses a request ("rewinding of the data stream failed"). On 2026-12-26 that failed the sign-in test twice, while WebKit on Linux passed 42 of 42 and 24,838 direct requests to the server were all answered.
 
 The load test takes `PAST`, `AT_ONCE` and `POOL` (database connections) from the environment.
 

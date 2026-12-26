@@ -3,7 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 // Tests marked @everywhere also run in Firefox, Safari's engine, on a phone and on a tablet.
 const everywhere = { grep: /@everywhere/ };
 // Where Windows refuses to start Playwright's Firefox, it can run in a container. See documentation/TESTING/README.md.
-const firefoxInDocker = process.env.QA_FIREFOX ? { connectOptions: { wsEndpoint: process.env.QA_FIREFOX, exposeNetwork: '<loopback>' } } : {};
+const inDocker = (address: string | undefined) => address ? { connectOptions: { wsEndpoint: address, exposeNetwork: '<loopback>' } } : {};
+const firefoxInDocker = inDocker(process.env.QA_FIREFOX), webkitInDocker = inDocker(process.env.QA_WEBKIT);
 export default defineConfig({
   testDir: 'tests/e2e',
   testMatch: '**/*.spec.ts',
@@ -23,9 +24,9 @@ export default defineConfig({
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } } },
     { name: 'firefox', ...everywhere, use: { ...devices['Desktop Firefox'], viewport: { width: 1366, height: 768 }, ...firefoxInDocker } },
-    { name: 'webkit', ...everywhere, use: { ...devices['Desktop Safari'], viewport: { width: 1366, height: 768 } } },
+    { name: 'webkit', ...everywhere, use: { ...devices['Desktop Safari'], viewport: { width: 1366, height: 768 }, ...webkitInDocker } },
     { name: 'phone', ...everywhere, use: { ...devices['Pixel 7'] } },
-    { name: 'iphone', ...everywhere, use: { ...devices['iPhone 14'] } },
-    { name: 'tablet', ...everywhere, use: { ...devices['iPad Mini'] } },
+    { name: 'iphone', ...everywhere, use: { ...devices['iPhone 14'], ...webkitInDocker } },
+    { name: 'tablet', ...everywhere, use: { ...devices['iPad Mini'], ...webkitInDocker } },
   ],
 });

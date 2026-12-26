@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { DeleteDialog, useMayDelete, type Doomed } from '@/components/delete-dialog';
 import { Dialog, Input, StatusSelect, Toast, useForm } from '@/components/form';
 import { ACTIVE_OPTIONS, Badge, Filter, Results, Search, useList } from '@/components/list';
+import { Icon } from '@/components/icon';
 import { api, messageOf } from '@/lib/api';
 import { useAdmin } from '../layout';
 
@@ -21,7 +22,7 @@ export default function DealersPage() {
   const open = (id: string) => api<DealerDetail>(`/admin/dealers/${id}`).then(d => { setEditing(d); setError(''); }, e => setError(messageOf(e)));
   return (
     <>
-      <div className="title-row"><h1>Dealers</h1>{manage && <button className="button" type="button" onClick={() => setEditing('new')}>Add dealer</button>}</div>
+      <div className="title-row"><h1>Dealers</h1>{manage && <button className="button" type="button" onClick={() => setEditing('new')}><Icon name="add" />Add dealer</button>}</div>
       <div className="filters">
         <Search list={list} placeholder="Name, code or city" />
         <Filter list={list} name="status" label="Status" all="All" options={ACTIVE_OPTIONS} />
@@ -34,7 +35,7 @@ export default function DealersPage() {
           <td data-label="Code">{d.code}</td>
           <td data-label="City">{d.city ?? '–'}</td>
           <td data-label="Status"><Badge status={d.status} /></td>
-          <td className="actions">{manage && <button type="button" className="link" aria-label={`Edit ${d.name}`} onClick={() => void open(d.id)}>Edit</button>}{mayDelete && <button type="button" className="link danger" aria-label={`Delete ${d.name}`} onClick={() => setDoomed({ kind: 'dealers', id: d.id })}>Delete</button>}</td>
+          <td className="actions">{manage && <button type="button" className="link" aria-label={`Edit ${d.name}`} onClick={() => void open(d.id)}><Icon name="edit" />Edit</button>}{mayDelete && <button type="button" className="link danger" aria-label={`Delete ${d.name}`} onClick={() => setDoomed({ kind: 'dealers', id: d.id })}><Icon name="remove" />Delete</button>}</td>
         </tr>
       )} />
       {editing && <DealerDialog dealer={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={message => { setEditing(null); setNotice(message); list.reload(); }} />}

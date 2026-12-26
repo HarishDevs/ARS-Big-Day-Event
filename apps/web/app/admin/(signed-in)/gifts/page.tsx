@@ -5,6 +5,7 @@ import { useCallback, useState } from 'react';
 import { DeleteDialog, useMayDelete, type Doomed } from '@/components/delete-dialog';
 import { Dialog, ImagePicker, Input, StatusSelect, Toast, useForm } from '@/components/form';
 import { ACTIVE_OPTIONS, Badge, Filter, Results, Search, useList } from '@/components/list';
+import { Icon } from '@/components/icon';
 import { api, imageUrl } from '@/lib/api';
 import { useAdmin } from '../layout';
 
@@ -18,7 +19,7 @@ export default function GiftsPage() {
   const clear = useCallback(() => setNotice(''), []);
   return (
     <>
-      <div className="title-row"><h1>Gifts</h1>{manage && <button className="button" type="button" onClick={() => setEditing('new')}>Add gift</button>}</div>
+      <div className="title-row"><h1>Gifts</h1>{manage && <button className="button" type="button" onClick={() => setEditing('new')}><Icon name="add" />Add gift</button>}</div>
       <div className="filters">
         <Search list={list} placeholder="Name, code or category" />
         <Filter list={list} name="status" label="Status" all="All" options={ACTIVE_OPTIONS} />
@@ -26,11 +27,11 @@ export default function GiftsPage() {
       <Toast message={notice} onDone={clear} />
       <Results list={list} label="Gifts" columns={['Name', 'Code', 'Category', 'Status']} empty="No gifts match." row={g => (
         <tr key={g.id}>
-          <th scope="row"><span className="with-thumb"><span className="thumb">{g.image && <img src={imageUrl(g.image)} alt="" loading="lazy" />}</span>{g.name}</span></th>
+          <th scope="row"><span className="with-thumb"><span className="thumb">{g.image && <img src={imageUrl(g.image)} alt="" loading="lazy" />}{!g.image && <Icon name="gift" />}</span>{g.name}</span></th>
           <td data-label="Code">{g.code}</td>
           <td data-label="Category">{g.category ?? '–'}</td>
           <td data-label="Status"><Badge status={g.status} /></td>
-          <td className="actions">{manage && <button type="button" className="link" aria-label={`Edit ${g.name}`} onClick={() => setEditing(g)}>Edit</button>}{mayDelete && <button type="button" className="link danger" aria-label={`Delete ${g.name}`} onClick={() => setDoomed({ kind: 'gifts', id: g.id })}>Delete</button>}</td>
+          <td className="actions">{manage && <button type="button" className="link" aria-label={`Edit ${g.name}`} onClick={() => setEditing(g)}><Icon name="edit" />Edit</button>}{mayDelete && <button type="button" className="link danger" aria-label={`Delete ${g.name}`} onClick={() => setDoomed({ kind: 'gifts', id: g.id })}><Icon name="remove" />Delete</button>}</td>
         </tr>
       )} />
       {editing && <GiftDialog gift={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={message => { setEditing(null); setNotice(message); list.reload(); }} />}
@@ -38,6 +39,8 @@ export default function GiftsPage() {
     </>
   );
 }
+
+const PICTURES = Object.fromEntries(Object.entries({ Chocolate: 'gifts/chocolate', 'Gift box': 'gift', 'Gift boxes': 'gifts/boxes', Bag: 'gifts/bag', Bottle: 'gifts/bottle', Cap: 'gifts/cap', Mug: 'gifts/mug', 'Polo shirt': 'gifts/polo', 'Tape measure': 'gifts/tape', 'Tool box': 'gifts/toolbox', Umbrella: 'gifts/umbrella' }).map(([name, file]) => [name, `/brand/${file}.webp`]));
 
 function GiftDialog({ gift, onClose, onSaved }: { gift: Gift | null; onClose: () => void; onSaved: (message: string) => void }) {
   const form = useForm();
@@ -53,7 +56,7 @@ function GiftDialog({ gift, onClose, onSaved }: { gift: Gift | null; onClose: ()
     <Dialog title={gift ? `Edit ${gift.name}` : 'Add gift'} form={form} onSubmit={submit} onClose={onClose}>
       <Input form={form} name="name" label="Gift name" defaultValue={gift?.name} maxLength={120} autoFocus />
       {gift ? <p>Code: <b>{gift.code}</b></p> : <Input form={form} name="code" label="Code" hint="A short name of your own, such as MIXER-01. It cannot be changed later." maxLength={40} />}
-      <ImagePicker label="Picture" value={image} onChange={setImage} error={form.errors.imageId} />
+      <ImagePicker label="Picture" value={image} onChange={setImage} error={form.errors.imageId} ready={PICTURES} />
         <Input form={form} name="category" label="Category (optional)" defaultValue={gift?.category ?? ''} maxLength={80} />
         <Input form={form} name="description" label="Description (optional)" long defaultValue={gift?.description ?? ''} maxLength={500} />
         <div className="pair">

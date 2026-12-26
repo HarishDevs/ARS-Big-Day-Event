@@ -1,6 +1,7 @@
 'use client';
 import type { CampaignSummary } from '@bigday/shared-types';
 import Link from 'next/link';
+import { Icon } from '@/components/icon';
 import { Filter, Results, Search, useList } from '@/components/list';
 import { showDate } from '@/lib/dates';
 import { useAdmin } from '../layout';
@@ -11,7 +12,7 @@ export default function CampaignsPage() {
   const list = useList<CampaignSummary>('/admin/campaigns', { search: '', status: '' });
   return (
     <>
-      <div className="title-row"><h1>Campaigns</h1>{manage && <Link className="button" href="/admin/campaigns/new">Add campaign</Link>}</div>
+      <div className="title-row"><h1>Campaigns</h1>{manage && <Link className="button" href="/admin/campaigns/new"><Icon name="add" />Add campaign</Link>}</div>
       <div className="filters">
         <Search list={list} placeholder="Name or code" />
         <Filter list={list} name="status" label="Status" all="All" options={STATUS_LABEL} />

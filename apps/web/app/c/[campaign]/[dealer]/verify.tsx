@@ -3,11 +3,13 @@ import type { OtpSent } from '@bigday/shared-types';
 import { otpSendSchema, otpVerifySchema } from '@bigday/validation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Input, useForm } from '@/components/form';
+import { Icon, Working } from '@/components/icon';
+import { PhoneBox } from '@/components/phone-box';
 import { api } from '@/lib/api';
 import { codePending, keepPending, type Pending } from './pending';
 import { StepTitle } from './step-title';
 
-export function Verify({ campaign, dealer, onVerified, onBack }: { campaign: string; dealer: string; onVerified: () => Promise<void>; onBack: () => void }) {
+export function Verify({ campaign, dealer, onVerified, onBack }: { campaign: string; dealer: string; onVerified: (mobile: string) => Promise<void>; onBack: () => void }) {
   const form = useForm();
   const [mobile, setMobile] = useState('');
   const [sent, setSent] = useState<Pending | null>(() => codePending(campaign, dealer));
@@ -38,29 +40,34 @@ export function Verify({ campaign, dealer, onVerified, onBack }: { campaign: str
       if (input) void send(input.mobile);
       return;
     }
-    if (verified.current === sent.verificationId) { void form.run(onVerified); return; }
+    if (verified.current === sent.verificationId) { void form.run(() => onVerified(mobile)); return; }
     const body = form.check(otpVerifySchema, { verificationId: sent.verificationId, code: data.get('code') });
     if (body) void form.run(async () => {
       await api('/auth/otp/verify', { method: 'POST', body });
       verified.current = body.verificationId;
       keepPending(campaign, dealer, null);
-      await onVerified();
+      await onVerified(mobile || `Ending in ${sent.last4}`);
     });
   }
   return (
-    <form key={sent?.verificationId ?? 'mobile'} className="sheet stack" onSubmit={submit} noValidate>
-      <StepTitle>{sent ? 'Enter your code' : 'Your mobile number'}</StepTitle>
+    <form key={sent?.verificationId ?? 'mobile'} className="card stack" onSubmit={submit} noValidate>
+      <StepTitle icon={sent ? 'shield' : 'phone'}>{sent ? 'Enter your code' : 'Your mobile number'}</StepTitle>
       {sent
         ? <Input form={form} name="code" id="code" label="6-digit code" hint={`Sent by SMS to the number ending ${sent.last4}.`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} />
-        : <Input form={form} name="mobile" type="tel" label="Mobile number" hint="We send you a code by SMS to check it." autoComplete="tel" maxLength={18} />}
-      <p className="error" role="alert">{form.failure}</p>
-      <button className="button big" disabled={form.busy}>{form.busy ? 'Please wait…' : sent ? 'Continue' : 'Send code'}</button>
+        : <div className="field">
+            <label htmlFor="mobile">Mobile number</label>
+            <small id="mobile-hint">We send you a code by SMS to check it.</small>
+            <PhoneBox id="mobile" name="mobile" aria-invalid={!!form.errors.mobile} aria-describedby="mobile-hint mobile-error" />
+            <span id="mobile-error" className="error">{form.errors.mobile}</span>
+          </div>}
+      <p className={`error ${form.failure && form.failure === form.errors.code ? 'heard' : ''}`} role="alert">{form.failure}</p>
+      <button className="button big" disabled={form.busy}>{form.busy ? <><Working />Please wait…</> : sent ? <>Continue<Icon name="next" /></> : <><Icon name="send" />Send code</>}</button>
       {sent
         ? <div className="links">
             {mobile && <button type="button" className="link" disabled={form.busy || wait > 0} onClick={() => void send(mobile)}>{wait > 0 ? `Send a new code in ${wait} s` : 'Send a new code'}</button>}
-            <button type="button" className="link" disabled={form.busy} onClick={change}>Change number</button>
+            <button type="button" className="link" disabled={form.busy} onClick={change}><Icon name="edit" />Change number</button>
           </div>
-        : <button type="button" className="link" onClick={onBack}>Back</button>}
+        : <button type="button" className="link" onClick={onBack}><Icon name="back" />Back</button>}
     </form>
   );
 }

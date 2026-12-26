@@ -1,6 +1,7 @@
 'use client';
 import { reportInfo, REPORTS, type ReportKind } from '@bigday/shared-types';
 import Link from 'next/link';
+import { Icon } from '@/components/icon';
 import { useAdmin } from '../layout';
 
 export default function ReportsPage() {
@@ -9,7 +10,7 @@ export default function ReportsPage() {
   return (
     <>
       <h1>Reports</h1>
-      <ul className="report-list">{kinds.map(k => <li key={k}><h2><Link href={`/admin/reports/${k}`}>{reportInfo(k).label}</Link></h2><p>{reportInfo(k).about}</p></li>)}</ul>
+      <ul className="report-list">{kinds.map(k => <li key={k}><Icon name="report" /><h2><Link href={`/admin/reports/${k}`}>{reportInfo(k).label}</Link></h2><p>{reportInfo(k).about}</p></li>)}</ul>
     </>
   );
 }

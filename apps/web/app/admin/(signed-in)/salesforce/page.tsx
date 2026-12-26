@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Toast } from '@/components/form';
 import { Filter, Results, Search, useList } from '@/components/list';
 import { ScopeFilters } from '@/components/scope-filters';
+import { Icon } from '@/components/icon';
 import { api, messageOf } from '@/lib/api';
 import { showDate } from '@/lib/dates';
 import { SettingsForm } from './settings-form';
@@ -43,7 +44,7 @@ export default function SalesforcePage() {
         <h1>Salesforce</h1>
         {manage && <div className="dialog-actions">
           {!!counts?.FAILED && <button type="button" className="button quiet" disabled={busy} onClick={() => void retry('retry-failed')}>Retry all failed</button>}
-          <button type="button" className="button" disabled={busy || !data.enabled} onClick={() => void sendNow()}>{busy ? 'Please wait…' : 'Send now'}</button>
+          <button type="button" className="button" disabled={busy || !data.enabled} onClick={() => void sendNow()}>{busy ? 'Please wait…' : <><Icon name="send" />Send now</>}</button>
         </div>}
       </div>
       <p>Every registered customer is saved here first, then sent to Salesforce as a lead.</p>

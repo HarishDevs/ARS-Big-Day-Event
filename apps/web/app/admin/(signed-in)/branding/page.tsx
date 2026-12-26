@@ -6,7 +6,7 @@ import { ImagePicker, Input, Toast, useForm } from '@/components/form';
 import { BUTTON_RADIUS, readableOn, WheelPreview } from '@/components/wheel-preview';
 import { api, imageUrl, messageOf } from '@/lib/api';
 
-const COLOURS = { primary: 'Main colour and buttons', secondary: 'Second colour and pointer', background: 'Page background', wheelA: 'Wheel colour 1', wheelB: 'Wheel colour 2', result: 'Winner screen background' } as const;
+const COLOURS = { primary: 'Buttons', secondary: 'Pointer of the wheel', background: 'Panel with gifts and instructions', wheelA: 'Wheel colour 1', wheelB: 'Wheel colour 2', result: 'Reference on the winner screen' } as const;
 const SAMPLE = ['Gift 1', 'Gift 2', 'Gift 3', 'Gift 4'].map(name => ({ id: name, name, image: null }));
 
 export default function BrandingPage() {
@@ -101,20 +101,21 @@ function BrandingForm({ url, view, campaign, onSaved }: { url: string; view: Bra
 }
 
 function Preview({ theme, name, logo, campaignLogo, banner, welcome }: { theme: Theme; name: string; logo: ImageRef | null; campaignLogo: ImageRef | null; banner: ImageRef | null; welcome: string | null }) {
+  // The scene behind the pages is always the ARS one; these colours are used on it.
   const style = { '--preview': theme.primary, '--on-preview': readableOn(theme.primary), '--preview-radius': BUTTON_RADIUS[theme.buttons] } as CSSProperties;
   return (
     <section className="preview" aria-label="Preview" style={style}>
       <h2>Preview</h2>
       <div className="phone">
         <div className="phone-top">
-          <div className="logos"><img src={logo ? imageUrl(logo) : '/brand/ars-green-steel.png'} alt="Company logo" />{campaignLogo && <img src={imageUrl(campaignLogo)} alt="Campaign logo" />}</div>
+          <div className="logos"><img src={logo ? imageUrl(logo) : '/brand/ars-green-steel.svg'} alt="Company logo" />{campaignLogo && <img src={imageUrl(campaignLogo)} alt="Campaign logo" />}</div>
           <h3>{name}</h3>
           {welcome && <p>{welcome}</p>}
           <WheelPreview gifts={SAMPLE} theme={theme} />
-          <span className="sample-button">Start</span>
+          <span className="sample-button">Send code</span>
         </div>
         <div className="phone-page" style={{ background: theme.background, color: readableOn(theme.background) }}>{banner ? <img src={imageUrl(banner)} alt="Banner" /> : 'Gifts to win'}</div>
-        <div className="result" style={{ background: theme.result, color: readableOn(theme.result) }}><b>You won: Gift 1</b></div>
+        <div className="phone-win"><span>You won: Gift 1</span><b style={{ background: theme.result, color: readableOn(theme.result) }}>BD-1234ABCD</b></div>
       </div>
     </section>
   );

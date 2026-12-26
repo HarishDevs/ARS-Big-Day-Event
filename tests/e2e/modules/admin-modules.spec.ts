@@ -162,7 +162,7 @@ test('branding: a colour and a message reach the customer page, and can be put b
   await page.goto('/admin/branding');
   await page.getByLabel('Edit the look of').selectOption(campaign.id);
   const form = page.getByRole('form', { name: 'Branding' });
-  await form.getByLabel('Main colour and buttons').fill('#7a1fa2');
+  await form.getByLabel('Buttons', { exact: true }).fill('#7a1fa2');
   await form.getByLabel('Welcome message').fill('வணக்கம்! Win <b>big</b>');
   await form.getByRole('button', { name: 'Save branding' }).click();
   await expect(page.getByText('Branding saved.')).toBeVisible();
@@ -170,9 +170,9 @@ test('branding: a colour and a message reach the customer page, and can be put b
   await visitor.goto(`/c/${campaign.code}/${dealer.code}`);
   await expect(visitor.getByText('வணக்கம்! Win <b>big</b>')).toBeVisible();
   expect(await visitor.locator('main').evaluate(m => getComputedStyle(m).getPropertyValue('--blue').trim())).toBe('#7a1fa2');
-  await form.getByRole('button', { name: 'Use the default: Main colour and buttons' }).click();
+  await form.getByRole('button', { name: 'Use the default: Buttons' }).click();
   await form.getByRole('button', { name: 'Save branding' }).click();
-  await expect(form.getByRole('button', { name: 'Use the default: Main colour and buttons' })).toHaveCount(0);
+  await expect(form.getByRole('button', { name: 'Use the default: Buttons' })).toHaveCount(0);
   await visitor.reload();
   await expect(visitor.locator('main.play')).toBeVisible();
   expect(await visitor.locator('main').evaluate(m => getComputedStyle(m).getPropertyValue('--blue').trim())).not.toBe('#7a1fa2');

@@ -1,6 +1,7 @@
 'use client';
 import { ROLES, type AdminUser } from '@bigday/shared-types';
 import { useCallback, useState } from 'react';
+import { Icon } from '@/components/icon';
 import { DeleteDialog, useMayDelete, type Doomed } from '@/components/delete-dialog';
 import { Toast } from '@/components/form';
 import { ACTIVE_OPTIONS, Badge, Filter, Results, Search, useList } from '@/components/list';
@@ -18,7 +19,7 @@ export default function UsersPage() {
   const clear = useCallback(() => setNotice(''), []);
   return (
     <>
-      <div className="title-row"><h1>Users</h1><button className="button" type="button" onClick={() => setEditing('new')}>Add user</button></div>
+      <div className="title-row"><h1>Users</h1><button className="button" type="button" onClick={() => setEditing('new')}><Icon name="add" />Add user</button></div>
       <div className="filters">
         <Search list={list} placeholder="Name, email or full mobile number" />
         <Filter list={list} name="role" label="Role" all="All roles" options={ROLES} />
@@ -33,7 +34,7 @@ export default function UsersPage() {
           <td data-label="Dealers">{user.roles.includes('SUPER_ADMIN') ? 'All' : user.dealers.map(d => d.name).join(', ') || 'None'}</td>
           <td data-label="Status"><Badge status={user.status} /></td>
           <td data-label="Last sign-in">{user.lastLoginAt ? showDate(user.lastLoginAt) : 'Never'}</td>
-          <td className="actions"><button type="button" className="link" aria-label={`Edit ${user.name}`} onClick={() => setEditing(user)}>Edit</button>{mayDelete && user.id !== me && <button type="button" className="link danger" aria-label={`Delete ${user.name}`} onClick={() => setDoomed({ kind: 'users', id: user.id })}>Delete</button>}</td>
+          <td className="actions"><button type="button" className="link" aria-label={`Edit ${user.name}`} onClick={() => setEditing(user)}><Icon name="edit" />Edit</button>{mayDelete && user.id !== me && <button type="button" className="link danger" aria-label={`Delete ${user.name}`} onClick={() => setDoomed({ kind: 'users', id: user.id })}><Icon name="remove" />Delete</button>}</td>
         </tr>
       )} />
       {editing && <UserDialog user={editing === 'new' ? null : editing} onClose={() => setEditing(null)} onSaved={message => { setEditing(null); setNotice(message); list.reload(); }} />}

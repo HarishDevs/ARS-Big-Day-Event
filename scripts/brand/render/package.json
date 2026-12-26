@@ -1,0 +1,7 @@
+{
+  "name": "bigday-brand-pictures",
+  "private": true,
+  "type": "module",
+  "description": "Draws the product and steel pictures. Not part of the app: run npm install here only to draw them again.",
+  "dependencies": { "three": "0.180.0", "three-gpu-pathtracer": "0.0.23", "three-mesh-bvh": "0.7.8", "esbuild": "^0.25.0" }
+}

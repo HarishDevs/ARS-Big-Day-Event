@@ -2,8 +2,10 @@
 import type { PlayPage, PlayState, WinResult } from '@bigday/shared-types';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
+import { Icon, Working } from '@/components/icon';
 import { BUTTON_RADIUS, readableOn } from '@/components/wheel-preview';
 import { api, ApiError, imageUrl, messageOf } from '@/lib/api';
+import { Journey } from './journey';
 import { Intro, Landing } from './landing';
 import { codePending } from './pending';
 import { Register } from './register';
@@ -21,6 +23,8 @@ export default function CustomerPage() {
   const [error, setError] = useState('');
   const [step, setStep] = useState<Step>('START');
   const [me, setMe] = useState<PlayState | null>(null);
+  // As typed, to show it back. It is not kept anywhere, so a reload forgets it.
+  const [mobile, setMobile] = useState('');
   const [won, setWon] = useState<{ result: WinResult; justNow: boolean } | null>(null);
 
   const load = useCallback(async () => setPage(await api<PlayPage>(`/play/campaigns/${campaign}/${dealer}`)), [campaign, dealer]);
@@ -44,18 +48,22 @@ export default function CustomerPage() {
   }, [campaign, dealer, load, follow]);
 
   if (!page) return (
-    <main className="loading">
-      <img src="/brand/ars-green-steel.png" alt="ARS Green Steel" width={180} />
-      {error ? <><p role="alert">{error}</p><button className="button" type="button" onClick={() => location.reload()}>Try again</button></> : <p role="status">Loading…</p>}
+    <main className="scene stage play">
+      <span className="plate"><img src="/brand/ars-green-steel.svg" alt="ARS Green Steel" width="96" height="50" /></span>
+      <span className="gap" />
+      {error
+        ? <div className="card"><div className="card-title"><Icon name="alert" /><h1>This page did not open</h1></div><p role="alert">{error}</p><button className="button big" type="button" onClick={() => location.reload()}><Icon name="spin" />Try again</button></div>
+        : <p className="opening" role="status"><Working />Loading…</p>}
+      <span className="gap" />
     </main>
   );
 
   const { theme, companyLogo, campaignLogo } = page.branding;
   const onBlue = readableOn(theme.primary);
   // Away from the text colour, so that text on it stays readable.
-  const deep = `color-mix(in srgb, ${theme.primary} 78%, ${onBlue === '#ffffff' ? '#000' : '#fff'})`;
+  const deep = `color-mix(in srgb, ${theme.primary} 72%, ${onBlue === '#ffffff' ? '#000' : '#fff'})`;
   const number = NUMBER[step];
-  const look = { '--blue': theme.primary, '--on-blue': onBlue, '--deep': deep, '--page': theme.background, '--on-page': readableOn(theme.background), '--button-radius': BUTTON_RADIUS[theme.buttons], '--result': theme.result, '--on-result': readableOn(theme.result) } as CSSProperties;
+  const look = { '--blue': theme.primary, '--on-blue': onBlue, '--deep': deep, '--panel': theme.background, '--on-panel': readableOn(theme.background), '--button-radius': BUTTON_RADIUS[theme.buttons], '--result': theme.result, '--on-result': readableOn(theme.result) } as CSSProperties;
   /** The number has to be verified again, for example after 30 minutes. */
   const expired = () => { setMe(null); setStep('VERIFY'); };
   async function finish() {
@@ -64,18 +72,17 @@ export default function CustomerPage() {
     location.reload();
   }
   return (
-    <main className={`play ${step.toLowerCase()}`} style={look}>
-      <div className="hero">
+    <main className={`scene play ${step.toLowerCase()}`} style={look}>
       <header>
-        <img src={companyLogo ? imageUrl(companyLogo) : '/brand/ars-green-steel.png'} alt="ARS Green Steel" />
-        {campaignLogo && <img src={imageUrl(campaignLogo)} alt={page.campaign.name} />}
+        <span className="plate"><img src={companyLogo ? imageUrl(companyLogo) : '/brand/ars-green-steel.svg'} alt="ARS Green Steel" /></span>
+        {step !== 'START' && <p className="where"><b>{page.campaign.name}</b><span>At {page.dealer.name}</span></p>}
+        {campaignLogo ? <img className="badge-logo" src={imageUrl(campaignLogo)} alt={page.campaign.name} /> : <p className="mark"><Icon name="gift" />Dealer Campaign</p>}
       </header>
-      {step === 'START' ? <Intro page={page} onStart={() => setStep('VERIFY')} /> : <p className="where"><b>{page.campaign.name}</b>{page.dealer.name}</p>}
-      {number && <div className="progress">{[1, 2, 3].map(n => <i key={n} className={n <= number ? 'done' : undefined} />)}<span>Step {number} of 3</span></div>}
-      </div>
+      {number && <Journey at={number} />}
+      {step === 'START' && <Intro page={page} onStart={() => setStep('VERIFY')} />}
       {step === 'START' && <Landing page={page} />}
-      {step === 'VERIFY' && <Verify campaign={campaign} dealer={dealer} onVerified={async () => follow(await api<PlayState>('/play/me'))} onBack={() => setStep('START')} />}
-      {step === 'REGISTER' && <Register page={page} onDone={follow} onExpired={expired} />}
+      {step === 'VERIFY' && <Verify campaign={campaign} dealer={dealer} onVerified={async typed => { const state = await api<PlayState>('/play/me'); setMobile(typed); follow(state); }} onBack={() => setStep('START')} />}
+      {step === 'REGISTER' && <Register page={page} mobile={mobile} onDone={follow} onExpired={expired} />}
       {step === 'SPIN' && <Spin page={page} name={me?.name ?? ''} onStock={load} onExpired={expired} onWon={result => { setWon({ result, justNow: true }); setStep('DONE'); }} />}
       {step === 'DONE' && won && <Result {...won} name={me?.name ?? ''} onFinish={finish} />}
     </main>

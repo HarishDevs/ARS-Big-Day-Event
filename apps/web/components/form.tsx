@@ -81,11 +81,21 @@ export function Dialog({ title, form, onSubmit, onClose, action = 'Save', back =
 }
 
 /** maxSide is the largest width or height kept, in pixels. */
-export function ImagePicker({ label, value, onChange, maxSide = 800, error }: { label: string; value: ImageRef | null; onChange: (image: ImageRef | null) => void; maxSide?: number; error?: string | undefined }) {
+export function ImagePicker({ label, value, onChange, maxSide = 800, error, ready }: { label: string; value: ImageRef | null; onChange: (image: ImageRef | null) => void; maxSide?: number; error?: string | undefined; ready?: Record<string, string> }) {
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState('');
+  /** One of the pictures that come with the site is saved like any other. */
+  async function take(address: string) {
+    setBusy(true); setFailure('');
+    try {
+      const reply = await fetch(address).catch(() => null);
+      if (!reply?.ok) throw new ApiError('OFFLINE', 'The picture could not be loaded. Please try again.');
+      onChange(await api<ImageRef>('/admin/files', { method: 'POST', body: await reply.blob() }));
+    } catch (e) { setFailure(messageOf(e)); }
+    setBusy(false);
+  }
   async function choose(file: File | undefined) {
     if (!file) return;
     setBusy(true); setFailure('');
@@ -105,6 +115,11 @@ export function ImagePicker({ label, value, onChange, maxSide = 800, error }: { 
         <input ref={input} id={id} type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} aria-describedby={`${id}-error`} onChange={e => void choose(e.target.files?.[0])} />
         {value && <button type="button" className="link" disabled={busy} onClick={() => onChange(null)} aria-label={`Remove: ${label}`}>Remove</button>}
       </div>
+      {ready && <details><summary>Use a ready-made picture</summary>
+        <div className="ready-made">{Object.entries(ready).map(([name, address]) => (
+          <button key={address} type="button" disabled={busy} onClick={() => void take(address)}><img src={address} alt="" width="64" height="64" loading="lazy" />{name}</button>
+        ))}</div>
+      </details>}
       <span role="status">{busy ? 'Uploading…' : ''}</span>
       <span id={`${id}-error`} className="error" role="alert">{failure || error}</span>
     </div>

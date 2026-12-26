@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { DealerPicker } from '@/components/dealer-picker';
 import { DeleteDialog, useMayDelete, type Doomed } from '@/components/delete-dialog';
 import { Dialog, Toast, useForm } from '@/components/form';
+import { Icon } from '@/components/icon';
 import { api, messageOf } from '@/lib/api';
 import { showDate } from '@/lib/dates';
 import { useAdmin } from '../../layout';
@@ -49,9 +50,9 @@ export default function CampaignPage() {
       <div className="title-row">
         <div><h1>{campaign.name}</h1><p>Code {campaign.code}, from {showDate(campaign.startsAt)} to {showDate(campaign.endsAt)}</p><CampaignBadge status={campaign.status} /></div>
         <div className="dialog-actions">
-          <Link className="button quiet" href={`/admin/campaigns/${id}/qr`}>QR codes</Link>
+          <Link className="button quiet" href={`/admin/campaigns/${id}/qr`}><Icon name="print" />QR codes</Link>
           {manage && CAMPAIGN_NEXT[campaign.status].map((s, i) => <button key={s} type="button" className={`button ${i ? 'quiet' : ''}`} onClick={() => setNext(s)}>{label(s)}</button>)}
-          {mayDelete && <button type="button" className="link danger" onClick={() => setDeleting(true)}>Delete campaign</button>}
+          {mayDelete && <button type="button" className="link danger" onClick={() => setDeleting(true)}><Icon name="remove" />Delete campaign</button>}
         </div>
       </div>
       <Toast message={notice} onDone={clear} />

@@ -3,6 +3,8 @@ import type { AdminSignInWays, OtpSent } from '@bigday/shared-types';
 import { normalizeMobile } from '@bigday/validation';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { Icon, Working } from '@/components/icon';
+import { PhoneBox } from '@/components/phone-box';
 import { api, messageOf } from '@/lib/api';
 import type { ConfirmationResult } from '@/lib/firebase';
 import { BUILT_IN } from '@/lib/firebase-settings';
@@ -92,19 +94,19 @@ export function LoginForm() {
         <div className="field">
           <label htmlFor="mobile">Mobile number</label>
           <small id="mobile-hint">Use the number registered for your admin account.</small>
-          <input id="mobile" name="mobile" type="tel" autoComplete="tel" maxLength={18} aria-invalid={!!error} aria-describedby={described} />
+          <PhoneBox id="mobile" name="mobile" aria-invalid={!!error} aria-describedby={described} />
         </div>
       )}
       <p id="login-error" className="error" role="alert">{error}</p>
       {sent ? (
         <>
-          <button className="button" type="submit" disabled={busy}>{busy ? 'Please wait…' : 'Sign in'}</button>
-          <button className="link" type="button" disabled={busy} onClick={() => { setSent(null); setError(''); }}>Change number or send a new code</button>
+          <button className="button" type="submit" disabled={busy}>{busy ? <><Working />Please wait…</> : 'Sign in'}</button>
+          <button className="link" type="button" disabled={busy} onClick={() => { setSent(null); setError(''); }}><Icon name="back" />Change number or send a new code</button>
         </>
       ) : (
         <>
-          {ways?.sms !== false && <button className="button" type="submit" value="sms" disabled={busy || !ways}>{busy ? 'Please wait…' : 'Send code by SMS'}</button>}
-          {ways?.whatsapp && <button className={`button${ways.sms ? ' quiet' : ''}`} type="submit" value="whatsapp" disabled={busy}>Send code on WhatsApp</button>}
+          {ways?.sms !== false && <button className="button" type="submit" value="sms" disabled={busy || !ways}>{busy ? <><Working />Please wait…</> : <><Icon name="send" />Send code by SMS</>}</button>}
+          {ways?.whatsapp && <button className={`button${ways.sms ? ' quiet' : ''}`} type="submit" value="whatsapp" disabled={busy}><Icon name="chat" />Send code on WhatsApp</button>}
           {ways?.phone && <button className="link" type="submit" value="firebase" disabled={busy}>Send code with Firebase</button>}
           {ways?.google && <>
             {(ways.sms || ways.whatsapp || ways.phone) && <p className="or">or</p>}

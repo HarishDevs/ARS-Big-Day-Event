@@ -1,10 +1,9 @@
 'use client';
 import type { AdminProfile, PermissionCode } from '@bigday/shared-types';
-import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Icon, type IconName } from '@/components/icon';
+import { Icon, Working, type IconName } from '@/components/icon';
 import { api, ApiError, messageOf, SIGNED_OUT } from '@/lib/api';
 
 const AdminContext = createContext<AdminProfile | null>(null);
@@ -73,7 +72,7 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
     <main className="loading">
       {error
         ? <><p role="alert">{error}</p><button className="button" type="button" onClick={() => { setError(''); setAttempt(n => n + 1); }}>Try again</button></>
-        : <p role="status">Loading…</p>}
+        : <p role="status" className="busy-line"><Working />Loading…</p>}
     </main>
   );
   const mayOpen = (p: NavPage) => !p.permission || [p.permission].flat().some(code => admin.permissions.includes(code));
@@ -83,9 +82,9 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
     <AdminContext value={admin}>
       <div className="shell">
         <header className="side">
-          <span className="plate"><Image src="/brand/ars-green-steel.png" alt="ARS Green Steel" width={104} height={52} priority /></span>
+          <span className="plate"><img src="/brand/ars-green-steel.svg" alt="ARS Green Steel" width="96" height="50" /></span>
           <span className="here" aria-hidden="true">{current?.label}</span>
-          <button type="button" className="menu-button" popoverTarget="admin-menu">Menu</button>
+          <button type="button" className="menu-button" popoverTarget="admin-menu"><Icon name="menu" />Menu</button>
           {/* On a phone the button opens this as a popover. On a wide screen the stylesheet keeps it in place. */}
           <div id="admin-menu" popover="auto" ref={menu}>
             <nav aria-label="Admin">
@@ -95,7 +94,7 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
                 </div>
               ))}
             </nav>
-            <div className="me"><span>{admin.name}</span><button type="button" className="link" onClick={signOut}>Sign out</button></div>
+            <div className="me"><Icon name="person" /><span>{admin.name}</span><button type="button" className="link" onClick={signOut}><Icon name="out" />Sign out</button></div>
           </div>
         </header>
         <main className="content">

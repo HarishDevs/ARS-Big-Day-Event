@@ -1,6 +1,7 @@
 'use client';
 import type { PlayPage, SpinReply, WinResult } from '@bigday/shared-types';
 import { useEffect, useRef, useState } from 'react';
+import { Icon, Working } from '@/components/icon';
 import { WheelPreview } from '@/components/wheel-preview';
 import { api, ApiError, messageOf } from '@/lib/api';
 import { chime, setSound, soundOn, tick, wakeSound } from '@/lib/sound';
@@ -62,14 +63,17 @@ export function Spin({ page, name, onStock, onWon, onExpired }: { page: PlayPage
     }
   }
   return (
-    <section className="sheet">
-      <StepTitle>Ready, {name}!</StepTitle>
+    <section className={`ready ${busy ? 'busy' : ''}`}>
       <WheelPreview gifts={wheel} theme={page.branding.theme} disc={disc} />
+      <div className="call">
+      <StepTitle>Ready, {name}!</StepTitle>
+      {!empty && <p>You are all set. Spin the wheel to see your gift.</p>}
       <p className="error" role="alert">{error}</p>
-      {empty && !busy && !error && <p className="closed" role="status">{SOLD_OUT}</p>}
-      <button type="button" className="button big" disabled={busy || empty} onClick={() => void spin()}>{busy ? 'Spinning…' : 'Spin now'}</button>
+      {empty && !busy && !error && <p className="closed" role="status"><Icon name="info" /><span>{SOLD_OUT}</span></p>}
+      <button type="button" className="button big bright" disabled={busy || empty} onClick={() => void spin()}>{busy ? <><Working />Spinning…</> : <><Icon name="spin" />Spin now</>}</button>
       {empty && !busy && <button type="button" className="link" onClick={() => { setError(''); void onStock().catch(e => setError(messageOf(e))); }}>Check again</button>}
-      <button type="button" className="link" aria-pressed={sound} onClick={() => { setSound(!sound); setSoundState(!sound); }}>Sound: {sound ? 'on' : 'off'}</button>
+      <button type="button" className="switch" role="switch" aria-checked={sound} onClick={() => { setSound(!sound); setSoundState(!sound); }}><Icon name={sound ? 'sound' : 'mute'} />Sound<i aria-hidden="true" /></button>
+      </div>
     </section>
   );
 }

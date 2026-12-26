@@ -3,12 +3,13 @@ import type { PlayPage, PlayState, RegistrationField } from '@bigday/shared-type
 import { registrationSchema } from '@bigday/validation';
 import { useId, type FormEvent } from 'react';
 import { Input, useForm, type Form } from '@/components/form';
+import { Icon, Working } from '@/components/icon';
 import { api, ApiError } from '@/lib/api';
 import { Privacy, StepTitle, Terms } from './step-title';
 
 const AUTOFILL: Record<string, string> = { city: 'address-level2', email: 'email' };
 
-export function Register({ page: { campaign, texts }, onDone, onExpired }: { page: PlayPage; onDone: (state: PlayState) => void; onExpired: () => void }) {
+export function Register({ page: { campaign, texts }, mobile, onDone, onExpired }: { page: PlayPage; mobile: string; onDone: (state: PlayState) => void; onExpired: () => void }) {
   const form = useForm();
   const fields = campaign.registrationFields;
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -23,9 +24,11 @@ export function Register({ page: { campaign, texts }, onDone, onExpired }: { pag
     });
   }
   return (
-    <form className="sheet stack" onSubmit={submit} noValidate>
-      <StepTitle>Your details</StepTitle>
+    <form className="card stack" onSubmit={submit} noValidate>
+      <StepTitle icon="person">Your details</StepTitle>
       <Input form={form} name="name" label="Your name" autoComplete="name" maxLength={120} />
+      {/* Only shown: the server already knows which number was verified. */}
+      {mobile && <div className="field"><label htmlFor="verified">Verified number</label><input id="verified" value={mobile} disabled /></div>}
       {fields.map(f => (f.type === 'choice'
         ? <Choice key={f.key} field={f} form={form} />
         : <Input key={f.key} form={form} name={f.key} label={f.required ? f.label : `${f.label} (optional)`} long={f.type === 'longtext'} maxLength={f.type === 'longtext' ? 1000 : 120} autoComplete={AUTOFILL[f.key] ?? 'off'} />))}
@@ -36,7 +39,7 @@ export function Register({ page: { campaign, texts }, onDone, onExpired }: { pag
       <Terms text={campaign.termsAndConditions} />
       <Privacy text={texts.privacy} />
       <p className="error" role="alert">{form.failure}</p>
-      <button className="button big" disabled={form.busy}>{form.busy ? 'Please wait…' : 'Continue to the wheel'}</button>
+      <button className="button big" disabled={form.busy}>{form.busy ? <><Working />Please wait…</> : <>Continue to the wheel<Icon name="next" /></>}</button>
     </form>
   );
 }

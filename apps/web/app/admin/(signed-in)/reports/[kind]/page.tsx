@@ -7,6 +7,7 @@ import { DeleteDialog, useMayDelete, type Doomed } from '@/components/delete-dia
 import { Toast } from '@/components/form';
 import { Filter, Results, Search, useQuery } from '@/components/list';
 import { ScopeFilters } from '@/components/scope-filters';
+import { Icon } from '@/components/icon';
 import { api, messageOf } from '@/lib/api';
 import { showDate } from '@/lib/dates';
 import { useAdmin } from '../../layout';
@@ -48,7 +49,7 @@ function Report({ kind }: { kind: ReportKind }) {
     <>
       <Link className="back" href="/admin/reports">All reports</Link>
       <div className="title-row"><h1>{info.label}</h1>
-        <button type="button" className="button quiet" disabled={busy || !list.result?.total} onClick={() => void download()}>{busy ? 'Preparing…' : 'Download for Excel'}</button></div>
+        <button type="button" className="button quiet" disabled={busy || !list.result?.total} onClick={() => void download()}>{busy ? 'Preparing…' : <><Icon name="download" />Download for Excel</>}</button></div>
       <p className="muted">{info.about}{info.mobiles && ' It has customers’ full mobile numbers, so share the download with care.'}</p>
       <div className="filters">
         <Search list={list} placeholder={info.search} />
