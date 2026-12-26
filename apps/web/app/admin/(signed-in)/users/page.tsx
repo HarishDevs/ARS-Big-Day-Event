@@ -1,6 +1,7 @@
 'use client';
 import { ROLES, type AdminUser } from '@bigday/shared-types';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { Toast } from '@/components/form';
 import { ACTIVE_OPTIONS, Badge, Filter, Results, Search, useList } from '@/components/list';
 import { showDate } from '@/lib/dates';
 import { UserDialog } from './user-dialog';
@@ -9,6 +10,7 @@ export default function UsersPage() {
   const list = useList<AdminUser>('/admin/users', { search: '', role: '', status: '' });
   const [editing, setEditing] = useState<AdminUser | 'new' | null>(null);
   const [notice, setNotice] = useState('');
+  const clear = useCallback(() => setNotice(''), []);
   return (
     <>
       <div className="title-row"><h1>Users</h1><button className="button" type="button" onClick={() => setEditing('new')}>Add user</button></div>
@@ -17,7 +19,7 @@ export default function UsersPage() {
         <Filter list={list} name="role" label="Role" all="All roles" options={ROLES} />
         <Filter list={list} name="status" label="Status" all="All" options={ACTIVE_OPTIONS} />
       </div>
-      <p role="status" className="status">{notice}</p>
+      <Toast message={notice} onDone={clear} />
       <Results list={list} label="Users" columns={['Name', 'Mobile', 'Role', 'Dealers', 'Status', 'Last sign-in']} empty="No users match." row={user => (
         <tr key={user.id}>
           <th scope="row">{user.name}{user.email && <small>{user.email}</small>}</th>

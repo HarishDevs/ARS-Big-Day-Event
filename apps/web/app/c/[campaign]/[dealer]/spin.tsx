@@ -62,7 +62,7 @@ export function Spin({ page, name, onStock, onWon, onExpired }: { page: PlayPage
     }
   }
   return (
-    <section className="card">
+    <section className="sheet">
       <StepTitle>Ready, {name}!</StepTitle>
       <WheelPreview gifts={wheel} theme={page.branding.theme} disc={disc} />
       <p className="error" role="alert">{error}</p>

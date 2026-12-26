@@ -19,7 +19,7 @@ export default function QrPage() {
   const dealers = campaign.dealers.filter(d => d.status === 'ACTIVE');
   return (
     <>
-      <Link className="screen-only" href={`/admin/campaigns/${id}`}>Back to {campaign.name}</Link>
+      <Link className="screen-only back" href={`/admin/campaigns/${id}`}>Back to {campaign.name}</Link>
       <div className="title-row screen-only">
         <div><h1>QR codes</h1><p>Each code opens this campaign for one dealer. Print one page per dealer, or download the code for your own design.</p></div>
         {dealers.length > 0 && <button type="button" className="button" onClick={() => print()}>Print {dealers.length === 1 ? 'the page' : `all ${dealers.length} pages`}</button>}
@@ -32,8 +32,8 @@ export default function QrPage() {
           return (
             <article key={d.id} className="poster">
               <img className="logo" src="/brand/ars-green-steel.png" alt="" />
+              <p className="call">Scan to Spin &amp; Win</p>
               <h2>{campaign.name}</h2>
-              <p>Scan to Spin &amp; Win</p>
               <img className="qr" src={picture} alt={`QR code for ${d.name}`} />
               <p><b>{d.name}</b></p>
               <p className="address">{address}</p>

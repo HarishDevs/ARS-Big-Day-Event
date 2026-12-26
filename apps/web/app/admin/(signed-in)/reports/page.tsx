@@ -9,7 +9,7 @@ export default function ReportsPage() {
   return (
     <>
       <h1>Reports</h1>
-      <ul className="report-list">{kinds.map(k => <li key={k} className="panel"><h2><Link href={`/admin/reports/${k}`}>{reportInfo(k).label}</Link></h2><p>{reportInfo(k).about}</p></li>)}</ul>
+      <ul className="report-list">{kinds.map(k => <li key={k}><h2><Link href={`/admin/reports/${k}`}>{reportInfo(k).label}</Link></h2><p>{reportInfo(k).about}</p></li>)}</ul>
     </>
   );
 }

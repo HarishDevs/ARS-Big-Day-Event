@@ -1,8 +1,8 @@
 'use client';
 import type { Gift } from '@bigday/shared-types';
 import { giftCreateSchema, giftUpdateSchema } from '@bigday/validation';
-import { useState } from 'react';
-import { Dialog, ImagePicker, Input, StatusSelect, useForm } from '@/components/form';
+import { useCallback, useState } from 'react';
+import { Dialog, ImagePicker, Input, StatusSelect, Toast, useForm } from '@/components/form';
 import { ACTIVE_OPTIONS, Badge, Filter, Results, Search, useList } from '@/components/list';
 import { api, imageUrl } from '@/lib/api';
 import { useAdmin } from '../layout';
@@ -12,6 +12,7 @@ export default function GiftsPage() {
   const list = useList<Gift>('/admin/gifts', { search: '', status: '' });
   const [editing, setEditing] = useState<Gift | 'new' | null>(null);
   const [notice, setNotice] = useState('');
+  const clear = useCallback(() => setNotice(''), []);
   return (
     <>
       <div className="title-row"><h1>Gifts</h1>{manage && <button className="button" type="button" onClick={() => setEditing('new')}>Add gift</button>}</div>
@@ -19,7 +20,7 @@ export default function GiftsPage() {
         <Search list={list} placeholder="Name, code or category" />
         <Filter list={list} name="status" label="Status" all="All" options={ACTIVE_OPTIONS} />
       </div>
-      <p role="status" className="status">{notice}</p>
+      <Toast message={notice} onDone={clear} />
       <Results list={list} label="Gifts" columns={['Name', 'Code', 'Category', 'Status']} empty="No gifts match." row={g => (
         <tr key={g.id}>
           <th scope="row"><span className="with-thumb"><span className="thumb">{g.image && <img src={imageUrl(g.image)} alt="" loading="lazy" />}</span>{g.name}</span></th>

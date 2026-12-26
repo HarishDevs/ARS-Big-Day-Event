@@ -36,6 +36,7 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D27 | 2026-12-26 | Admins can also get their code on WhatsApp, through CEOITBox, as in the other ARS systems. |
 | D28 | 2026-12-26 | SMS codes go to SmartPing through a small relay file on the user's cPanel, because SmartPing does not answer the hosting server. Remove it if SmartPing allows that server. |
 | D29 | 2026-12-26 | Staff see full mobile numbers on screen, not only in downloads. Replaces the spec's masking rule and the last sentence of D17. In the database numbers stay encrypted, with a hash to find repeats; the user considered removing both and chose to keep them. |
+| D30 | 2026-12-26 | The whole website gets a new, professional design: customer pages and admin site. The user asked for it; the choices in it are P35. |
 
 ## Defaults awaiting confirmation
 
@@ -75,6 +76,7 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | P32 | The API makes its tables at start, creates the first Super Admin from two settings, and sends leads every 5 minutes by itself | The host has no command line and no cron |
 | P33 | WhatsApp codes use the approved template `wa_login_otp_v1` in English, and go to the admin's own mobile number | The Approval System and Power BI website use it; the CMS code was not on this computer |
 | P34 | With Google, an admin is recognised by the email address in their user record. No record, no entry | The spec has no Google sign-in; the address is already optional there |
+| P35 | Design: blue and red from the ARS logo on steel grey. Customers see the wheel rising over a horizon with the logo's red blade, and the three steps counted. Admin has a grouped blue menu and flat white panels. Fonts stay Montserrat and DM Sans. Colours set under Branding still decide the customer pages. The main colour now fills the top of the page, and buttons on it use black or white instead | The user left the look open |
 
 ## Old v3 page
 

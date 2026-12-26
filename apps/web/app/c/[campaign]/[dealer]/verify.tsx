@@ -44,7 +44,7 @@ export function Verify({ campaign, dealer, onVerified, onBack }: { campaign: str
     });
   }
   return (
-    <form key={sent?.verificationId ?? 'mobile'} className="card stack" onSubmit={submit} noValidate>
+    <form key={sent?.verificationId ?? 'mobile'} className="sheet stack" onSubmit={submit} noValidate>
       <StepTitle>{sent ? 'Enter your code' : 'Your mobile number'}</StepTitle>
       {sent
         ? <Input form={form} name="code" id="code" label="6-digit code" hint={`Sent by SMS to the number ending ${sent.last4}.`} inputMode="numeric" autoComplete="one-time-code" maxLength={6} />

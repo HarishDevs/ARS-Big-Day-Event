@@ -51,11 +51,11 @@ export default function SalesforcePage() {
       {data && counts && <>
         {!data.enabled && <p className="notice-line"><b>Sending is switched off.</b> New customers are kept and will be sent once it is switched on.</p>}
         {data.lastRun?.error && data.enabled && <p className="notice-line bad"><b>The last run stopped on {showDate(data.lastRun.at)}.</b> {data.lastRun.error}</p>}
-        <dl className="tiles">
+        <dl className="figures">
           <div><dt>All leads</dt><dd>{Object.values(counts).reduce((a, b) => a + b, 0)}</dd></div>
           <div><dt>Sent</dt><dd>{counts.SUCCESS}</dd></div>
           <div><dt>Waiting</dt><dd>{counts.PENDING + counts.PROCESSING + counts.RETRY_SCHEDULED}</dd></div>
-          <div><dt>Failed</dt><dd>{counts.FAILED}</dd></div>
+          <div className={counts.FAILED ? 'alert' : undefined}><dt>Failed</dt><dd>{counts.FAILED}</dd></div>
           <div><dt>Last sent</dt><dd className="small">{data.lastSyncedAt ? showDate(data.lastSyncedAt) : 'Never'}</dd></div>
         </dl>
       </>}

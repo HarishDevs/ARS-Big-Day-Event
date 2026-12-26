@@ -21,7 +21,7 @@ Last updated: 2026-12-26
 - Phase 6 (Salesforce) is built and tested locally against a stand-in. Nothing has been sent to the real Salesforce. To complete it: Q6.
 - Phase 7 (Dashboards and reports) is complete locally: a home page per role, six reports with Excel downloads, and the audit log.
 - Phase 8 (Testing and hardening) is complete locally: automated tests, a browser test and a load test. See the [testing guide](documentation/TESTING/README.md). Speed on GoDaddy is not measured.
-- Phase 9 (Production deployment): version 0.12.0 is live (0.13.0 is on the branch `live`, waiting to be pulled) at `https://bigday.arssteels.net` since 2026-12-26, on GoDaddy Node.js Hosting (D20), pulled from the branch `live` (D23, D24). The smoke test passes. The Super Admin can sign in. A test campaign worked. Not confirmed there yet: `TRUST_PROXY_HOPS`. Before the first real campaign: Q7, Q9, Q13, Q14. Steps: [guide](documentation/DEPLOYMENT/GODADDY.md), section 3. There is no staging (D22).
+- Phase 9 (Production deployment): version 0.12.0 is live (0.14.0 is on the branch `live`, waiting to be pulled; it includes 0.13.0) at `https://bigday.arssteels.net` since 2026-12-26, on GoDaddy Node.js Hosting (D20), pulled from the branch `live` (D23, D24). The smoke test passes. The Super Admin can sign in. A test campaign worked. Not confirmed there yet: `TRUST_PROXY_HOPS`. Before the first real campaign: Q7, Q9, Q13, Q14. Steps: [guide](documentation/DEPLOYMENT/GODADDY.md), section 3. There is no staging (D22).
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -33,7 +33,7 @@ Last updated: 2026-12-26
 | Q2 | Firebase (D19): Google is on and free. Phone codes still need the Blaze plan (`BILLING_NOT_ENABLED`) and India allowed for SMS; does the user want that, now that SMS and WhatsApp exist? Anyone can make a user in that shared project, so: do the CMS, Power BI website and Approval System let in only people on their own user lists? | Firebase phone codes; safety of the other systems |
 | Q3 | SMS works on the live site through the relay on cPanel (D28): a real admin code arrived on 2026-12-26. SmartPing does not answer the hosting server itself. Will SmartPing allow it, so that the relay can go? Not confirmed: that the password shared in chat was changed. The DLT entity ID is not sent, because SmartPing's JSON document does not list it. | Removing the relay; safety of the SmartPing account |
 | Q15 | WhatsApp codes are switched on on the live site; a real one is not confirmed. Is `wa_login_otp_v1` fine for Big Day too (P33)? Its daily limit is shared with the other systems. | Admin codes on WhatsApp |
-| Q4 | Confirm or change defaults P1 to P12, P14 to P26 and P28 to P30 in `DECISIONS.md` | P2, P4, P7, P8, P11, P12 and P14 to P22 affect Phases 2 to 5 |
+| Q4 | Confirm or change defaults P1 to P12, P14 to P26, P28 to P30 and P35 (the new design) in `DECISIONS.md` | P2, P4, P7, P8, P11, P12 and P14 to P22 affect Phases 2 to 5 |
 | Q5 | Keep the v3 form's influencer, influencer type, site address and immediate requirement fields? The spec does not list them. They can be added to a campaign as extra questions, without new code. | Phase 5 content |
 | Q6 | In Salesforce: a new unique external ID text field on Lead, and a connected app (steps in [SALESFORCE.md](documentation/DEPLOYMENT/SALESFORCE.md)). Lead field names were read on 2026-12-25. | Phase 6, live leads |
 | Q10 | Confirm the lead mapping (P24), and whether to also fill `Scheme_Event_Name__c`, `Lead_Type__c`, `Dealer_Code__c` or `Preferred_Dealers__c` | Phase 6, live leads |
@@ -90,3 +90,4 @@ Last updated: 2026-12-26
 - 2026-12-26: The first real SMS code arrived, through the relay. Version 0.12.0 is live and passes the smoke test.
 - 2026-12-26: The user ran a test campaign on the live site; it worked.
 - 2026-12-26: The user first asked to remove the hashing of mobile numbers, then chose to show full numbers on screen and keep the stored numbers protected (D29). Version 0.13.0. Corrected the privacy text.
+- 2026-12-26: The user asked for a complete, professional redesign (D30). Redesigned the customer pages, admin site, sign-in and QR posters, version 0.14.0. Checked on phone and desktop, with a pale brand colour and Tamil text.

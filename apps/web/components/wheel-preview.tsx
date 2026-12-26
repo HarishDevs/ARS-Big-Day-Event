@@ -2,6 +2,8 @@ import type { ImageRef, Theme } from '@bigday/shared-types';
 import type { Ref } from 'react';
 import { imageUrl } from '@/lib/api';
 
+/** Corners of buttons, as chosen under Branding. */
+export const BUTTON_RADIUS: Record<Theme['buttons'], string> = { pill: '99px', rounded: '12px', square: '0' };
 /** Black or white, whichever is easier to read on this colour. */
 export function readableOn(colour: string): string {
   const [r, g, b] = [1, 3, 5].map(i => { const v = parseInt(colour.slice(i, i + 2), 16) / 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }) as [number, number, number];
@@ -28,7 +30,7 @@ export function WheelPreview({ gifts, theme, disc }: { gifts: Slice[]; theme: Th
   const label = `Wheel with ${gifts.length} equal ${gifts.length === 1 ? 'part' : 'parts'}: ${gifts.map(g => g.name + (g.inStock === false ? ' (out of stock)' : '')).join(', ')}`;
   return (
     <div className="wheel" role="img" aria-label={label}>
-      <svg ref={disc} viewBox="-105 -105 210 210" aria-hidden="true">
+      <svg ref={disc} viewBox="-108 -108 216 216" aria-hidden="true">
         {gifts.map((gift, i) => {
           const out = gift.inStock === false;
           // With an odd number, the last part would match the first.
@@ -46,11 +48,14 @@ export function WheelPreview({ gifts, theme, disc }: { gifts: Slice[]; theme: Th
           );
         })}
       </svg>
-      <svg viewBox="-105 -105 210 210" aria-hidden="true">
-        <circle r="100" fill="none" stroke={theme.primary} strokeWidth="5" />
-        <circle r="17" fill={theme.primary} stroke="#fff" strokeWidth="3" />
-        <text textAnchor="middle" y="3" fontSize="9" fontWeight="700" fill={readableOn(theme.primary)}>SPIN</text>
-        <path d="M-8 -105H8L0 -88Z" fill={theme.secondary} stroke="#fff" />
+      <svg viewBox="-108 -108 216 216" aria-hidden="true">
+        {/* White outside, for coloured pages. The main colour inside, for white ones. */}
+        <circle r="103.5" fill="none" stroke="#fff" strokeWidth="7" />
+        <circle r="99" fill="none" stroke={theme.primary} strokeWidth="3" />
+        <circle r="18" fill="#fff" />
+        <circle r="14.5" fill={theme.primary} />
+        <circle r="4" fill="#fff" />
+        <path d="M-9 -107.5H9L0 -84Z" fill={theme.secondary} stroke="#fff" strokeWidth="1.6" strokeLinejoin="round" />
       </svg>
     </div>
   );

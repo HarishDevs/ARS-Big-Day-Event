@@ -3,11 +3,10 @@ import type { BrandingValues, BrandingView, CampaignSummary, ImageRef, Page, The
 import { brandingSchema } from '@bigday/validation';
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { ImagePicker, Input, Toast, useForm } from '@/components/form';
-import { readableOn, WheelPreview } from '@/components/wheel-preview';
+import { BUTTON_RADIUS, readableOn, WheelPreview } from '@/components/wheel-preview';
 import { api, imageUrl, messageOf } from '@/lib/api';
 
 const COLOURS = { primary: 'Main colour and buttons', secondary: 'Second colour and pointer', background: 'Page background', wheelA: 'Wheel colour 1', wheelB: 'Wheel colour 2', result: 'Winner screen background' } as const;
-const RADIUS: Record<Theme['buttons'], string> = { pill: '99px', rounded: '12px', square: '0' };
 const SAMPLE = ['Gift 1', 'Gift 2', 'Gift 3', 'Gift 4'].map(name => ({ id: name, name, image: null }));
 
 export default function BrandingPage() {
@@ -102,18 +101,21 @@ function BrandingForm({ url, view, campaign, onSaved }: { url: string; view: Bra
 }
 
 function Preview({ theme, name, logo, campaignLogo, banner, welcome }: { theme: Theme; name: string; logo: ImageRef | null; campaignLogo: ImageRef | null; banner: ImageRef | null; welcome: string | null }) {
-  const style = { background: theme.background, color: readableOn(theme.background), '--preview': theme.primary, '--on-preview': readableOn(theme.primary), '--preview-radius': RADIUS[theme.buttons] } as CSSProperties;
+  const style = { '--preview': theme.primary, '--on-preview': readableOn(theme.primary), '--preview-radius': BUTTON_RADIUS[theme.buttons] } as CSSProperties;
   return (
     <section className="preview" aria-label="Preview" style={style}>
-      <small>Preview</small>
-      <img className="logo" src={logo ? imageUrl(logo) : '/brand/ars-green-steel.png'} alt="Company logo" />
-      {banner && <img src={imageUrl(banner)} alt="Banner" />}
-      {campaignLogo && <img className="logo" src={imageUrl(campaignLogo)} alt="Campaign logo" />}
-      <h2>{name}</h2>
-      {welcome && <p>{welcome}</p>}
-      <span className="sample-button">Take part</span>
-      <WheelPreview gifts={SAMPLE} theme={theme} />
-      <div className="result" style={{ background: theme.result, color: readableOn(theme.result) }}><b>You won: Gift 1</b></div>
+      <h2>Preview</h2>
+      <div className="phone">
+        <div className="phone-top">
+          <div className="logos"><img src={logo ? imageUrl(logo) : '/brand/ars-green-steel.png'} alt="Company logo" />{campaignLogo && <img src={imageUrl(campaignLogo)} alt="Campaign logo" />}</div>
+          <h3>{name}</h3>
+          {welcome && <p>{welcome}</p>}
+          <WheelPreview gifts={SAMPLE} theme={theme} />
+          <span className="sample-button">Start</span>
+        </div>
+        <div className="phone-page" style={{ background: theme.background, color: readableOn(theme.background) }}>{banner ? <img src={imageUrl(banner)} alt="Banner" /> : 'Gifts to win'}</div>
+        <div className="result" style={{ background: theme.result, color: readableOn(theme.result) }}><b>You won: Gift 1</b></div>
+      </div>
     </section>
   );
 }

@@ -189,4 +189,4 @@ Not done or not verified:
 - MariaDB since the pictures moved.
 - Real SMS, WhatsApp, Google sign-in and Salesforce.
 
-Version 0.11.0 added SmartPing, CEOITBox and Google sign-in, tested against stand-ins only. Version 0.12.0 added the SMS relay for cPanel, tested with PHP 7.4 and 8.3 against a stand-in; the first real code arrived on 2026-12-26. Version 0.13.0 shows staff full mobile numbers (D29).
+Version 0.11.0 added SmartPing, CEOITBox and Google sign-in, tested against stand-ins only. Version 0.12.0 added the SMS relay for cPanel, tested with PHP 7.4 and 8.3 against a stand-in; the first real code arrived on 2026-12-26. Version 0.13.0 shows staff full mobile numbers (D29). Version 0.14.0 has the new design (D30), checked with screenshots of every screen on phone and desktop; not yet seen on the live site.

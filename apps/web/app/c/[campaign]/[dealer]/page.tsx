@@ -2,9 +2,9 @@
 import type { PlayPage, PlayState, WinResult } from '@bigday/shared-types';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useState, type CSSProperties } from 'react';
-import { readableOn } from '@/components/wheel-preview';
+import { BUTTON_RADIUS, readableOn } from '@/components/wheel-preview';
 import { api, ApiError, imageUrl, messageOf } from '@/lib/api';
-import { Landing } from './landing';
+import { Intro, Landing } from './landing';
 import { codePending } from './pending';
 import { Register } from './register';
 import { Result } from './result';
@@ -12,7 +12,8 @@ import { Spin } from './spin';
 import { Verify } from './verify';
 
 type Step = 'START' | 'VERIFY' | PlayState['step'];
-const RADIUS = { pill: '99px', rounded: '14px', square: '4px' };
+/** The steps that the customer counts. */
+const NUMBER: Partial<Record<Step, number>> = { VERIFY: 1, REGISTER: 2, SPIN: 3 };
 
 export default function CustomerPage() {
   const { campaign, dealer } = useParams<{ campaign: string; dealer: string }>();
@@ -43,14 +44,18 @@ export default function CustomerPage() {
   }, [campaign, dealer, load, follow]);
 
   if (!page) return (
-    <main className="notice"><div className="card">
+    <main className="loading">
       <img src="/brand/ars-green-steel.png" alt="ARS Green Steel" width={180} />
       {error ? <><p role="alert">{error}</p><button className="button" type="button" onClick={() => location.reload()}>Try again</button></> : <p role="status">Loading…</p>}
-    </div></main>
+    </main>
   );
 
   const { theme, companyLogo, campaignLogo } = page.branding;
-  const look = { '--blue': theme.primary, '--on-blue': readableOn(theme.primary), '--page': theme.background, '--on-page': readableOn(theme.background), '--button-radius': RADIUS[theme.buttons], '--result': theme.result, '--on-result': readableOn(theme.result) } as CSSProperties;
+  const onBlue = readableOn(theme.primary);
+  // Away from the text colour, so that text on it stays readable.
+  const deep = `color-mix(in srgb, ${theme.primary} 78%, ${onBlue === '#ffffff' ? '#000' : '#fff'})`;
+  const number = NUMBER[step];
+  const look = { '--blue': theme.primary, '--on-blue': onBlue, '--deep': deep, '--page': theme.background, '--on-page': readableOn(theme.background), '--button-radius': BUTTON_RADIUS[theme.buttons], '--result': theme.result, '--on-result': readableOn(theme.result) } as CSSProperties;
   /** The number has to be verified again, for example after 30 minutes. */
   const expired = () => { setMe(null); setStep('VERIFY'); };
   async function finish() {
@@ -59,13 +64,16 @@ export default function CustomerPage() {
     location.reload();
   }
   return (
-    <main className="play" style={look}>
+    <main className={`play ${step.toLowerCase()}`} style={look}>
+      <div className="hero">
       <header>
         <img src={companyLogo ? imageUrl(companyLogo) : '/brand/ars-green-steel.png'} alt="ARS Green Steel" />
         {campaignLogo && <img src={imageUrl(campaignLogo)} alt={page.campaign.name} />}
       </header>
-      {step !== 'START' && <p className="where">{page.campaign.name}<br /><b>{page.dealer.name}</b></p>}
-      {step === 'START' && <Landing page={page} onStart={() => setStep('VERIFY')} />}
+      {step === 'START' ? <Intro page={page} onStart={() => setStep('VERIFY')} /> : <p className="where"><b>{page.campaign.name}</b>{page.dealer.name}</p>}
+      {number && <div className="progress">{[1, 2, 3].map(n => <i key={n} className={n <= number ? 'done' : undefined} />)}<span>Step {number} of 3</span></div>}
+      </div>
+      {step === 'START' && <Landing page={page} />}
       {step === 'VERIFY' && <Verify campaign={campaign} dealer={dealer} onVerified={async () => follow(await api<PlayState>('/play/me'))} onBack={() => setStep('START')} />}
       {step === 'REGISTER' && <Register page={page} onDone={follow} onExpired={expired} />}
       {step === 'SPIN' && <Spin page={page} name={me?.name ?? ''} onStock={load} onExpired={expired} onWon={result => { setWon({ result, justNow: true }); setStep('DONE'); }} />}

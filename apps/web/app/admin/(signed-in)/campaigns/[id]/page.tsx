@@ -41,9 +41,9 @@ export default function CampaignPage() {
   const label = (s: CampaignStatus) => (s === 'ACTIVE' && campaign.status === 'PAUSED' ? 'Resume' : ACTIONS[s].label);
   return (
     <>
-      <Link href="/admin/campaigns">All campaigns</Link>
+      <Link className="back" href="/admin/campaigns">All campaigns</Link>
       <div className="title-row">
-        <div><h1>{campaign.name}</h1><p>{campaign.code} · {showDate(campaign.startsAt)} to {showDate(campaign.endsAt)} · <CampaignBadge status={campaign.status} /></p></div>
+        <div><h1>{campaign.name}</h1><p>Code {campaign.code}, from {showDate(campaign.startsAt)} to {showDate(campaign.endsAt)}</p><CampaignBadge status={campaign.status} /></div>
         <div className="dialog-actions">
           <Link className="button quiet" href={`/admin/campaigns/${id}/qr`}>QR codes</Link>
           {manage && CAMPAIGN_NEXT[campaign.status].map((s, i) => <button key={s} type="button" className={`button ${i ? 'quiet' : ''}`} onClick={() => setNext(s)}>{label(s)}</button>)}

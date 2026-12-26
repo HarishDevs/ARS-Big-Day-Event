@@ -61,7 +61,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `apps/web/app/` | Pages, fonts and design tokens (`globals.css`) |
 | `apps/web/app/c/[campaign]/[dealer]/` | Customer page, one file per step, and `play.css` |
 | `apps/web/app/admin/` | Admin screens and `admin.css` |
-| `apps/web/components/` | Shared form, list, dealer picker, daily chart and the wheel (`wheel-preview.tsx`), used by customers and admins |
+| `apps/web/components/` | `blade.tsx` the logo's red blade, `icon.tsx` admin menu pictures. Shared form, list, dealer picker, daily chart and the wheel (`wheel-preview.tsx`), used by customers and admins |
 | `apps/web/lib/` | API calls, Firebase sign-in, India-time dates, picture shrinking, wheel sounds |
 | `scripts/` | `release.mjs` builds the package, `live-branches.mjs` puts it on the branch `live` that GoDaddy pulls, `smoke.mjs` checks a live site |
 | `infrastructure/cpanel/` | `bigday-sms.php`, the SMS relay for cPanel, and an example of its settings. `release.mjs` fills them in |
@@ -90,6 +90,8 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - The browser never sends or chooses a gift. `POST /play/spin` has no input, and repeating it returns the same result.
 - When an entry changes in a way Salesforce should know, call `sendAgain` in the same transaction. Never call Salesforce during a customer's request.
 - Salesforce field names are settings. Never write them into the sending code. The client secret stays in `.env`.
+- Design: colours, corners and fonts are tokens in `globals.css`; use them, not new values. Red is only for the pointer, the blade and things that need attention. On the customer page, text on the main colour uses `--on-blue`, and buttons there swap the two, so any brand colour stays readable. No shadows on panels, no labels in capitals.
+- The admin menu is one list: a popover below 860px, in place above it. Add a page to `GROUPS` in the signed-in layout.
 - Registration is checked by `registrationSchema` in both the browser and the API.
 - To add a report: an entry in `REPORTS` (shared types), its columns and its query in `reports.service.ts`. The screen, filters and download follow from these. Order the rows fully, or a download can repeat or miss lines.
 - In hand-written SQL, limit dealers with `sqlScope` and pass dates with `utc`. Days start at midnight in `BUSINESS_TIMEZONE` (`common/days.ts`).

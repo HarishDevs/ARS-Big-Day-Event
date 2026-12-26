@@ -3,24 +3,32 @@ import type { AdminProfile, PermissionCode } from '@bigday/shared-types';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Icon, type IconName } from '@/components/icon';
 import { api, ApiError, messageOf } from '@/lib/api';
 
 const AdminContext = createContext<AdminProfile | null>(null);
 export const useAdmin = () => useContext(AdminContext)!;
 
 /** Any one of the permissions is enough. */
-const PAGES: { href: string; label: string; permission?: PermissionCode | PermissionCode[] }[] = [
-  { href: '/admin', label: 'Home' },
-  { href: '/admin/collections', label: 'Gift collection', permission: 'collections.issue' },
-  { href: '/admin/stock', label: 'Stock', permission: 'inventory.view' },
-  { href: '/admin/reports', label: 'Reports', permission: ['reports.view', 'salesforce.view', 'audit.view'] },
-  { href: '/admin/campaigns', label: 'Campaigns', permission: 'campaigns.view' },
-  { href: '/admin/gifts', label: 'Gifts', permission: 'gifts.view' },
-  { href: '/admin/dealers', label: 'Dealers', permission: 'dealers.view' },
-  { href: '/admin/branding', label: 'Branding', permission: 'branding.manage' },
-  { href: '/admin/salesforce', label: 'Salesforce', permission: 'salesforce.view' },
-  { href: '/admin/users', label: 'Users', permission: 'users.manage' },
+type NavPage = { href: string; label: string; icon: IconName; permission?: PermissionCode | PermissionCode[] };
+const GROUPS: { label: string; pages: NavPage[] }[] = [
+  { label: 'Event', pages: [
+    { href: '/admin', label: 'Home', icon: 'home' },
+    { href: '/admin/collections', label: 'Gift collection', icon: 'gift', permission: 'collections.issue' },
+    { href: '/admin/stock', label: 'Stock', icon: 'stock', permission: 'inventory.view' },
+    { href: '/admin/reports', label: 'Reports', icon: 'report', permission: ['reports.view', 'salesforce.view', 'audit.view'] },
+  ] },
+  { label: 'Set-up', pages: [
+    { href: '/admin/campaigns', label: 'Campaigns', icon: 'campaign', permission: 'campaigns.view' },
+    { href: '/admin/gifts', label: 'Gifts', icon: 'wheel', permission: 'gifts.view' },
+    { href: '/admin/dealers', label: 'Dealers', icon: 'dealer', permission: 'dealers.view' },
+    { href: '/admin/branding', label: 'Branding', icon: 'brand', permission: 'branding.manage' },
+  ] },
+  { label: 'System', pages: [
+    { href: '/admin/salesforce', label: 'Salesforce', icon: 'cloud', permission: 'salesforce.view' },
+    { href: '/admin/users', label: 'Users', icon: 'users', permission: 'users.manage' },
+  ] },
 ];
 
 /** Hides what the person cannot use. The API is what actually refuses it. */
@@ -30,6 +38,9 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
   const [admin, setAdmin] = useState<AdminProfile | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const menu = useRef<HTMLDivElement>(null);
+
+  useEffect(() => { if (menu.current?.matches(':popover-open')) menu.current.hidePopover(); }, [path]);
 
   useEffect(() => {
     const stop = new AbortController();
@@ -51,24 +62,34 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
   }
 
   if (!admin) return (
-    <main className="notice">
+    <main className="loading">
       {error
-        ? <div className="card"><p role="alert">{error}</p><button className="button" type="button" onClick={() => { setError(''); setAttempt(n => n + 1); }}>Try again</button></div>
+        ? <><p role="alert">{error}</p><button className="button" type="button" onClick={() => { setError(''); setAttempt(n => n + 1); }}>Try again</button></>
         : <p role="status">Loading…</p>}
     </main>
   );
-  const pages = PAGES.filter(p => !p.permission || [p.permission].flat().some(code => admin.permissions.includes(code)));
-  const current = PAGES.find(p => p.href === path || (p.href !== '/admin' && path.startsWith(`${p.href}/`)));
-  const allowed = !current || pages.includes(current);
+  const mayOpen = (p: NavPage) => !p.permission || [p.permission].flat().some(code => admin.permissions.includes(code));
+  const groups = GROUPS.map(g => ({ ...g, pages: g.pages.filter(mayOpen) })).filter(g => g.pages.length);
+  const current = GROUPS.flatMap(g => g.pages).find(p => p.href === path || (p.href !== '/admin' && path.startsWith(`${p.href}/`)));
+  const allowed = !current || mayOpen(current);
   return (
     <AdminContext value={admin}>
       <div className="shell">
         <header className="side">
-          <Image src="/brand/ars-green-steel.png" alt="ARS Green Steel" width={120} height={60} priority />
-          <nav aria-label="Admin">
-            {pages.map(p => <Link key={p.href} href={p.href} aria-current={p === current ? 'page' : undefined}>{p.label}</Link>)}
-          </nav>
-          <div className="me"><span>{admin.name}</span><button type="button" className="link" onClick={signOut}>Sign out</button></div>
+          <span className="plate"><Image src="/brand/ars-green-steel.png" alt="ARS Green Steel" width={104} height={52} priority /></span>
+          <span className="here" aria-hidden="true">{current?.label}</span>
+          <button type="button" className="menu-button" popoverTarget="admin-menu">Menu</button>
+          {/* On a phone the button opens this as a popover. On a wide screen the stylesheet keeps it in place. */}
+          <div id="admin-menu" popover="auto" ref={menu}>
+            <nav aria-label="Admin">
+              {groups.map(g => (
+                <div key={g.label} className="nav-group"><p>{g.label}</p>
+                  {g.pages.map(p => <Link key={p.href} href={p.href} aria-current={p === current ? 'page' : undefined}><Icon name={p.icon} />{p.label}</Link>)}
+                </div>
+              ))}
+            </nav>
+            <div className="me"><span>{admin.name}</span><button type="button" className="link" onClick={signOut}>Sign out</button></div>
+          </div>
         </header>
         <main className="content">
           {error && <p className="error" role="alert">{error}</p>}

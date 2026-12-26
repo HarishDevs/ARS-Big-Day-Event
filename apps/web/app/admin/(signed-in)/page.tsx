@@ -14,6 +14,23 @@ function Tile({ label, value, href, alert }: { label: string; value: number; hre
     </div>
   );
 }
+/** Every spin wins one gift, so the three parts add up to the spins. */
+function WonGifts({ activity: { spins, waiting, given, returned }, to }: { activity: NonNullable<Dashboard['activity']>; to: (kind: string, choice?: string) => string }) {
+  const parts = [
+    { label: 'Waiting for collection', value: waiting, href: to('customers', 'RESERVED'), colour: '#d98200' },
+    { label: 'Given', value: given, href: to('customers', 'ISSUED'), colour: 'var(--blue)' },
+    { label: 'Cancelled or not collected', value: returned, href: to('performance'), colour: '#8a97a5' },
+  ];
+  return (
+    <section className="panel" aria-labelledby="won">
+      <h2 id="won">{spins ? `Where the ${spins.toLocaleString('en-IN')} won ${spins === 1 ? 'gift is' : 'gifts are'} now` : 'No gifts won yet'}</h2>
+      <div className={`split ${spins ? '' : 'none'}`} aria-hidden="true">{parts.map(p => p.value > 0 && <i key={p.label} title={`${p.label}: ${p.value.toLocaleString('en-IN')}`} style={{ flexGrow: p.value, background: p.colour }} />)}</div>
+      <dl className="split-key">{parts.map(p => (
+        <div key={p.label}><i aria-hidden="true" style={{ background: p.colour }} /><dd>{p.value.toLocaleString('en-IN')}</dd><dt><Link href={p.href}>{p.label}</Link></dt></div>
+      ))}</dl>
+    </section>
+  );
+}
 const CODES = { OFF: 'Off: no SMS gateway is connected', TEST: 'Test only: codes are written to a file', ON: 'On' };
 
 export default function AdminHome() {
@@ -25,74 +42,75 @@ export default function AdminHome() {
   return (
     <>
       <div><h1>Welcome, {admin.name}</h1>
-        <p className="muted">{admin.roles.map(r => ROLES[r]).join(', ')}{admin.dealers !== 'ALL' && admin.dealers.length > 0 && ` · ${admin.dealers.map(x => x.name).join(', ')}`}</p></div>
+        <p className="muted">{admin.roles.map(r => ROLES[r]).join(', ')}{admin.dealers !== 'ALL' && admin.dealers.length > 0 && ` for ${admin.dealers.map(x => x.name).join(', ')}`}</p></div>
       {admin.permissions.includes('reports.view') && <div className="filters"><ScopeFilters list={list} /></div>}
       {error && <p className="error" role="alert">{error} <button type="button" className="link" onClick={list.reload}>Try again</button></p>}
       {!d && loading && <p role="status">Loading…</p>}
       {d && (
         <div className="dashboard" aria-busy={loading}>
-          <section aria-labelledby="overview"><h2 id="overview">Overview</h2>
-            <dl className="tiles">
-              <Tile label="Campaigns" value={d.campaigns.total} href="/admin/campaigns" />
-              <Tile label="Active campaigns" value={d.campaigns.active} />
-              {d.activity && <>
-                <Tile label="Customers" value={d.activity.customers} href={to('customers')} />
-                <Tile label="Spins" value={d.activity.spins} href={to('performance')} />
-              </>}
-              {d.setup && <>
-                <Tile label="Active dealers" value={d.setup.dealers} href="/admin/dealers" />
-                <Tile label="Active gifts" value={d.setup.gifts} href="/admin/gifts" />
-                <Tile label="Gifts without a picture" value={d.setup.giftsWithoutPicture} href="/admin/gifts" alert />
-              </>}
-              {d.system && <Tile label="Active users" value={d.system.users} href="/admin/users" />}
-            </dl>
-          </section>
-          {d.activity && (
-            <section aria-labelledby="won"><h2 id="won">Gifts won</h2>
-              <dl className="tiles">
-                {/* Every spin wins one gift. */}
-                <Tile label="Won" value={d.activity.spins} href={to('customers')} />
-                <Tile label="Waiting for collection" value={d.activity.waiting} href={to('customers', 'RESERVED')} />
-                <Tile label="Given" value={d.activity.given} href={to('customers', 'ISSUED')} />
-                <Tile label="Cancelled or not collected" value={d.activity.returned} href={to('performance')} />
-              </dl>
-            </section>
-          )}
-          {d.stock && (
-            <section aria-labelledby="stock"><h2 id="stock">Stock</h2>
-              <dl className="tiles">
-                <Tile label="Available" value={d.stock.available} href={to('gifts')} />
-                <Tile label="Reserved for winners" value={d.stock.reserved} href={to('gifts')} />
-                <Tile label="Out of stock" value={d.stock.outOfStock} href={to('gifts', 'OUT')} alert />
-              </dl>
-            </section>
-          )}
-          {d.salesforce && (
-            <section aria-labelledby="sf"><h2 id="sf">Salesforce</h2>
-              <dl className="tiles">
-                <Tile label="Waiting to be sent" value={d.salesforce.waiting} href={to('salesforce', 'WAITING')} />
-                <Tile label="Failed" value={d.salesforce.failed} href={to('salesforce', 'FAILED')} alert />
-              </dl>
-            </section>
-          )}
-          {d.activity && <DailyChart days={d.activity.daily} />}
-          {d.setup && (
-            <section className="panel" aria-labelledby="todo"><h2 id="todo">Campaigns that need something</h2>
-              {d.setup.attention.length
-                ? <ul className="attention">{d.setup.attention.map(c => <li key={c.id}><Link href={`/admin/campaigns/${c.id}`}>{c.name}</Link><span>{c.problems.join(' ')}</span></li>)}</ul>
-                : <p>Nothing is missing.</p>}
-            </section>
-          )}
-          {d.system && (
-            <section className="panel" aria-labelledby="system"><h2 id="system">Connections</h2>
-              <dl className="facts plain">
-                <div><dt>Admin sign-in with Google and Firebase</dt><dd>{d.system.adminSignIn ? 'Set up' : 'Not set up'}</dd></div>
-                <div><dt>Admin codes on WhatsApp</dt><dd>{d.system.whatsapp ? 'On' : 'Off'}</dd></div>
-                <div><dt>Codes by SMS, for customers and admins</dt><dd>{CODES[d.system.customerCodes]}</dd></div>
-                <div><dt>Salesforce sending</dt><dd>{d.system.salesforce ? 'On' : 'Off'}</dd></div>
-              </dl>
-            </section>
-          )}
+          <dl className="figures" aria-label="Overview">
+            <Tile label="Active campaigns" value={d.campaigns.active} href="/admin/campaigns" />
+            {d.activity && <>
+              <Tile label="Customers" value={d.activity.customers} href={to('customers')} />
+              <Tile label="Spins" value={d.activity.spins} href={to('performance')} />
+            </>}
+            {d.stock && <Tile label="Gifts available" value={d.stock.available} href={to('gifts')} />}
+            {d.setup && !d.activity && <>
+              <Tile label="Active dealers" value={d.setup.dealers} href="/admin/dealers" />
+              <Tile label="Active gifts" value={d.setup.gifts} href="/admin/gifts" />
+            </>}
+          </dl>
+          {d.activity && <WonGifts activity={d.activity} to={to} />}
+          {(d.activity || d.setup) && <div className="columns lead">
+            {d.activity && <DailyChart days={d.activity.daily} />}
+            {d.setup && (
+              <section className="panel" aria-labelledby="todo"><h2 id="todo">Campaigns that need something</h2>
+                {d.setup.attention.length
+                  ? <ul className="attention">{d.setup.attention.map(c => <li key={c.id}><Link href={`/admin/campaigns/${c.id}`}>{c.name}</Link><span>{c.problems.join(' ')}</span></li>)}</ul>
+                  : <p>Nothing is missing.</p>}
+              </section>
+            )}
+          </div>}
+          <div className="columns">
+            {d.stock && (
+              <section className="panel" aria-labelledby="stock"><h2 id="stock">Stock</h2>
+                <dl className="rows">
+                  <Tile label="Available" value={d.stock.available} href={to('gifts')} />
+                  <Tile label="Reserved for winners" value={d.stock.reserved} href={to('gifts')} />
+                  <Tile label="Out of stock" value={d.stock.outOfStock} href={to('gifts', 'OUT')} alert />
+                </dl>
+              </section>
+            )}
+            {d.setup && (
+              <section className="panel" aria-labelledby="setup"><h2 id="setup">Set-up</h2>
+                <dl className="rows">
+                  <Tile label="All campaigns" value={d.campaigns.total} href="/admin/campaigns" />
+                  <Tile label="Active dealers" value={d.setup.dealers} href="/admin/dealers" />
+                  <Tile label="Active gifts" value={d.setup.gifts} href="/admin/gifts" />
+                  <Tile label="Gifts without a picture" value={d.setup.giftsWithoutPicture} href="/admin/gifts" alert />
+                  {d.system && <Tile label="Active users" value={d.system.users} href="/admin/users" />}
+                </dl>
+              </section>
+            )}
+            {d.salesforce && (
+              <section className="panel" aria-labelledby="sf"><h2 id="sf">Salesforce</h2>
+                <dl className="rows">
+                  <Tile label="Waiting to be sent" value={d.salesforce.waiting} href={to('salesforce', 'WAITING')} />
+                  <Tile label="Failed" value={d.salesforce.failed} href={to('salesforce', 'FAILED')} alert />
+                </dl>
+              </section>
+            )}
+            {d.system && (
+              <section className="panel" aria-labelledby="system"><h2 id="system">Connections</h2>
+                <dl className="rows">
+                  <div><dt>Admin sign-in with Google and Firebase</dt><dd>{d.system.adminSignIn ? 'Set up' : 'Not set up'}</dd></div>
+                  <div><dt>Admin codes on WhatsApp</dt><dd>{d.system.whatsapp ? 'On' : 'Off'}</dd></div>
+                  <div><dt>Codes by SMS, for customers and admins</dt><dd>{CODES[d.system.customerCodes]}</dd></div>
+                  <div><dt>Salesforce sending</dt><dd>{d.system.salesforce ? 'On' : 'Off'}</dd></div>
+                </dl>
+              </section>
+            )}
+          </div>
         </div>
       )}
     </>

@@ -64,7 +64,7 @@ export function WheelEditor({ campaign, editable, onSaved }: { campaign: Campaig
                 return (
                   <li key={g.giftId} className={g.status === 'ACTIVE' ? '' : 'off'}>
                     <span className="thumb">{image && <img src={imageUrl(image)} alt="" />}</span>
-                    <div><b>{g.displayName || g.name}</b><small>{g.code}{campaign.winningStrategy === 'WEIGHTED' && ` · weight ${g.weight}`}{g.status === 'INACTIVE' && ' · not on the wheel'}</small></div>
+                    <div><b>{g.displayName || g.name}</b><small>{g.code}{campaign.winningStrategy === 'WEIGHTED' && `, weight ${g.weight}`}{g.status === 'INACTIVE' && ', not on the wheel'}</small></div>
                     {editable && <div className="row-actions">
                       <button type="button" className="icon" id={`up-${g.giftId}`} aria-disabled={i === 0} aria-label={`Move ${g.name} up`} onClick={() => move(i, -1)}>↑</button>
                       <button type="button" className="icon" id={`down-${g.giftId}`} aria-disabled={i === gifts.length - 1} aria-label={`Move ${g.name} down`} onClick={() => move(i, 1)}>↓</button>

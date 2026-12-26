@@ -23,7 +23,7 @@ export function Register({ page: { campaign }, onDone, onExpired }: { page: Play
     });
   }
   return (
-    <form className="card stack" onSubmit={submit} noValidate>
+    <form className="sheet stack" onSubmit={submit} noValidate>
       <StepTitle>Your details</StepTitle>
       <Input form={form} name="name" label="Your name" autoComplete="name" maxLength={120} />
       {fields.map(f => (f.type === 'choice'

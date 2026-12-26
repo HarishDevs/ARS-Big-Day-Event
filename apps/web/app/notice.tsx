@@ -1,12 +1,16 @@
 import Image from 'next/image';
 import type { ReactNode } from 'react';
+import { Blade } from '@/components/blade';
 
-/** A single centred message with the ARS logo. */
+/** A page with a single message or form. */
 export function Notice({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <main className="notice">
-      <div className="card">
-        <Image src="/brand/ars-green-steel.png" alt="ARS Green Steel" width={180} height={90} priority />
+    <main className="stage">
+      <div className="stage-art">
+        <span className="plate"><Image src="/brand/ars-green-steel.png" alt="ARS Green Steel" width={120} height={60} priority /></span>
+        <Blade />
+      </div>
+      <div className="stage-text">
         <h1>{title}</h1>
         {children}
       </div>

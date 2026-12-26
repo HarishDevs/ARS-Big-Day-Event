@@ -11,7 +11,7 @@ export const metadata: Metadata = {
   title: { default: 'ARS Big Day', template: '%s | ARS Big Day' },
   description: 'Spin & Win at participating ARS Green Steel dealers.',
 };
-export const viewport: Viewport = { themeColor: '#edf7ff' };
+export const viewport: Viewport = { themeColor: '#0053a6' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (

@@ -1,8 +1,8 @@
 'use client';
 import type { DealerDetail, DealerSummary } from '@bigday/shared-types';
 import { dealerCreateSchema, dealerUpdateSchema } from '@bigday/validation';
-import { useState } from 'react';
-import { Dialog, Input, StatusSelect, useForm } from '@/components/form';
+import { useCallback, useState } from 'react';
+import { Dialog, Input, StatusSelect, Toast, useForm } from '@/components/form';
 import { ACTIVE_OPTIONS, Badge, Filter, Results, Search, useList } from '@/components/list';
 import { api, messageOf } from '@/lib/api';
 import { useAdmin } from '../layout';
@@ -12,6 +12,7 @@ export default function DealersPage() {
   const list = useList<DealerSummary>('/admin/dealers', { search: '', status: '' });
   const [editing, setEditing] = useState<DealerDetail | 'new' | null>(null);
   const [notice, setNotice] = useState('');
+  const clear = useCallback(() => setNotice(''), []);
   const [error, setError] = useState('');
   // The list leaves out contact details, so they are fetched when a dealer is opened.
   const open = (id: string) => api<DealerDetail>(`/admin/dealers/${id}`).then(d => { setEditing(d); setError(''); }, e => setError(messageOf(e)));
@@ -22,7 +23,7 @@ export default function DealersPage() {
         <Search list={list} placeholder="Name, code or city" />
         <Filter list={list} name="status" label="Status" all="All" options={ACTIVE_OPTIONS} />
       </div>
-      <p role="status" className="status">{notice}</p>
+      <Toast message={notice} onDone={clear} />
       <p role="alert" className="error">{error}</p>
       <Results list={list} label="Dealers" columns={['Name', 'Code', 'City', 'Status']} empty="No dealers match." row={d => (
         <tr key={d.id}>

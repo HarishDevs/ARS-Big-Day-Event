@@ -18,7 +18,7 @@ function History() {
   const list = useList<LedgerRow>('/admin/inventory/ledger', { campaignId: params.get('campaignId') ?? '', dealerId: params.get('dealerId') ?? '', giftId: params.get('giftId') ?? '', type: '' });
   return (
     <>
-      <Link href="/admin/stock">Back to stock</Link>
+      <Link className="back" href="/admin/stock">Back to stock</Link>
       <h1>Stock history</h1>
       <div className="filters">
         <ScopeFilters list={list} />
@@ -34,7 +34,7 @@ function History() {
           <td data-label="Change">{effect(r)}</td>
           <td data-label="Available after">{r.availableAfter}</td>
           <td data-label="By">{r.by ?? (r.type === 'RESERVE' ? 'Customer' : 'System')}</td>
-          <td data-label="Details">{[r.reference, r.reason].filter(Boolean).join(' · ') || '–'}</td>
+          <td data-label="Details">{[r.reference, r.reason].filter(Boolean).join(', ') || '–'}</td>
           <td />
         </tr>
       )} />
