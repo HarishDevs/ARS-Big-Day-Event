@@ -3,10 +3,10 @@
 | Phase | Status |
 |---|---|
 | 1 Foundation | Complete locally, 2026-12-25 |
-| 2 Authentication | Built and tested locally, 2026-12-25. More ways for admins added 2026-12-26. Not complete: nothing sent through the real gateways |
+| 2 Authentication | Built and tested locally, 2026-12-25. More ways for admins added 2026-12-26. Real SMS and Google work on the live site; WhatsApp not confirmed |
 | 3 Master data | Complete locally, 2026-12-25 |
 | 4 Inventory | Complete locally, 2026-12-25 |
-| 5 Customer application | Complete locally with test codes, 2026-12-25. Real customers need the SMS gateway |
+| 5 Customer application | Complete locally with test codes, 2026-12-25. SMS works on the live site; not yet tried there as a customer |
 | 6 Salesforce | Built and tested locally against a stand-in, 2026-12-25. Not complete: never connected to the real Salesforce |
 | 7 Dashboards and reports | Complete locally, 2026-12-25 |
 | 8 to 9 | Not started |
@@ -164,7 +164,7 @@ Not done or not verified:
 
 ## Phase 9
 
-**Live, not complete.** Version 0.11.0 runs at `https://bigday.arssteels.net` since 2026-12-26 and passes the smoke test. Admin sign-in with Google works there. A real SMS and WhatsApp code and a test campaign are still to do.
+**Live, not complete.** Version 0.12.0 runs at `https://bigday.arssteels.net` since 2026-12-26 and passes the smoke test. Admin sign-in with Google and with a real SMS code works there. A WhatsApp code and a test campaign are still to do.
 
 The first plan was cPanel (commit `a9a58f2`). On 2026-12-26 the hosting turned out to be GoDaddy's Node.js Hosting, so this was changed.
 
@@ -189,4 +189,4 @@ Not done or not verified:
 - MariaDB since the pictures moved.
 - Real SMS, WhatsApp, Google sign-in and Salesforce.
 
-Version 0.11.0 added SmartPing, CEOITBox and Google sign-in, tested against stand-ins only. Version 0.12.0 added the SMS relay for cPanel, tested with PHP 7.4 and 8.3 against a stand-in.
+Version 0.11.0 added SmartPing, CEOITBox and Google sign-in, tested against stand-ins only. Version 0.12.0 added the SMS relay for cPanel, tested with PHP 7.4 and 8.3 against a stand-in; the first real code arrived on 2026-12-26.

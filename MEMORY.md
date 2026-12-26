@@ -14,14 +14,14 @@ Last updated: 2026-12-26
 ## Current state
 
 - Phase 1 (Foundation) is complete locally.
-- Phase 2 (Authentication) is built and tested locally with stand-ins: customer codes by SMS (SmartPing); admin sign-in by SMS, WhatsApp (CEOITBox), Google or a Firebase phone code (D25 to D27). Google sign-in works on the live site. To complete it: a real code by SMS and by WhatsApp (Q3, Q15); Firebase phone codes are optional (Q2).
+- Phase 2 (Authentication) is complete, apart from two optional ways for admins: customer codes by SMS (SmartPing); admin sign-in by SMS, WhatsApp (CEOITBox), Google or a Firebase phone code (D25 to D27). Google sign-in and a real code by SMS work on the live site. Not confirmed: WhatsApp (Q15) and Firebase phone codes (Q2).
 - Phase 3 (Master data) is complete locally: dealers, gifts, pictures, campaigns, wheel set-up and branding.
 - Phase 4 (Inventory) is complete locally: stock, history, transfers, reservation and gift collection.
-- Phase 5 (Customer application) is complete locally: campaign page, code, registration, spin, result and QR posters. Real customers need SmartPing switched on (Q3).
+- Phase 5 (Customer application) is complete locally: campaign page, code, registration, spin, result and QR posters. SMS works on the live site; a customer's journey there is not tested yet.
 - Phase 6 (Salesforce) is built and tested locally against a stand-in. Nothing has been sent to the real Salesforce. To complete it: Q6.
 - Phase 7 (Dashboards and reports) is complete locally: a home page per role, six reports with Excel downloads, and the audit log.
 - Phase 8 (Testing and hardening) is complete locally: automated tests, a browser test and a load test. See the [testing guide](documentation/TESTING/README.md). Speed on GoDaddy is not measured.
-- Phase 9 (Production deployment): version 0.11.0 is live at `https://bigday.arssteels.net` since 2026-12-26, on GoDaddy Node.js Hosting (D20), pulled from the branch `live` (D23, D24). The smoke test passes. The Super Admin can sign in. Not confirmed there yet: `TRUST_PROXY_HOPS` and a test campaign. Steps: [guide](documentation/DEPLOYMENT/GODADDY.md), section 3. There is no staging (D22).
+- Phase 9 (Production deployment): version 0.12.0 is live at `https://bigday.arssteels.net` since 2026-12-26, on GoDaddy Node.js Hosting (D20), pulled from the branch `live` (D23, D24). The smoke test passes. The Super Admin can sign in. Not confirmed there yet: `TRUST_PROXY_HOPS` and a test campaign. Steps: [guide](documentation/DEPLOYMENT/GODADDY.md), section 3. There is no staging (D22).
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -31,7 +31,7 @@ Last updated: 2026-12-26
 |---|---|---|
 | Q1 | On Node.js Hosting: memory and processor limits, database size, and how many proxies are in front (the log says 1, so `TRUST_PROXY_HOPS=1`; not confirmed as set). Which region and outgoing IP address does the server have | Confirming the design |
 | Q2 | Firebase (D19): Google is on and free. Phone codes still need the Blaze plan (`BILLING_NOT_ENABLED`) and India allowed for SMS; does the user want that, now that SMS and WhatsApp exist? Anyone can make a user in that shared project, so: do the CMS, Power BI website and Approval System let in only people on their own user lists? | Firebase phone codes; safety of the other systems |
-| Q3 | The live server gets no answer from SmartPing: it ignores the Netherlands, France and Belgium, and the server seems to be near Amsterdam. The relay on cPanel (D28) is built, version 0.12.0. The relay file is on cPanel and SmartPing answers there (2026-12-26). Still to do by the user: its settings file, the relay settings on the hosting page, and receiving a real SMS. Not confirmed: that the password shared in chat was changed. The DLT entity ID is not sent, because SmartPing's JSON document does not list it. | Live customer and admin codes |
+| Q3 | SMS works on the live site through the relay on cPanel (D28): a real admin code arrived on 2026-12-26. SmartPing does not answer the hosting server itself. Will SmartPing allow it, so that the relay can go? Not confirmed: that the password shared in chat was changed. The DLT entity ID is not sent, because SmartPing's JSON document does not list it. | Removing the relay; safety of the SmartPing account |
 | Q15 | WhatsApp codes are switched on on the live site; a real one is not confirmed. Is `wa_login_otp_v1` fine for Big Day too (P33)? Its daily limit is shared with the other systems. | Admin codes on WhatsApp |
 | Q4 | Confirm or change defaults P1 to P12, P14 to P26 and P28 to P30 in `DECISIONS.md` | P2, P4, P7, P8, P11, P12 and P14 to P22 affect Phases 2 to 5 |
 | Q5 | Keep the v3 form's influencer, influencer type, site address and immediate requirement fields? The spec does not list them. They can be added to a campaign as extra questions, without new code. | Phase 5 content |
@@ -87,3 +87,4 @@ Last updated: 2026-12-26
 - 2026-12-26: The user said GoDaddy has no region setting. Found that the cPanel server is in Singapore, where SmartPing answers; suggested a relay there.
 - 2026-12-26: The user chose the relay (D28) and pointed to SmartPing's document again; the request follows its JSON method. Built and tested the relay, version 0.12.0. Corrected the meaning of codes 6001 and 7001 in the guide.
 - 2026-12-26: The user uploaded the relay to cPanel. SmartPing answers that server.
+- 2026-12-26: The first real SMS code arrived, through the relay. Version 0.12.0 is live and passes the smoke test.
