@@ -29,9 +29,9 @@ Last updated: 2026-12-26
 
 | ID | Question | Needed for |
 |---|---|---|
-| Q1 | On Node.js Hosting: memory and processor limits, database size, and how many proxies are in front (replies come through Cloudflare; the log names the number) | Confirming the design |
+| Q1 | On Node.js Hosting: memory and processor limits, database size, and how many proxies are in front (the log says 1, so `TRUST_PROXY_HOPS=1`; not confirmed as set). Which region and outgoing IP address does the server have | Confirming the design |
 | Q2 | Firebase (D19): Google is on and free. Phone codes still need the Blaze plan (`BILLING_NOT_ENABLED`) and India allowed for SMS; does the user want that, now that SMS and WhatsApp exist? Anyone can make a user in that shared project, so: do the CMS, Power BI website and Approval System let in only people on their own user lists? | Firebase phone codes; safety of the other systems |
-| Q3 | SmartPing is switched on on the live site since 2026-12-26 (D25). Not confirmed: that the password shared in chat was changed first, and that a real SMS arrives. Unknown: whether it accepts only fixed IP addresses, and whether its JSON request takes the DLT entity ID. | Live customer and admin codes |
+| Q3 | SmartPing is switched on on the live site since 2026-12-26 (D25). Not confirmed: that the password shared in chat was changed first, and that a real SMS arrives. **Blocked:** the live server gets no answer from SmartPing (`TimeoutError`). Tested from outside on 2026-12-26: SmartPing answers India, the US, the UK, Germany and Singapore, but no network in the Netherlands, France or Belgium. The live server seems to be in or near Amsterdam (judged by reply times, not confirmed). SmartPing must allow it, or the app must move to another region. Unknown: whether its JSON request takes the DLT entity ID. | Live customer and admin codes |
 | Q15 | WhatsApp codes are switched on on the live site; a real one is not confirmed. Is `wa_login_otp_v1` fine for Big Day too (P33)? Its daily limit is shared with the other systems. | Admin codes on WhatsApp |
 | Q4 | Confirm or change defaults P1 to P12, P14 to P26 and P28 to P30 in `DECISIONS.md` | P2, P4, P7, P8, P11, P12 and P14 to P22 affect Phases 2 to 5 |
 | Q5 | Keep the v3 form's influencer, influencer type, site address and immediate requirement fields? The spec does not list them. They can be added to a campaign as extra questions, without new code. | Phase 5 content |
@@ -83,3 +83,4 @@ Last updated: 2026-12-26
 - 2026-12-26: The user turned on Phone sign-in in Firebase. Codes are still refused: the project is on the free Spark plan, and Firebase sends SMS only on Blaze.
 - 2026-12-26: The user asked for SmartPing for customers and admins, and Firebase, Google and WhatsApp as further ways for admins (D25 to D27). Built them, version 0.11.0. The CEOITBox request was taken from the Power BI website and Approval System; the CMS code is not on this computer.
 - 2026-12-26: Version 0.11.0 is live and passes the smoke test. The user signed in as Super Admin with Google. SMS and WhatsApp are switched on there.
+- 2026-12-26: Codes by SMS fail on the live site because SmartPing does not answer that server (Q3). Nothing to change in the app.

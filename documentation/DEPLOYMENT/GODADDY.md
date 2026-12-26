@@ -87,6 +87,7 @@ Each commit on `live` is one version. Its `VERSION` file names the commit on `ma
 | Admin sign-in: `billing-not-enabled` | Firebase sends SMS only on its Blaze plan, whatever the console says about 10 a day. Also allow India under Authentication, Settings, SMS region policy: new projects allow no country |
 | Log: `code-failed` or `sms-failed`, `http 401` | SmartPing or CEOITBox refuses the user name, password or key |
 | The same, `code 2051`, `2054`, `6001`, `7001` or `2070` | SmartPing: sender ID unknown, wrong number, no credit, wrong user or template. Its document does not pair the numbers clearly; ask SmartPing |
+| Log: `code-failed` or `sms-failed`, `TimeoutError` | The gateway does not answer this server. SmartPing ignores some countries, the Netherlands among them: ask it to allow the server (Q3 in `MEMORY.md`) |
 | SmartPing accepts the message but nothing arrives | The text differs from the approved DLT template. Correct `SMARTPING_TEXT` |
 | Google sign-in: does not have admin access | The email address is not in that person's user record |
 | Admin sign-in fails after the code | The number is not that of an active admin, or `FIREBASE_PROJECT_ID` is wrong |
