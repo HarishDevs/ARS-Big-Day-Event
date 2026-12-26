@@ -1,0 +1,3 @@
+module.exports=[54944,a=>{"use strict";let b={src:a.i(54388).default,width:566,height:282};a.s(["default",0,b])},77739,a=>{"use strict";var b=a.i(7997),c=a.i(93690);a.s(["default",0,function(){return(0,b.jsx)(c.f,{title:"ARS Big Day",children:(0,b.jsx)("p",{children:"To take part, scan the QR code at a participating ARS Green Steel dealer."})})}])},93695,(a,b,c)=>{b.exports=a.x("next/dist/shared/lib/no-fallback-error.external.js",()=>require("next/dist/shared/lib/no-fallback-error.external.js"))},54388,a=>{a.v("/_next/static/media/icon.33w6v9qojf9ra.png"+(globalThis.NEXT_CLIENT_ASSET_SUFFIX||""))},67303,function(a){a.n(a.i(77739))}];
+
+//# sourceMappingURL=%5Broot-of-the-server%5D__1v-zkgc2o27b0._.js.map

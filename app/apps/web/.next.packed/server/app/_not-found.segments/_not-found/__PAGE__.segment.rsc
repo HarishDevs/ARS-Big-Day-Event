@@ -1,0 +1,30 @@
+1:"$Sreact.fragment"
+2:"/_next/static/chunks/12zzghlqdi8c5.js"
+3:I[39756,["$2"],"default"]
+4:"/_next/static/chunks/096k2lcyp8qrj.js"
+5:I[836,["$2","$4"],"default"]
+6:I[37457,["$2"],"default"]
+7:"/_next/static/chunks/0shhfsrfts8lo.js"
+8:I[5500,["$2","$7"],"Image"]
+f:I[97367,["$2"],"OutletBoundary"]
+10:"$Sreact.suspense"
+13:"ViewportBoundary"
+14:I[97367,["$2"],"$13"]
+15:"MetadataBoundary"
+16:I[97367,["$2"],"$15"]
+17:I[27201,["$2"],"IconMark"]
+:HL["/_next/static/chunks/1hbr_nhm0cd9v.css","style"]
+a:X
+d:X
+d:C
+e:[["children",{"s":"__PAGE__","h":160,"d":{"r":["$","$1","c",{"children":[["$","main",null,{"className":"notice","children":["$","div",null,{"className":"card","children":[["$","$L8",null,{"src":"/brand/ars-green-steel.png","alt":"ARS Green Steel","width":180,"height":90,"priority":true}],["$","h1",null,{"children":"Page not found"}],["$","p",null,{"children":"Check the link, or scan the QR code at the dealer again."}]]}]}],[["$","script","script-0",{"src":"/_next/static/chunks/0shhfsrfts8lo.js","async":true}]],["$","$Lf",null,{"children":["$","$10",null,{"name":"Next.MetadataOutlet","children":"$@11"}]}]]}],"p":"$@12","v":null,"s":"$a"}}]]
+b:[["children",{"s":"/_not-found","h":96,"d":{"r":["$","$1","c",{"children":[null,["$","$L3",null,{"parallelRouterKey":"children","template":["$","$L6",null,{}]}]]}],"p":"$@c","v":"$d","s":"$a"},"c":"$Qe"}]]
+0:{"t":{"t":{"s":"","h":80,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/1hbr_nhm0cd9v.css","precedence":"next"}],["$","script","script-0",{"src":"/_next/static/chunks/12zzghlqdi8c5.js","async":true}]],["$","html",null,{"lang":"en-IN","className":"MtNR1q_variable S-mm2W_variable fZAdZq_variable","children":["$","body",null,{"children":["$","$L3",null,{"parallelRouterKey":"children","error":"$5","errorStyles":[],"errorScripts":[["$","script","script-0",{"src":"/_next/static/chunks/096k2lcyp8qrj.js","async":true}]],"template":["$","$L6",null,{}],"notFound":[["$","main",null,{"className":"notice","children":["$","div",null,{"className":"card","children":[["$","$L8",null,{"src":"/brand/ars-green-steel.png","alt":"ARS Green Steel","width":180,"height":90,"priority":true}],["$","h1",null,{"children":"Page not found"}],["$","p",null,{"children":"Check the link, or scan the QR code at the dealer again."}]]}]}],[]]}]}]}]]}],"p":"$@9","v":null,"s":"$a"},"c":"$Qb"},"h":{"r":["$","$1","h",{"children":[["$","meta",null,{"name":"robots","content":"noindex"}],["$","$L14",null,{"children":[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#edf7ff"}]]}],["$","$L16",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$10",null,{"name":"Next.Metadata","children":[["$","title","0",{"children":"ARS Big Day"}],["$","meta","1",{"name":"description","content":"Spin & Win at participating ARS Green Steel dealers."}],["$","link","2",{"rel":"icon","href":"/icon.png?icon.33w6v9qojf9ra.png","sizes":"566x282","type":"image/png"}],["$","$L17","3",{}]]}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":"$@18","v":null,"s":"$a"}},"u":"$@19","b":"4m95dD4RaVJntJJMHUO1p"}
+11:null
+a:300
+19:true
+a:C
+c:"$undefined"
+9:"$undefined"
+18:"$undefined"
+12:"$undefined"

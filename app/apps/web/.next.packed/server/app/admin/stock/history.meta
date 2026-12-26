@@ -1,0 +1,48 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/admin/layout,_N_T_/admin/(signed-in)/layout,_N_T_/admin/(signed-in)/stock/layout,_N_T_/admin/(signed-in)/stock/history/layout,_N_T_/admin/(signed-in)/stock/history/page,_N_T_/admin/stock/history"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/admin/!KHNpZ25lZC1pbik/stock/history/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 64,
+    "slots": {
+      "children": {
+        "hints": 96,
+        "slots": {
+          "children": {
+            "hints": 96,
+            "slots": {
+              "children": {
+                "hints": 96,
+                "slots": {
+                  "children": {
+                    "hints": 96,
+                    "slots": {
+                      "children": {
+                        "hints": 160,
+                        "slots": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/f194474bb1aef19b2f2cf827bfe98a246129912a23f3447e807946ae8b892978/$/admin/stock/history",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/admin/(signed-in)/stock/history/page"
+    },
+    "isFallback": false
+  }
+}

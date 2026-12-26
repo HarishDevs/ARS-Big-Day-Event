@@ -1,0 +1,48 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/admin/layout,_N_T_/admin/(signed-in)/layout,_N_T_/admin/(signed-in)/campaigns/layout,_N_T_/admin/(signed-in)/campaigns/new/layout,_N_T_/admin/(signed-in)/campaigns/new/page,_N_T_/admin/campaigns/new"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/admin/!KHNpZ25lZC1pbik/campaigns/new/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 64,
+    "slots": {
+      "children": {
+        "hints": 96,
+        "slots": {
+          "children": {
+            "hints": 96,
+            "slots": {
+              "children": {
+                "hints": 96,
+                "slots": {
+                  "children": {
+                    "hints": 96,
+                    "slots": {
+                      "children": {
+                        "hints": 160,
+                        "slots": null
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/8d58cd6865598e1b740b8c55e0b87ab89fc8926e35f8f9f28d8f73c7306e426c/$/admin/campaigns/new",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/admin/(signed-in)/campaigns/new/page"
+    },
+    "isFallback": false
+  }
+}

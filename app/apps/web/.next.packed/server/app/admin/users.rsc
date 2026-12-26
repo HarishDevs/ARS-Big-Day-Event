@@ -1,0 +1,42 @@
+1:"$Sreact.fragment"
+2:"/_next/static/chunks/12zzghlqdi8c5.js"
+3:I[39756,["$2"],"default"]
+4:"/_next/static/chunks/096k2lcyp8qrj.js"
+5:I[836,["$2","$4"],"default"]
+6:I[37457,["$2"],"default"]
+7:"/_next/static/chunks/0shhfsrfts8lo.js"
+8:I[5500,["$2","$7"],"Image"]
+b:"ClientSegmentRoot"
+c:I[92825,["$2"],"$b"]
+d:"/_next/static/chunks/1d2xl_ewdu98p.js"
+e:I[67869,["$2","$d"],"default"]
+13:I[47257,["$2"],"ClientPageRoot"]
+14:"/_next/static/chunks/04lwtw536ycha.js"
+15:"/_next/static/chunks/39slr06txpvsk.js"
+16:I[46758,["$2","$d","$14","$15"],"default"]
+19:I[97367,["$2"],"OutletBoundary"]
+1a:"$Sreact.suspense"
+1c:"ViewportBoundary"
+1d:I[97367,["$2"],"$1c"]
+1f:"MetadataBoundary"
+20:I[97367,["$2"],"$1f"]
+22:I[68027,["$2"],"default",1]
+:HL["/_next/static/chunks/1hbr_nhm0cd9v.css","style"]
+:HL["/_next/static/chunks/35rg13qq9q9-q.css","style"]
+:HL["/_next/static/media/dm_sans_400-s.p.2vbgxsmpvan2a.woff","font",{"crossOrigin":"","type":"font/woff"}]
+:HL["/_next/static/media/dm_sans_700-s.p.0o5sl86w4fep1.woff","font",{"crossOrigin":"","type":"font/woff"}]
+:HL["/_next/static/media/montserrat_700-s.p.0z7oq9v934dbb.woff","font",{"crossOrigin":"","type":"font/woff"}]
+11:X
+12:[["children",{"s":"__PAGE__","h":512,"d":{"r":["$","$1","c",{"children":[["$","$L13",null,{"Component":"$16","serverProvidedParams":{"searchParams":{},"params":"$a:0:1:d:r:props:children:1:props:serverProvidedParams:params","promises":["$@17","$@18"]}}],[["$","script","script-0",{"src":"/_next/static/chunks/04lwtw536ycha.js","async":true,"nonce":"$undefined"}],["$","script","script-1",{"src":"/_next/static/chunks/39slr06txpvsk.js","async":true,"nonce":"$undefined"}]],["$","$L19",null,{"children":["$","$1a",null,{"name":"Next.MetadataOutlet","children":"$@1b"}]}]]}],"p":false,"v":null}}]]
+10:[["children",{"s":"users","h":512,"d":{"r":["$","$1","c",{"children":[null,["$","$L3",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L6",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}],"p":false,"v":"$11"},"c":"$Q12"}]]
+a:[["children",{"s":"(signed-in)","h":512,"d":{"r":["$","$1","c",{"children":[[["$","script","script-0",{"src":"/_next/static/chunks/1d2xl_ewdu98p.js","async":true,"nonce":"$undefined"}]],["$","$Lc",null,{"Component":"$e","slots":{"children":["$","$L3",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L6",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]},"serverProvidedParams":{"params":{},"promises":["$@f"]}}]]}],"p":false,"v":null},"c":"$Q10"}]]
+9:[["children",{"s":"admin","h":512,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/35rg13qq9q9-q.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]],["$","$L3",null,{"parallelRouterKey":"children","error":"$undefined","errorStyles":"$undefined","errorScripts":"$undefined","template":["$","$L6",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":"$undefined","forbidden":"$undefined","unauthorized":"$undefined"}]]}],"p":false,"v":null},"c":"$Qa"}]]
+0:{"P":null,"c":["","admin","users"],"q":"","i":false,"t":{"t":{"s":"","h":528,"d":{"r":["$","$1","c",{"children":[[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/1hbr_nhm0cd9v.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}],["$","script","script-0",{"src":"/_next/static/chunks/12zzghlqdi8c5.js","async":true,"nonce":"$undefined"}]],["$","html",null,{"lang":"en-IN","className":"MtNR1q_variable S-mm2W_variable fZAdZq_variable","children":["$","body",null,{"children":["$","$L3",null,{"parallelRouterKey":"children","error":"$5","errorStyles":[],"errorScripts":[["$","script","script-0",{"src":"/_next/static/chunks/096k2lcyp8qrj.js","async":true,"nonce":"$undefined"}]],"template":["$","$L6",null,{}],"templateStyles":"$undefined","templateScripts":"$undefined","notFound":[["$","main",null,{"className":"notice","children":["$","div",null,{"className":"card","children":[["$","$L8",null,{"src":"/brand/ars-green-steel.png","alt":"ARS Green Steel","width":180,"height":90,"priority":true}],["$","h1",null,{"children":"Page not found"}],["$","p",null,{"children":"Check the link, or scan the QR code at the dealer again."}]]}]}],[]],"forbidden":"$undefined","unauthorized":"$undefined"}]}]}]]}],"p":false,"v":null},"c":"$Q9"},"h":{"r":["$","$1","h",{"children":[null,["$","$L1d",null,{"children":"$L1e"}],["$","$L20",null,{"children":[["$","div",null,{"hidden":true,"children":["$","$1a",null,{"name":"Next.Metadata","children":"$L21"}]}],null]}],["$","meta",null,{"name":"next-size-adjust","content":""}]]}],"p":false,"v":null}},"m":"$undefined","G":["$22",[["$","link","0",{"rel":"stylesheet","href":"/_next/static/chunks/1hbr_nhm0cd9v.css","precedence":"next","crossOrigin":"$undefined","nonce":"$undefined"}]]],"S":true,"r":"$undefined","s":"$undefined","a":"$undefined","p":"$undefined","d":"$undefined","b":"4m95dD4RaVJntJJMHUO1p"}
+11:C
+f:"$a:0:1:d:r:props:children:1:props:serverProvidedParams:params"
+17:{}
+18:"$a:0:1:d:r:props:children:1:props:serverProvidedParams:params"
+1e:[["$","meta","0",{"charSet":"utf-8"}],["$","meta","1",{"name":"viewport","content":"width=device-width, initial-scale=1"}],["$","meta","2",{"name":"theme-color","content":"#edf7ff"}]]
+23:I[27201,["$2"],"IconMark"]
+1b:null
+21:[["$","title","0",{"children":"Admin | ARS Big Day"}],["$","meta","1",{"name":"description","content":"Spin & Win at participating ARS Green Steel dealers."}],["$","meta","2",{"name":"robots","content":"noindex"}],["$","link","3",{"rel":"icon","href":"/icon.png?icon.33w6v9qojf9ra.png","sizes":"566x282","type":"image/png"}],["$","$L23","4",{}]]

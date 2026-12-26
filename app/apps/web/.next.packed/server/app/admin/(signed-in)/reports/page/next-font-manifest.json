@@ -1,0 +1,12 @@
+{
+  "pages": {},
+  "app": {
+    "[project]/apps/web/app/admin/(signed-in)/reports/page": [
+      "static/media/dm_sans_400-s.p.2vbgxsmpvan2a.woff",
+      "static/media/dm_sans_700-s.p.0o5sl86w4fep1.woff",
+      "static/media/montserrat_700-s.p.0z7oq9v934dbb.woff"
+    ]
+  },
+  "appUsingSizeAdjust": true,
+  "pagesUsingSizeAdjust": false
+}

@@ -1,0 +1,23 @@
+{
+  "/_global-error/page": "/_global-error",
+  "/_not-found/page": "/_not-found",
+  "/admin/(signed-in)/branding/page": "/admin/branding",
+  "/admin/(signed-in)/campaigns/[id]/page": "/admin/campaigns/[id]",
+  "/admin/(signed-in)/campaigns/[id]/qr/page": "/admin/campaigns/[id]/qr",
+  "/admin/(signed-in)/campaigns/new/page": "/admin/campaigns/new",
+  "/admin/(signed-in)/campaigns/page": "/admin/campaigns",
+  "/admin/(signed-in)/collections/page": "/admin/collections",
+  "/admin/(signed-in)/dealers/page": "/admin/dealers",
+  "/admin/(signed-in)/gifts/page": "/admin/gifts",
+  "/admin/(signed-in)/page": "/admin",
+  "/admin/(signed-in)/reports/[kind]/page": "/admin/reports/[kind]",
+  "/admin/(signed-in)/reports/page": "/admin/reports",
+  "/admin/(signed-in)/salesforce/page": "/admin/salesforce",
+  "/admin/(signed-in)/stock/history/page": "/admin/stock/history",
+  "/admin/(signed-in)/stock/page": "/admin/stock",
+  "/admin/(signed-in)/users/page": "/admin/users",
+  "/admin/login/page": "/admin/login",
+  "/c/[campaign]/[dealer]/page": "/c/[campaign]/[dealer]",
+  "/icon.png/route": "/icon.png",
+  "/page": "/"
+}
