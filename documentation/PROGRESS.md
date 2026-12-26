@@ -174,16 +174,16 @@ Done:
 - Pictures are kept in the database.
 - `npm run smoke`: checks a live site from outside.
 - A log message when the host hides visitors' addresses, which would make everyone share one limit.
-- One app at one address since version 0.10.0: the API starts the website and passes pages to it.
+- One app at one address since version 0.10.0. Since 0.10.3 the website runs inside the API's process, because the host allows one port.
 - Guides: [GoDaddy](DEPLOYMENT/GODADDY.md), [backup](DEPLOYMENT/BACKUP.md), [handover](DEPLOYMENT/HANDOVER.md).
 
 Verified:
-- 159 automated tests with MySQL 8.0.
+- 157 automated tests with MySQL 8.0.
 - A rehearsal of version 0.9.0 in Linux containers: install, build and `npm start`, Node.js 22, 1 processor, 512 MB, a read-only disk, an ordinary user and a separate MySQL 8.0 server. Two API copies started together on an empty database: one set it up, the other waited. 226 MB for the API and 64 MB for the website.
 - A rehearsal of version 0.10.0 (one app) from the branch `live`, the same way and behind https: smoke test passed, 277 MB, a clean restart, and the app ends when its website part is killed, so that the host can start it again.
 
 Not done or not verified:
-- Anything on GoDaddy itself: limits, addresses, certificates, proxies.
+- On GoDaddy itself: that the app runs, limits, addresses, certificates, proxies. Connecting to its MySQL 8.4.8 and making the tables worked.
 - Speed with pictures in the database under load.
 - Backups (Q13).
 - MariaDB since the pictures moved.

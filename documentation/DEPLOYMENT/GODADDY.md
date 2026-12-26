@@ -2,7 +2,7 @@
 
 GoDaddy's **Node.js Hosting** is part of the Deluxe plan (decision D20). It is not cPanel's "Setup Node.js App". Its rules are published at [godaddy/nodejs-hosting-agent-skill](https://github.com/godaddy/nodejs-hosting-agent-skill); the packages follow contract version 3.
 
-Rehearsed on 2026-12-26 in a Linux container with the same steps (install, build, `npm start`), a read-only disk and a separate MySQL server. **Not yet run on GoDaddy itself.** Its page may use slightly different names.
+Rehearsed on 2026-12-26 in a Linux container with the same steps (install, build, `npm start`), a read-only disk and a separate MySQL server. **On GoDaddy itself** the database part has worked since 2026-12-26; the rest is not confirmed yet. Its page may use slightly different names.
 
 There is **one live site and no staging** (decision D22), and it is **one app at one address** (D24):
 
@@ -10,7 +10,7 @@ There is **one live site and no staging** (decision D22), and it is **one app at
 |---|---|
 | **`live`** | `bigday.arssteels.net` |
 
-The API answers under `/api`; every other page comes from the website, which runs next to it in the same app.
+The API answers under `/api`; every other page comes from the website, in the same process. The host lets an app open one port only.
 
 GoDaddy pulls the app from GitHub (D23). `main` holds the source and **cannot be deployed**. The branch `live` holds the finished app. The branches `live-api` and `live-web` are from version 0.9.2, which had two apps, and are no longer used.
 
@@ -82,6 +82,6 @@ Each commit on `live` is one version. Its `VERSION` file names the commit on `ma
 | `Cannot reach the database` | The lines below it give the reason. `refuses the user name or password`: remove any `DB_` or `DATABASE_URL` settings entered by hand, so that the host's own are used. `Nothing answers` or `ETIMEDOUT`: the MySQL database is not ready or not connected to this app |
 | `Another set-up is running` | Two copies started together and one waited too long. Start it again |
 | Signing in or registering is refused | `WEB_ORIGIN` must be exactly the address that is open |
-| `The website stopped` | The website part ended and took the app with it, so that the host starts it again. If it repeats, look at the memory limit |
+| `listen EACCES` | The app tried to open a second port, which the host forbids. Fixed in 0.10.3 |
 | Admin sign-in fails after the code | Phone sign-in and authorized domains in Firebase |
 | Leads stay on Waiting | The Salesforce page in the admin site. The API sends them every 5 minutes |

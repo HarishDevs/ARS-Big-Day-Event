@@ -5,11 +5,12 @@ import { createDatabase, reachDatabase } from './index.js';
 
 const good = process.env.DATABASE_URL!;
 const change = (edit: (url: URL) => void) => { const url = new URL(good); edit(url); return url.href; };
+const encrypted = (address: string) => { const url = new URL(address); url.searchParams.set('ssl', 'true'); return url.href; };
 const quick = { seconds: 0, pause: 10 };
 
-test('a database that answers is used as it is, and nothing is said', async () => {
+test('a database that answers is used with encryption if it can', async () => {
   const said: string[] = [];
-  assert.equal(await reachDatabase(good, line => said.push(line)), good);
+  assert.equal(await reachDatabase(good, line => said.push(line)), encrypted(good));
   assert.deepEqual(said.filter(line => !/reached/.test(line)), []);
 });
 
@@ -32,7 +33,7 @@ test('a missing database is made once, and an existing one is left alone', async
   try {
     await admin.$executeRawUnsafe('DROP DATABASE IF EXISTS bigday_reach_test');
     const said: string[] = [];
-    assert.equal(await reachDatabase(url, line => said.push(line), quick), url);
+    assert.equal(await reachDatabase(url, line => said.push(line), quick), encrypted(url));
     assert.match(said.join(), /no database "bigday_reach_test".*Created/);
     await admin.$executeRawUnsafe('CREATE TABLE bigday_reach_test.kept (id INT)');
     await reachDatabase(url, () => {}, quick);
@@ -52,7 +53,7 @@ test('it waits for a database that starts late', async () => {
   setTimeout(() => relay.listen(port, '127.0.0.1'), 300);
   const said: string[] = [];
   const url = change(u => { u.hostname = '127.0.0.1'; u.port = String(port); });
-  try { assert.equal(await reachDatabase(url, line => said.push(line), { seconds: 20, pause: 200 }), url); } finally { relay.close(); }
+  try { assert.equal(await reachDatabase(url, line => said.push(line), { seconds: 20, pause: 200 }), encrypted(url)); } finally { relay.close(); }
   assert.match(said[0]!, /ECONNREFUSED/);
   assert.match(said.at(-1)!, /reached/);
 });

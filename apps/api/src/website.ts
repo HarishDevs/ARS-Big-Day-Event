@@ -1,55 +1,41 @@
-// One app for the host: the API answers under /api and hands every other page to the website, which runs next to it.
-import { fork } from 'node:child_process';
-import { Agent, request, type IncomingHttpHeaders } from 'node:http';
-import { createServer, type AddressInfo } from 'node:net';
+// One app for the host: the API answers under /api, and the website answers every other page in the same process.
+// The host allows a single port, so the website cannot have one of its own.
+import { readFileSync } from 'node:fs';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { createRequire } from 'node:module';
 import path from 'node:path';
+import { Logger } from '@nestjs/common';
 import type { NextFunction, Request, Response } from 'express';
 
-const HERE = '127.0.0.1';
-// These belong to one connection and are not passed on.
-const HOP = ['connection', 'keep-alive', 'transfer-encoding', 'upgrade', 'te', 'trailer', 'proxy-connection'];
-const passOn = (headers: IncomingHttpHeaders, not: string[]) => Object.fromEntries(Object.entries(headers).filter(([name]) => !not.includes(name)));
+export type Pages = (req: IncomingMessage, res: ServerResponse) => Promise<void>;
 
-/** Hands pages to the website on this port. The API's own paths go on to the API. */
-export function websiteOn(port: number) {
-  // A new connection each time: a kept one could be closed by the website at the moment it is used.
-  const agent = new Agent({ keepAlive: false });
+/** Hands pages to the website. The API's own paths go on to the API. */
+export function websiteOn(pages: Pages) {
   return (req: Request, res: Response, next: NextFunction): void => {
     if (/^\/api(\/|$|\?)/.test(req.url)) return next();
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.status(405).set('Allow', 'GET, HEAD').end(); return; }
     // The website only sends pages. It does not need to see who is signed in.
-    const out = request({ host: HERE, port, path: req.url, method: req.method, agent, headers: passOn(req.headers, [...HOP, 'cookie', 'content-length']) }, answer => {
-      res.writeHead(answer.statusCode!, passOn(answer.headers, HOP));
-      answer.on('error', () => res.destroy()).pipe(res);
+    delete req.headers.cookie;
+    pages(req, res).catch((error: Error) => {
+      new Logger('Website').error(`A page failed: ${error.message}`);
+      if (res.headersSent) res.destroy(); else res.status(500).type('text').send('This page could not be shown. Please try again.');
     });
-    out.on('error', () => { if (res.headersSent) res.destroy(); else res.status(502).type('text').send('ARS Big Day is starting. Please try again in a moment.'); });
-    res.on('close', () => out.destroy());
-    out.end();
   };
 }
 
-const freePort = () => new Promise<number>((resolve, reject) => {
-  const probe = createServer().on('error', reject).listen(0, HERE, () => { const { port } = probe.address() as AddressInfo; probe.close(() => resolve(port)); });
-});
+interface NextApp { prepare(): Promise<void>; getRequestHandler(): Pages; close(): Promise<void> }
 
-/** Starts the website where only this machine can reach it, and waits until it answers. ended is called if it stops by itself. */
-export async function startWebsite(server: string, ended: (reason: string) => void) {
-  const port = await freePort();
-  // It gets none of our settings: the keys and the database password stay in this process.
-  const { PATH, TZ, SystemRoot } = process.env;
-  const child = fork(server, { cwd: path.dirname(server), env: { PATH, TZ, SystemRoot, NODE_ENV: 'production', PORT: String(port), HOSTNAME: HERE }, execArgv: [] });
-  let stopping = false, over = '';
-  child.on('error', error => { over ||= error.message; }).on('exit', (code, signal) => {
-    over ||= `The website stopped (${signal ?? code}).`;
-    if (!stopping) ended(over);
-  });
-  const stop = () => { stopping = true; child.kill(); };
-  process.once('exit', stop);
-  for (const end = Date.now() + 60_000; ;) {
-    if (over) throw new Error(over);
-    if (await fetch(`http://${HERE}:${port}/admin/login`, { signal: AbortSignal.timeout(5000) }).then(r => r.ok, () => false)) break;
-    if (Date.now() > end) { stop(); throw new Error('The website did not start within a minute.'); }
-    await new Promise(r => setTimeout(r, 100));
-  }
-  return { port, stop };
+/** Loads the finished website from the folder of its server.js. Opens no port. */
+export async function loadWebsite(server: string, port: number): Promise<{ pages: Pages; close: () => Promise<void> }> {
+  const dir = path.dirname(server);
+  // The finished website carries its settings, as its own server.js does. Without them Next.js looks for its build tools.
+  const { config } = JSON.parse(readFileSync(path.join(dir, '.next/required-server-files.json'), 'utf8')) as { config: unknown };
+  process.env.__NEXT_PRIVATE_STANDALONE_CONFIG = JSON.stringify(config);
+  const next = createRequire(path.join(dir, 'server.js'))('next') as (options: object) => NextApp;
+  const before = process.listeners('uncaughtException');
+  const app = next({ dev: false, dir, hostname: '127.0.0.1', port });
+  await app.prepare();
+  // Next.js would keep a broken process alive. This one must end, so that the host starts it again.
+  for (const listener of process.listeners('uncaughtException')) if (!before.includes(listener)) process.off('uncaughtException', listener);
+  return { pages: app.getRequestHandler(), close: () => app.close() };
 }

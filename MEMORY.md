@@ -21,7 +21,7 @@ Last updated: 2026-12-26
 - Phase 6 (Salesforce) is built and tested locally against a stand-in. Nothing has been sent to the real Salesforce. To complete it: Q6.
 - Phase 7 (Dashboards and reports) is complete locally: a home page per role, six reports with Excel downloads, and the audit log.
 - Phase 8 (Testing and hardening) is complete locally: automated tests, a browser test and a load test. See the [testing guide](documentation/TESTING/README.md). Speed on GoDaddy is not measured.
-- Phase 9 (Production deployment) is prepared, not done: zips for GoDaddy Node.js Hosting (D20), smoke test and [guide](documentation/DEPLOYMENT/GODADDY.md) are ready and were rehearsed in a Linux container. Nothing runs on GoDaddy yet. Next: connect GoDaddy to the branch `live` (D23, D24), deploy version 0.10.2 and test there; there is no staging (D22).
+- Phase 9 (Production deployment) is prepared, not done: zips for GoDaddy Node.js Hosting (D20), smoke test and [guide](documentation/DEPLOYMENT/GODADDY.md) are ready and were rehearsed in a Linux container. GoDaddy pulls the branch `live` (D23, D24), and its database has the tables since 2026-12-26. Next: get version 0.10.3 running there, create the first Super Admin and test; there is no staging (D22).
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - Nothing is deployed. The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -29,7 +29,7 @@ Last updated: 2026-12-26
 
 | ID | Question | Needed for |
 |---|---|---|
-| Q1 | On Node.js Hosting: memory and processor limits, MySQL version and size, how an address of `arssteels.net` that exists in cPanel is moved to it, and how many proxies are in front | Confirming the design |
+| Q1 | On Node.js Hosting: memory and processor limits, database size, how an address of `arssteels.net` that exists in cPanel is moved to it, and how many proxies are in front | Confirming the design |
 | Q2 | Firebase is chosen (D19) and its web settings are in `.env.production`, which is not in Git. Still open: is Phone sign-in on there, and do the CMS, Power BI website and Approval System let in only people on their own user lists? | Phase 2, live admin sign-in |
 | Q3 | When to connect SmartPing. Skipped for now (D12). Its password was shared in chat, so it must be changed first and kept only in `.env`. | Phase 2, live customer OTP |
 | Q4 | Confirm or change defaults P1 to P12, P14 to P26 and P28 to P30 in `DECISIONS.md` | P2, P4, P7, P8, P11, P12 and P14 to P22 affect Phases 2 to 5 |
@@ -75,3 +75,4 @@ Last updated: 2026-12-26
 - 2026-12-26: The GoDaddy log still said `Missing script: "start"`: it was running `main` or an old upload. The user asked for one app (D24). Joined the website and API, version 0.10.0, on the branch `live`; `main` now says which branch to choose.
 - 2026-12-26: GoDaddy pulls the branch `live` and starts it, but the app could not connect to the MySQL database; the pool hid the reason. Version 0.10.1 names the reason, keeps trying, uses encryption if the server asks for it and, as the user asked, creates the database if it is missing.
 - 2026-12-26: Updating on GoDaddy failed with `EEXIST` in `unpack.cjs`: the host puts a new version on top of the old one. Version 0.10.2 unpacks over any earlier version and checks every file. A push did not deploy by itself; the user pulls it on the hosting page.
+- 2026-12-26: Version 0.10.2 reached GoDaddy's MySQL (8.4.8, encrypted) and made the tables, but could not start: the host allows only one port. Version 0.10.3 runs the website inside the API's process.

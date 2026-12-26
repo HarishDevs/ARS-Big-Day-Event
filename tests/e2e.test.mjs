@@ -6,7 +6,7 @@ import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { startTestApi } from '../apps/api/dist/testing.js';
-import { startWebsite } from '../apps/api/dist/website.js';
+import { loadWebsite } from '../apps/api/dist/website.js';
 import { campaign } from './setup.mjs';
 
 const web = fileURLToPath(new URL('../apps/web/', import.meta.url));
@@ -21,15 +21,17 @@ before(async () => {
   cpSync(`${web}.next/static`, `${site}.next/static`, { recursive: true });
   cpSync(`${web}public`, `${site}public`, { recursive: true });
   // One app, as on the host: the API hands the pages to the website.
-  server = await startWebsite(`${site}server.js`, reason => problems.push(reason));
-  t = await startTestApi('bigday_browser_test', { name: 'test', send: async m => { codes.set(m.mobile, m.code); return {}; } }, { TEST_API_PORT: '4000', WEB_ORIGIN: WEB }, server.port);
+  server = await loadWebsite(`${site}server.js`, 4000);
+  // The host allows one port, which is the API's.
+  assert.ok(!process.getActiveResourcesInfo().includes('TCPServerWrap'), 'the website opened a port of its own');
+  t = await startTestApi('bigday_browser_test', { name: 'test', send: async m => { codes.set(m.mobile, m.code); return {}; } }, { TEST_API_PORT: '4000', WEB_ORIGIN: WEB }, server.pages);
   [a, b] = await Promise.all(['A', 'B'].map(c => t.db.dealer.create({ data: { code: `DEALER-${c}`, name: `Dealer ${c}` } })));
   boss = await t.sessionFor('SUPER_ADMIN');
   main = await campaign(t, boss, [a, b], [[2, 0, 3, 1, 4], [9, 9, 9, 9, 9]], ['Mug', 'Umbrella', 'Cap', 'Toolbox', 'Bottle']);
   empty = await campaign(t, boss, [a], [[0, 0]], ['Mug', 'Cap']);
   browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch({ channel: 'msedge' }));
 });
-after(async () => { await browser?.close(); server?.stop(); await t?.stop(); });
+after(async () => { await browser?.close(); await server?.close(); await t?.stop(); });
 
 async function open(options = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, ...options });

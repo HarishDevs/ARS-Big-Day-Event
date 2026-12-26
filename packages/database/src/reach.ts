@@ -24,8 +24,9 @@ async function createMissing(options: ReturnType<typeof connectionOptions>): Pro
 }
 
 /**
+ * Prefers an encrypted connection: GoDaddy's MySQL refuses a first sign-in without one.
  * Connects once, without a pool, because a pool hides why it cannot connect. Tries again for a while: a database may still be starting.
- * If the server has no such database yet, makes it. Returns the address to use, with ssl=true added if the server only accepts encrypted connections.
+ * If the server has no such database yet, makes it. Returns the address to use, with ssl=true added if the server can encrypt.
  */
 export async function reachDatabase(databaseUrl: string, say: (line: string) => void, { seconds = 45, pause = 3000 } = {}): Promise<string> {
   const secure = new URL(databaseUrl);
@@ -33,13 +34,13 @@ export async function reachDatabase(databaseUrl: string, say: (line: string) => 
   const end = Date.now() + seconds * 1000;
   for (let said = ''; ;) {
     const reasons: string[] = [];
-    for (const [way, url] of [['plain', databaseUrl], ['encrypted', secure.href]] as const) {
+    for (const [way, url] of [['encrypted', secure.href], ['plain', databaseUrl]] as const) {
       const from = Date.now();
       try {
         const db = await createConnection({ ...connectionOptions(url), connectTimeout: 10_000 });
         try { await db.query('SELECT 1'); } finally { await db.end().catch(() => {}); }
         const took = Date.now() - from;
-        if (said || took > 1000 || way === 'encrypted') say(`Database reached with a ${way} connection in ${took} ms.`);
+        if (said || took > 1000 || way === 'plain') say(`Database reached in ${took} ms, ${way}.`);
         return url;
       } catch (error) {
         reasons.push(`${way}: ${reasonOf(error)}`);

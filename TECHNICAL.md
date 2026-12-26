@@ -22,7 +22,7 @@ Stack, environment and code map. Never put passwords, keys or visitor details in
 
 ## Host
 
-GoDaddy Node.js Hosting (D20): a container with Node.js 22 that runs install, build and `npm start`. One app (D24): the API starts the website next to it and hands it every page outside `/api`. No staging (D22). No command line, no cron, no lasting disk. See [GODADDY.md](documentation/DEPLOYMENT/GODADDY.md).
+GoDaddy Node.js Hosting (D20): a container with Node.js 22 that runs install, build and `npm start`. One app (D24): the website runs inside the API's process and answers every page outside `/api`. The host allows one port only (`PORT`); opening any other fails with `EACCES`. Its MySQL is 8.4.8 and wants encryption at a first sign-in. No staging (D22). No command line, no cron, no lasting disk. See [GODADDY.md](documentation/DEPLOYMENT/GODADDY.md).
 
 ## Development environment
 
@@ -56,7 +56,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `apps/api/src/testing.ts` | Starts the API for tests |
 | `apps/api/src/cli/` | For this computer: create a Super Admin; `run-jobs.ts` sends waiting leads once |
 | `apps/api/src/start.ts` | On the host: makes the tables and first Super Admin before the API answers, and sends leads every 5 minutes. On when `SELF_SERVICE` is true, which the package sets |
-| `apps/api/src/website.ts` | On the host: starts the website and passes pages to it. On when `WEBSITE_SERVER` is set, which the package does |
+| `apps/api/src/website.ts` | On the host: loads the website into this process and passes pages to it. On when `WEBSITE_SERVER` is set, which the package does |
 | `apps/api/src/health/` | Health checks |
 | `apps/web/app/` | Pages, fonts and design tokens (`globals.css`) |
 | `apps/web/app/c/[campaign]/[dealer]/` | Customer page, one file per step, and `play.css` |
@@ -101,7 +101,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - A release may only add to the tables: preview and live share one database, and an earlier version must still run on it.
 - `npm run release` makes the zip. Folders named `node_modules` and `.next` travel under another name. The host puts a new version on top of the old one, so `unpack.cjs` works from `files.json`, checks every file and removes old ones. Rehearse updates, not only first installs.
 - Never edit the branch `live` by hand; it is made from `main`.
-- Website paths must not start with `/api`: those go to the API. The website gets no settings and no cookies on the host.
+- Website paths must not start with `/api`: those go to the API. The website gets no cookies on the host, but shares the process and so its settings: never read a private setting in `apps/web`.
 - The version is in the root `package.json`. Tag it in Git.
 - Never edit an applied migration, not even its line endings: `.gitattributes` keeps them the same.
 - Add every new route to the table in `access.test.ts`.
