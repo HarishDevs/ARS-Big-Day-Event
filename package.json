@@ -1,0 +1,14 @@
+{
+  "name": "bigday-api",
+  "version": "0.9.2",
+  "private": true,
+  "main": "app.cjs",
+  "scripts": {
+    "build": "node unpack.cjs",
+    "start": "node app.cjs"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "dependencies": {}
+}
