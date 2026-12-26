@@ -42,6 +42,8 @@ export function firebaseMessage(error: unknown): string | null {
     'auth/quota-exceeded': 'No more codes can be sent right now. Please try again later.',
     'auth/network-request-failed': 'Could not reach the sign-in service. Check the internet connection.',
   };
-  return messages[code] ?? 'The code could not be sent. Please try again.';
+  if (messages[code]) return messages[code];
+  // Trying again does not help here: something is wrong in the Firebase project. The name says what.
+  return `The code could not be sent. Tell your administrator: ${code.slice(5)}.`;
 }
 export type { ConfirmationResult };

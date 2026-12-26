@@ -83,5 +83,7 @@ Each commit on `live` is one version. Its `VERSION` file names the commit on `ma
 | `Another set-up is running` | Two copies started together and one waited too long. Start it again |
 | Signing in or registering is refused | `WEB_ORIGIN` must be exactly the address that is open |
 | `listen EACCES` | The app tried to open a second port, which the host forbids. Fixed in 0.10.3 |
-| Admin sign-in fails after the code | Phone sign-in and authorized domains in Firebase |
+| Admin sign-in: `operation-not-allowed` | Phone sign-in is off in Firebase, or India is not allowed under Settings, SMS region policy. **Before turning it on**, read Q2 in `MEMORY.md` |
+| Admin sign-in: `billing-not-enabled` | Firebase sends SMS only on its Blaze plan |
+| Admin sign-in fails after the code | The number is not that of an active admin, or `FIREBASE_PROJECT_ID` is wrong |
 | Leads stay on Waiting | The Salesforce page in the admin site. The API sends them every 5 minutes |
