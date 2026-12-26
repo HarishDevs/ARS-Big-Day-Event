@@ -164,7 +164,7 @@ Not done or not verified:
 
 ## Phase 9
 
-**Prepared, not complete.** Nothing runs on GoDaddy yet.
+**Live, not complete.** Version 0.10.4 runs at `https://bigday.arssteels.net` since 2026-12-26 and passes the smoke test. Signing in and a test campaign there are still to do.
 
 The first plan was cPanel (commit `a9a58f2`). On 2026-12-26 the hosting turned out to be GoDaddy's Node.js Hosting, so this was changed.
 
@@ -183,7 +183,7 @@ Verified:
 - A rehearsal of version 0.10.0 (one app) from the branch `live`, the same way and behind https: smoke test passed, 277 MB, a clean restart, and the app ends when its website part is killed, so that the host can start it again.
 
 Not done or not verified:
-- On GoDaddy itself: that the app runs, limits, addresses, certificates, proxies. Connecting to its MySQL 8.4.8 and making the tables worked.
+- On GoDaddy itself: signing in, pictures after a new version, limits, proxies, speed. The app, its database, address and certificate work.
 - Speed with pictures in the database under load.
 - Backups (Q13).
 - MariaDB since the pictures moved.

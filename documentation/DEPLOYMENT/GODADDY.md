@@ -2,7 +2,7 @@
 
 GoDaddy's **Node.js Hosting** is part of the Deluxe plan (decision D20). It is not cPanel's "Setup Node.js App". Its rules are published at [godaddy/nodejs-hosting-agent-skill](https://github.com/godaddy/nodejs-hosting-agent-skill); the packages follow contract version 3.
 
-Rehearsed on 2026-12-26 in a Linux container with the same steps (install, build, `npm start`), a read-only disk and a separate MySQL server. **On GoDaddy itself** the database part has worked since 2026-12-26; the rest is not confirmed yet. Its page may use slightly different names.
+Rehearsed on 2026-12-26 in a Linux container with the same steps (install, build, `npm start`), a read-only disk and a separate MySQL server. **On GoDaddy itself** version 0.10.4 has been live since 2026-12-26 and passes the smoke test; section 3 from step 2 on is not confirmed yet. Its page may use slightly different names.
 
 There is **one live site and no staging** (decision D22), and it is **one app at one address** (D24):
 
