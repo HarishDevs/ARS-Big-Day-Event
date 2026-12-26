@@ -111,8 +111,8 @@ export async function createApp(config, extra = [], outside = {}) {
     app.set('trust proxy', config.TRUST_PROXY_HOPS);
     app.disable('x-powered-by');
     // First, because pages have security headers of their own and none of the API's rules apply to them.
-    if (outside.websitePort)
-        app.use(websiteOn(outside.websitePort));
+    if (outside.pages)
+        app.use(websiteOn(outside.pages));
     app.use(requestContext);
     if (config.NODE_ENV === 'production')
         app.use(warnIfAddressHidden());
