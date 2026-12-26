@@ -7,8 +7,30 @@ Every suite uses databases of its own, ending in `_test`, and removes and rebuil
 | `npm run build` | Always first: the tests run the built code | |
 | `npm test` | 166 tests: validation, database rules, API | The database (`npm run db:up`) |
 | `npm run test:relay` | 2 tests: the SMS relay in real PHP 7.4 and 8.3 | Docker |
+| `npm run test:qa` | 84 tests with Playwright: every page, role, form and workflow, attacks, seven screen sizes, accessibility and speed. 5 to 7 minutes | Port 4000 free; browsers from `npx playwright install` |
 | `npm run test:e2e` | 6 tests in a real browser, with the built website and the real API | Chrome or Edge; port 4000 free |
 | `npm run test:load` | Speed and stock with 30,000 past customers and 100 new ones in a second. About 2 minutes | |
+
+Results of the full audit of 2026-12-26: [final report](reports/FINAL_QA_REPORT.md) and the other files in [reports](reports/).
+
+## The Playwright tests
+
+- They are in `tests/e2e`, by subject. `helpers/server.ts` starts the finished app with the database `bigday_qa_test`; `helpers/bench.ts` makes dealers, campaigns and signed-in people; `helpers/pages.ts` holds what a customer and an admin do.
+- All run in Chromium. Those with `@everywhere` in the name also run in Firefox, WebKit (Safari's engine), and as a phone, iPhone and tablet.
+- Every test also fails on a script error, a message in the browser's error log or a reply 500.
+- After a failure: `npx playwright show-report`. It has a screenshot and a recording of every step. One part only: `npm run test:qa -- security`.
+- They run two at a time. More makes a computer with 16 GB so slow that tests run out of time. If one does, look at the times of the requests in the recording before blaming the app, and never raise a limit to hide it.
+- For each bug fixed, add a test to `regression/bugs.spec.ts` and see it fail without the fix.
+
+If Windows does not start Playwright's Firefox ("side-by-side configuration is incorrect"), use a container. The version must be that of `@playwright/test`:
+
+```powershell
+docker run -d --rm --init --ipc=host --name bigday-qa-firefox -p 127.0.0.1:4555:3000 mcr.microsoft.com/playwright:v1.66.1-noble npx -y playwright@1.66.1 run-server --port 3000 --host 0.0.0.0
+```
+
+```powershell
+$env:QA_FIREFOX = 'ws://127.0.0.1:4555/'; npm run test:qa
+```
 
 The load test takes `PAST`, `AT_ONCE` and `POOL` (database connections) from the environment.
 

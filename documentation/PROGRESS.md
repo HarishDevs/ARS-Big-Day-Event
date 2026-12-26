@@ -162,6 +162,14 @@ Not done or not verified:
 - Anything on GoDaddy, real phones, Safari, real Firebase, SMS and Salesforce.
 - Backup and restore: Phase 9.
 
+## Full audit, 2026-12-26
+
+Asked for by the user after Phase 9 went live. Reports: [final report](TESTING/reports/FINAL_QA_REPORT.md) and the others beside it.
+
+- A Playwright suite in Chromium, Firefox and WebKit, on seven screen sizes.
+- 13 bugs fixed in version 0.15.0, each with a test. One weakness is open and needs a decision (BUG-011).
+- Not tested: the live site, real SMS, WhatsApp, Google, Firebase and Salesforce, and real phones.
+
 ## Phase 9
 
 **Live, not complete.** Version 0.12.0 runs at `https://bigday.arssteels.net` since 2026-12-26 and passes the smoke test. Admin sign-in with Google and with a real SMS code works there. A test campaign worked too. A WhatsApp code is not confirmed.
@@ -189,4 +197,4 @@ Not done or not verified:
 - MariaDB since the pictures moved.
 - Real SMS, WhatsApp, Google sign-in and Salesforce.
 
-Version 0.11.0 added SmartPing, CEOITBox and Google sign-in, tested against stand-ins only. Version 0.12.0 added the SMS relay for cPanel, tested with PHP 7.4 and 8.3 against a stand-in; the first real code arrived on 2026-12-26. Version 0.13.0 shows staff full mobile numbers (D29). Version 0.14.0 has the new design (D30), checked with screenshots of every screen on phone and desktop; not yet seen on the live site.
+Version 0.11.0 added SmartPing, CEOITBox and Google sign-in, tested against stand-ins only. Version 0.12.0 added the SMS relay for cPanel, tested with PHP 7.4 and 8.3 against a stand-in; the first real code arrived on 2026-12-26. Version 0.13.0 shows staff full mobile numbers (D29). Version 0.14.0 has the new design (D30), checked with screenshots of every screen on phone and desktop; not yet seen on the live site. Version 0.15.0 has the fixes of the audit.

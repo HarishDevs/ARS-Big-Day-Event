@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import { dealerFilter, requireDealer, type AdminAccess } from '../access/access.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AppError } from '../common/app-error.js';
-import { pageOf, slice } from '../common/list.js';
+import { literal, pageOf, slice } from '../common/list.js';
 import { DatabaseService } from '../database/database.module.js';
 import { imageRef } from '../files/files.controller.js';
 import { StockService } from './stock.service.js';
@@ -15,6 +15,7 @@ import { StockService } from './stock.service.js';
 type Tx = Prisma.TransactionClient;
 interface Paging { page: number; pageSize: number; campaignId?: string | undefined; dealerId?: string | undefined; giftId?: string | undefined }
 type Target = { requestId: string; campaignId: string; dealerId: string; giftId: string };
+const ALREADY_SAVED = 'This was already saved with a different number. Close this and check the stock first.';
 const conflict = (message: string, fields?: Record<string, string>) => new AppError('CONFLICT', 409, message, fields);
 
 @Injectable()
@@ -26,7 +27,7 @@ export class InventoryService {
     await this.stock.expireDue();
     const where: Prisma.CampaignGiftWhereInput = {
       ...this.scope(admin, q), ...(q.campaignId ? {} : { campaignDealer: { campaign: { status: { not: 'ARCHIVED' } } } }),
-      ...(q.search && { gift: { OR: [{ name: { contains: q.search } }, { code: { contains: q.search } }] } }),
+      ...(q.search && { gift: { OR: [{ name: { contains: literal(q.search) } }, { code: { contains: literal(q.search) } }] } }),
       ...(q.stock === 'IN' && { inventory: { is: { available: { gt: 0 } } } }),
       ...(q.stock === 'OUT' && { OR: [{ inventory: { is: null } }, { inventory: { is: { available: 0 } } }] }),
     };
@@ -61,7 +62,7 @@ export class InventoryService {
 
   /** The first stock is the allocation; anything added later is a receipt. */
   add(input: z.output<typeof stockAddSchema>, admin: AdminAccess, req: Request) {
-    return this.change('add', input, admin, async (tx, row, campaign) => {
+    return this.change('add', input, input.quantity, admin, async (tx, row, campaign) => {
       this.requireOpen(campaign);
       const type = row.allocated === 0 ? 'ALLOCATE' : 'RECEIVE';
       const after = await this.stock.move(tx, row.id, { type, quantity: input.quantity }, { key: `add:${input.requestId}`, actorUserId: admin.userId, reason: input.reason });
@@ -72,7 +73,7 @@ export class InventoryService {
 
   /** Corrects the stock to what was counted at the dealer. Reserved gifts are still there, so they are part of the count. */
   count(input: z.output<typeof stockCountSchema>, admin: AdminAccess, req: Request) {
-    return this.change('count', input, admin, async (tx, row) => {
+    return this.change('count', input, input.counted - input.expected, admin, async (tx, row) => {
       const present = row.available + row.reserved;
       if (present !== input.expected) throw conflict('The stock changed while you were counting. Close this and count again.');
       const difference = input.counted - present;
@@ -92,6 +93,8 @@ export class InventoryService {
       const done = await tx.inventoryTransfer.findUnique({ where: { id } });
       if (done) {
         if (done.actorUserId !== admin.userId || done.campaignId !== campaignId || done.fromDealerId !== fromDealerId || done.toDealerId !== toDealerId) throw conflict('This request was already used.');
+        const same = await tx.inventoryTransferItem.findMany({ where: { transferId: id }, select: { quantity: true, fromInventory: { select: { giftId: true } } } });
+        if (same.length !== input.items.length || !input.items.every(i => same.some(s => s.fromInventory.giftId === i.giftId && s.quantity === i.quantity))) throw conflict(ALREADY_SAVED);
         return { reference: done.reference };
       }
       this.requireOpen(campaign);
@@ -134,7 +137,7 @@ export class InventoryService {
   }
 
   /** Applies a change once per request ID, however often it is sent. */
-  private async change(kind: 'add' | 'count', input: Target, admin: AdminAccess, work: (tx: Tx, row: DealerGiftInventory, campaign: Campaign) => Promise<DealerGiftInventory>) {
+  private async change(kind: 'add' | 'count', input: Target, quantity: number, admin: AdminAccess, work: (tx: Tx, row: DealerGiftInventory, campaign: Campaign) => Promise<DealerGiftInventory>) {
     requireDealer(admin, input.dealerId);
     return totals(await this.stock.transaction(async tx => {
       const campaign = await this.lock(tx, input.campaignId);
@@ -142,6 +145,7 @@ export class InventoryService {
       const done = await tx.inventoryTransaction.findUnique({ where: { idempotencyKey: `${kind}:${input.requestId}` } });
       if (!done) return work(tx, row, campaign);
       if (done.inventoryId !== row.id || done.actorUserId !== admin.userId) throw conflict('This request was already used.');
+      if (done.quantity !== quantity) throw conflict(ALREADY_SAVED);
       return row;
     }));
   }

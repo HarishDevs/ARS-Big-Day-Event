@@ -1,6 +1,9 @@
 import { ROLES, type RoleCode, SALESFORCE_SOURCES, type SalesforceSource } from '@bigday/shared-types';
 import { z } from 'zod';
 
+// Zod tries out eval to work faster. The website's security policy forbids it, and Firefox then reports an error on every page.
+if ('document' in globalThis) z.config({ jitless: true });
+
 /**
  * Turns the ways people write an Indian mobile number into one form, +91XXXXXXXXXX.
  * Returns null if it is not a valid Indian mobile number.
@@ -29,7 +32,7 @@ export const codeSchema = z.string().trim().toUpperCase()
   .regex(/^[A-Z0-9][A-Z0-9-]{1,39}$/, 'Use 2 to 40 letters, numbers or hyphens.');
 
 export const pageSchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
+  page: z.coerce.number().int().min(1).max(1_000_000).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(25),
 });
 
@@ -92,7 +95,9 @@ export const registrationFieldsSchema = z.array(z.object({
 }).transform(f => ({ ...f, options: f.type === 'choice' ? [...new Set(f.options)] : [] }))).max(10, 'Use at most 10 extra questions.').superRefine((fields, ctx) => {
   if (new Set(fields.map(f => f.key)).size !== fields.length) ctx.addIssue({ code: 'custom', message: 'Two questions have the same name.' });
 });
-const dateTime = z.iso.datetime({ offset: true, error: 'Choose a date and time.' }).transform(v => new Date(v));
+const dateTime = z.iso.datetime({ offset: true, error: 'Choose a date and time.' }).transform(v => new Date(v))
+  // The database reads the year 0001 as 2001, and refuses years after 9999.
+  .refine(d => d.getUTCFullYear() >= 2000 && d.getUTCFullYear() < 2100, 'Choose a year from 2000 to 2099.');
 const campaignFields = z.object({
   name: nameSchema(160), description: optionalText(5000), startsAt: dateTime, endsAt: dateTime,
   termsAndConditions: optionalText(20_000), registrationFields: registrationFieldsSchema.default([]),

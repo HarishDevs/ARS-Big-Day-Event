@@ -6,6 +6,8 @@ import { AppError } from './app-error.js';
 
 export const listSchema = pageSchema.extend({ search: z.string().trim().max(100).default(''), status: z.enum(['ACTIVE', 'INACTIVE']).optional() });
 export type ListQuery = z.output<typeof listSchema>;
+/** For a text search: % _ and \\ typed by a person are looked for as they are, not as wildcards. */
+export const literal = (text: string) => text.replace(/[\\%_]/g, '\\$&');
 export const slice = (q: { page: number; pageSize: number }) => ({ skip: (q.page - 1) * q.pageSize, take: q.pageSize });
 export async function pageOf<T>(q: { page: number; pageSize: number }, rows: Promise<T[]>, total: Promise<number>): Promise<Page<T>> {
   const [items, count] = await Promise.all([rows, total]);

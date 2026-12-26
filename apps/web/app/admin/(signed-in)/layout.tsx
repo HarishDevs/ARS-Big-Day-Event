@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon, type IconName } from '@/components/icon';
-import { api, ApiError, messageOf } from '@/lib/api';
+import { api, ApiError, messageOf, SIGNED_OUT } from '@/lib/api';
 
 const AdminContext = createContext<AdminProfile | null>(null);
 export const useAdmin = () => useContext(AdminContext)!;
@@ -38,8 +38,15 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
   const [admin, setAdmin] = useState<AdminProfile | null>(null);
   const [error, setError] = useState('');
   const [attempt, setAttempt] = useState(0);
+  const [ended, setEnded] = useState(false);
   const menu = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    const end = () => setEnded(true);
+    window.addEventListener(SIGNED_OUT, end);
+    return () => window.removeEventListener(SIGNED_OUT, end);
+  }, []);
+  const current = GROUPS.flatMap(g => g.pages).find(p => p.href === path || (p.href !== '/admin' && path.startsWith(`${p.href}/`)));
   useEffect(() => { if (menu.current?.matches(':popover-open')) menu.current.hidePopover(); }, [path]);
 
   useEffect(() => {
@@ -70,7 +77,6 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
   );
   const mayOpen = (p: NavPage) => !p.permission || [p.permission].flat().some(code => admin.permissions.includes(code));
   const groups = GROUPS.map(g => ({ ...g, pages: g.pages.filter(mayOpen) })).filter(g => g.pages.length);
-  const current = GROUPS.flatMap(g => g.pages).find(p => p.href === path || (p.href !== '/admin' && path.startsWith(`${p.href}/`)));
   const allowed = !current || mayOpen(current);
   return (
     <AdminContext value={admin}>
@@ -93,6 +99,8 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
         </header>
         <main className="content">
           {error && <p className="error" role="alert">{error}</p>}
+          {/* What was typed stays on the page, so nothing is lost without warning. */}
+          {ended && <p className="notice-line bad" role="alert">Your session has ended. <Link href="/admin/login">Sign in</Link> to continue.</p>}
           {allowed ? children : <><h1>No access</h1><p>Ask a Super Admin if you need this page.</p></>}
         </main>
       </div>

@@ -1,7 +1,7 @@
 'use client';
 import type { OtpSent } from '@bigday/shared-types';
 import { otpSendSchema, otpVerifySchema } from '@bigday/validation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Input, useForm } from '@/components/form';
 import { api } from '@/lib/api';
 import { codePending, keepPending, type Pending } from './pending';
@@ -12,6 +12,8 @@ export function Verify({ campaign, dealer, onVerified, onBack }: { campaign: str
   const [mobile, setMobile] = useState('');
   const [sent, setSent] = useState<Pending | null>(() => codePending(campaign, dealer));
   const [wait, setWait] = useState(0);
+  // The code works once. If the connection drops right after it, Continue must not send it again.
+  const verified = useRef('');
   useEffect(() => {
     if (!sent) return;
     const count = () => setWait(Math.max(0, Math.ceil((sent.resendAt - Date.now()) / 1000)));
@@ -36,9 +38,11 @@ export function Verify({ campaign, dealer, onVerified, onBack }: { campaign: str
       if (input) void send(input.mobile);
       return;
     }
+    if (verified.current === sent.verificationId) { void form.run(onVerified); return; }
     const body = form.check(otpVerifySchema, { verificationId: sent.verificationId, code: data.get('code') });
     if (body) void form.run(async () => {
       await api('/auth/otp/verify', { method: 'POST', body });
+      verified.current = body.verificationId;
       keepPending(campaign, dealer, null);
       await onVerified();
     });

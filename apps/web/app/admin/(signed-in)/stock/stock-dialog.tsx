@@ -17,7 +17,8 @@ export function StockDialog({ row, action, onClose, onSaved }: { row: StockRow; 
 
   function submit(data: FormData) {
     const reason = data.get('reason');
-    const number = (name: string) => (data.get(name) === '' ? undefined : Number(data.get(name)));
+    // Digits only: a stray space would otherwise count as 0.
+    const number = (name: string) => { const text = String(data.get(name) ?? '').trim(); return /^\d{1,9}$/.test(text) ? Number(text) : undefined; };
     if (action === 'add') {
       const body = form.check(stockAddSchema, { ...target, quantity: number('quantity'), reason });
       if (body) void form.run(async () => { await api('/admin/inventory/add', { method: 'POST', body }); onSaved(`Added ${body.quantity} to ${row.gift.name}.`); });
@@ -26,7 +27,7 @@ export function StockDialog({ row, action, onClose, onSaved }: { row: StockRow; 
       if (body) void form.run(async () => { await api('/admin/inventory/count', { method: 'POST', body }); onSaved(body.counted === present ? 'The count matches.' : `${row.gift.name} corrected to ${body.counted}.`); });
     } else {
       const quantity = number('quantity');
-      if (!quantity || !Number.isInteger(quantity) || quantity < 1 || quantity > row.available) { form.fail({ quantity: `Enter a whole number from 1 to ${row.available}.` }); return; }
+      if (!quantity || quantity > row.available) { form.fail({ quantity: `Enter a whole number from 1 to ${row.available}.` }); return; }
       const body = form.check(stockTransferSchema, { requestId, campaignId: row.campaign.id, fromDealerId: row.dealer.id, toDealerId: data.get('toDealerId'), items: [{ giftId: row.gift.id, quantity }], reason });
       if (body) void form.run(async () => { const { reference } = await api<{ reference: string }>('/admin/inventory/transfers', { method: 'POST', body }); onSaved(`Moved ${quantity}. Reference ${reference}.`); });
     }

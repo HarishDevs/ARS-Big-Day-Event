@@ -10,7 +10,7 @@ import { AppError } from '../common/app-error.js';
 import { CONFIG, type AppConfig } from '../common/config.js';
 import { CryptoService } from '../common/crypto.service.js';
 import { dayOf, startOfDay } from '../common/days.js';
-import { slice } from '../common/list.js';
+import { literal, slice } from '../common/list.js';
 import { DatabaseService } from '../database/database.module.js';
 import { InventoryService } from '../inventory/inventory.service.js';
 import { StockService } from '../inventory/stock.service.js';
@@ -109,7 +109,7 @@ export class ReportsService {
   /** Dealers and campaigns without any customers are listed too. */
   private async performance(admin: AdminAccess, q: Query): Promise<Found> {
     const db = this.database.client;
-    const like = `%${q.search.replace(/[\\%_]/g, '\\$&')}%`;
+    const like = `%${literal(q.search)}%`;
     const from = Prisma.sql`FROM campaign_dealers cd JOIN campaigns c ON c.id = cd.campaign_id JOIN dealers d ON d.id = cd.dealer_id
       LEFT JOIN participations p ON p.campaign_id = cd.campaign_id AND p.dealer_id = cd.dealer_id AND p.created_at < ${utc(q.created.lt)} ${q.created.gte ? Prisma.sql`AND p.created_at >= ${utc(q.created.gte)}` : Prisma.empty}
       LEFT JOIN spin_results s ON s.participation_id = p.id LEFT JOIN gift_issuances g ON g.spin_result_id = s.id
@@ -130,7 +130,7 @@ export class ReportsService {
   private async customers(admin: AdminAccess, q: Query): Promise<Found> {
     const { participation } = this.database.client;
     const where: Prisma.ParticipationWhereInput = {
-      ...this.scope(admin, q), createdAt: q.created, ...(q.search && { OR: [{ reference: { contains: q.search } }, { lead: { customerName: { contains: q.search } } }] }),
+      ...this.scope(admin, q), createdAt: q.created, ...(q.search && { OR: [{ reference: { contains: literal(q.search) } }, { lead: { customerName: { contains: literal(q.search) } } }] }),
       ...(q.choice === 'NONE' ? { spinResult: { is: null } } : q.choice && { spinResult: { is: { issuance: { is: { status: q.choice as 'RESERVED' } } } } }),
     };
     const rows = await participation.findMany({
@@ -163,7 +163,7 @@ export class ReportsService {
 
   private async users(q: Query): Promise<Found> {
     const db = this.database.client;
-    const where: Prisma.UserWhereInput = q.search ? { name: { contains: q.search } } : {};
+    const where: Prisma.UserWhereInput = q.search ? { name: { contains: literal(q.search) } } : {};
     const users = await db.user.findMany({ where, ...slice(q), orderBy: [{ name: 'asc' }, { id: 'asc' }], include: { roles: { select: { role: { select: { code: true } } } } } });
     const actions = await db.auditLog.groupBy({ by: ['actorUserId', 'action'], _count: true, where: { actorUserId: { in: users.map(u => u.id) }, createdAt: q.created } });
     const sum = (id: string, wanted: (action: string) => boolean) => actions.filter(a => a.actorUserId === id && wanted(a.action)).reduce((n, a) => n + a._count, 0);
@@ -175,7 +175,7 @@ export class ReportsService {
 
   private async log(q: Query): Promise<Found> {
     const { auditLog } = this.database.client;
-    const where: Prisma.AuditLogWhereInput = { createdAt: q.created, ...(q.choice && { action: { startsWith: `${q.choice}.` } }), ...(q.search && { OR: [{ actor: { name: { contains: q.search } } }, { entityId: q.search }] }) };
+    const where: Prisma.AuditLogWhereInput = { createdAt: q.created, ...(q.choice && { action: { startsWith: `${q.choice}.` } }), ...(q.search && { OR: [{ actor: { name: { contains: literal(q.search) } } }, { entityId: q.search }] }) };
     const rows = await auditLog.findMany({ where, ...slice(q), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], include: { actor: { select: { name: true } }, dealer: { select: { name: true } } } });
     return { total: await auditLog.count({ where }), rows: rows.map(r => [iso(r.createdAt), r.actor?.name ?? 'System', r.action, r.entityId ? `${r.entityType} ${r.entityId}` : r.entityType, r.dealer?.name ?? null, changes(r.before, r.after)]) };
   }

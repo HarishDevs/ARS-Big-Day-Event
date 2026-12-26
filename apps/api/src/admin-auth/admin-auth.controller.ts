@@ -10,7 +10,7 @@ import { AuditService } from '../audit/audit.service.js';
 import { AppError } from '../common/app-error.js';
 import { CONFIG, type AppConfig } from '../common/config.js';
 import { CryptoService } from '../common/crypto.service.js';
-import { RateLimitService } from '../common/rate-limit.service.js';
+import { RateLimitService, retryDeadlock } from '../common/rate-limit.service.js';
 import { clearCookie, hashToken, newToken, setCookie } from '../common/web.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { DatabaseService } from '../database/database.module.js';
@@ -82,7 +82,7 @@ export class AdminAuthController {
     const token = newToken();
     const now = new Date();
     const expiresAt = new Date(now.getTime() + ADMIN_SESSION_MS);
-    await this.database.client.$transaction(async tx => {
+    await retryDeadlock(() => this.database.client.$transaction(async tx => {
       // The verified mobile number decides who this is; keep the Firebase ID in step with it.
       if (uid && user.firebaseUid !== uid) {
         await tx.user.updateMany({ where: { firebaseUid: uid }, data: { firebaseUid: null } });
@@ -92,7 +92,7 @@ export class AdminAuthController {
       await tx.adminSession.deleteMany({ where: { userId: user.id, OR: [{ expiresAt: { lt: now } }, { lastSeenAt: { lt: new Date(now.getTime() - ADMIN_IDLE_MS) } }] } });
       await tx.adminSession.create({ data: { userId: user.id, tokenHash: hashToken(token), expiresAt, lastSeenAt: now, ipHash: this.crypto.lookupHash('ip', req.ip ?? ''), userAgent: req.headers['user-agent']?.slice(0, 255) ?? null } });
       await this.audit.record(tx, req, { action: 'auth.sign_in', entityType: 'user', entityId: user.id, actorUserId: user.id, after: { by } });
-    });
+    }));
     setCookie(res, this.config, 'admin', token, expiresAt);
     return { signedIn: true };
   }
@@ -104,10 +104,10 @@ export class AdminAuthController {
 
   @AnyAdmin() @Post('logout') @HttpCode(200)
   async signOut(@Admin() admin: AdminAccess, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    await this.database.client.$transaction(async tx => {
+    await retryDeadlock(() => this.database.client.$transaction(async tx => {
       await tx.adminSession.updateMany({ where: { id: admin.sessionId }, data: { revokedAt: new Date() } });
       await this.audit.record(tx, req, { action: 'auth.sign_out', entityType: 'user', entityId: admin.userId, actorUserId: admin.userId });
-    });
+    }));
     clearCookie(res, this.config, 'admin');
     return { signedOut: true };
   }

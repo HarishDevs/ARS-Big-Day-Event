@@ -7,7 +7,7 @@ import { dealerFilter, requireDealer, type AdminAccess } from '../access/access.
 import { AuditService } from '../audit/audit.service.js';
 import { AppError } from '../common/app-error.js';
 import { CryptoService } from '../common/crypto.service.js';
-import { pageOf, slice } from '../common/list.js';
+import { literal, pageOf, slice } from '../common/list.js';
 import { DatabaseService } from '../database/database.module.js';
 import { StockService } from '../inventory/stock.service.js';
 
@@ -34,7 +34,7 @@ export class CollectionsService {
     const mobile = normalizeMobile(q.search);
     const participation: Prisma.ParticipationWhereInput = {
       ...(dealerId && { dealerId }), ...(q.campaignId && { campaignId: q.campaignId }),
-      ...(q.search && (mobile ? { mobileLookupHash: this.crypto.lookupHash('mobile', mobile) } : { OR: [{ reference: { contains: q.search } }, { customer: { name: { contains: q.search } } }] })),
+      ...(q.search && (mobile ? { mobileLookupHash: this.crypto.lookupHash('mobile', mobile) } : { OR: [{ reference: { contains: literal(q.search) } }, { customer: { name: { contains: literal(q.search) } } }] })),
     };
     const where: Prisma.GiftIssuanceWhereInput = { ...(q.status && { status: q.status }), spinResult: { participation } };
     const { giftIssuance } = this.database.client;

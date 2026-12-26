@@ -14,6 +14,8 @@ export default function StockPage() {
   const manage = permissions.includes('inventory.manage');
   const list = useList<StockRow>('/admin/inventory', { search: '', campaignId: '', dealerId: '', stock: '' });
   const [open, setOpen] = useState<{ row: StockRow; action: StockAction } | null>(null);
+  // The list may still be loading the numbers after the last change when a form is opened.
+  const latest = (row: StockRow) => list.result?.items.find(r => r.campaign.id === row.campaign.id && r.dealer.id === row.dealer.id && r.gift.id === row.gift.id) ?? row;
   const [notice, setNotice] = useState('');
   const [check, setCheck] = useState('');
   const clear = useCallback(() => setNotice(''), []);
@@ -60,7 +62,7 @@ export default function StockPage() {
           </tr>
         );
       }} />
-      {open && <StockDialog {...open} onClose={() => setOpen(null)} onSaved={message => { setOpen(null); setNotice(message); list.reload(); }} />}
+      {open && <StockDialog action={open.action} row={latest(open.row)} onClose={() => setOpen(null)} onSaved={message => { setOpen(null); setNotice(message); list.reload(); }} />}
     </>
   );
 }

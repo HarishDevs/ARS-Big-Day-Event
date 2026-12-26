@@ -82,13 +82,13 @@ export class CustomerAuthService {
     }
     const token = newToken();
     const expiresAt = new Date(Date.now() + SESSION_MS);
-    await db.$transaction(async tx => {
+    await retryDeadlock(() => db.$transaction(async tx => {
       const { count } = await tx.otpVerification.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'VERIFIED', verifiedAt: new Date() } });
       if (!count) throw new AppError('BAD_REQUEST', 400, 'This code has already been used. Please ask for a new one.');
       await tx.customerSession.create({ data: {
         tokenHash: hashToken(token), campaignId: otp.campaignId, dealerId: otp.dealerId, mobileLookupHash: otp.mobileLookupHash, mobileEncrypted: otp.mobileEncrypted, expiresAt,
       } });
-    });
+    }));
     return { token, expiresAt };
   }
 

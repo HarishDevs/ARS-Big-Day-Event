@@ -59,6 +59,9 @@ export const Badge = ({ status }: { status: 'ACTIVE' | 'INACTIVE' }) => <span cl
 export function Results<T>({ list, label, columns, empty, row }: { list: List<T>; label: string; columns: string[]; empty: string; row: (item: T, index: number) => ReactNode }) {
   const { result, loading, error } = list;
   const pages = result ? Math.max(1, Math.ceil(result.total / result.pageSize)) : 1;
+  // The last item of the last page can go away, such as a gift that was handed over.
+  const beyond = !!result && !loading && result.page > pages;
+  useEffect(() => { if (beyond) list.goTo(pages); }, [beyond, pages]);
   return (
     <>
       {error && <p className="error" role="alert">{error} <button type="button" className="link" onClick={list.reload}>Try again</button></p>}

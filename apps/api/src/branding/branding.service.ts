@@ -8,6 +8,7 @@ import type { AdminAccess } from '../access/access.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AppError } from '../common/app-error.js';
 import { requireImages } from '../common/list.js';
+import { retryDeadlock } from '../common/rate-limit.service.js';
 import { DatabaseService } from '../database/database.module.js';
 import { imageRef } from '../files/files.controller.js';
 
@@ -46,7 +47,7 @@ export class BrandingService {
     const scopeKey = campaignId ?? DEFAULT;
     // Removes unset colours, which then follow the default branding.
     const data = { ...rest, theme: JSON.parse(JSON.stringify(theme)) as Record<string, string> };
-    await this.database.client.$transaction(async tx => {
+    await retryDeadlock(() => this.database.client.$transaction(async tx => {
       await requireImages(tx, { companyLogoId: data.companyLogoId, campaignLogoId: data.campaignLogoId, bannerId: data.bannerId });
       let terms: { before: string | null; after: string | null } | undefined;
       if (campaignId) {
@@ -65,7 +66,7 @@ export class BrandingService {
         action: 'branding.update', entityType: 'branding', entityId: scopeKey, actorUserId: admin.userId,
         ...(before && { before: { ...auditView(before), ...(terms && { termsAndConditions: terms.before }) } }), after: { ...auditView(after), ...(terms && { termsAndConditions: terms.after }) },
       });
-    });
+    }));
     return this.view(campaignId);
   }
 }

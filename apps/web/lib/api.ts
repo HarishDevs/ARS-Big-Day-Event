@@ -6,6 +6,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Tells the admin site that the session has ended, whichever request found out. */
+export const SIGNED_OUT = 'bigday:signed-out';
+
 export async function api<T>(path: string, options: { method?: 'GET' | 'POST' | 'PUT'; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   const { method = 'GET', body, signal } = options;
   let reply: ApiResponse<T>;
@@ -21,6 +24,7 @@ export async function api<T>(path: string, options: { method?: 'GET' | 'POST' | 
     if (signal?.aborted) throw error;
     throw new ApiError('OFFLINE', 'Could not reach ARS Big Day. Check the internet connection and try again.');
   }
+  if (!reply.success && reply.error.code === 'UNAUTHENTICATED' && path.startsWith('/admin/')) window.dispatchEvent(new Event(SIGNED_OUT));
   if (!reply.success) throw new ApiError(reply.error.code, reply.error.message, reply.error.fields);
   return reply.data;
 }

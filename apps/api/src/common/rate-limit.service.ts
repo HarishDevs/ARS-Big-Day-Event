@@ -24,7 +24,7 @@ export class RateLimitService {
     };
     const { client } = this.database;
     const hits = await (tx ? count(tx) : retryDeadlock(() => client.$transaction(count, { maxWait: 10_000 })));
-    if (!tx && Math.random() < 0.01) await client.$executeRaw`DELETE FROM rate_limit_buckets WHERE expires_at < ${new Date(now - 60_000)} LIMIT 500`;
+    if (!tx && Math.random() < 0.01) await retryDeadlock(() => client.$executeRaw`DELETE FROM rate_limit_buckets WHERE expires_at < ${new Date(now - 60_000)} LIMIT 500`);
     if (hits > limit) throw new AppError('RATE_LIMITED', 429, 'Too many attempts. Please wait and try again.', undefined, Math.ceil((end.getTime() - now) / 1000));
   }
 }

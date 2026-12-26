@@ -5,6 +5,7 @@ import { maskMobile, normalizeMobile, type UserCreate, type UserUpdate } from '@
 import type { Request } from 'express';
 import type { AdminAccess } from '../access/access.js';
 import { AuditService } from '../audit/audit.service.js';
+import { literal } from '../common/list.js';
 import { AppError } from '../common/app-error.js';
 import { CryptoService } from '../common/crypto.service.js';
 import { retryDeadlock } from '../common/rate-limit.service.js';
@@ -32,7 +33,7 @@ export class UsersService {
     const where: Prisma.UserWhereInput = {
       ...(q.status && { status: q.status }),
       ...(q.role && { roles: { some: { role: { code: q.role } } } }),
-      ...(q.search && (mobile ? { mobileLookupHash: this.crypto.lookupHash('mobile', mobile) } : { OR: [{ name: { contains: q.search } }, { email: { contains: q.search } }] })),
+      ...(q.search && (mobile ? { mobileLookupHash: this.crypto.lookupHash('mobile', mobile) } : { OR: [{ name: { contains: literal(q.search) } }, { email: { contains: literal(q.search) } }] })),
     };
     const [rows, total] = await Promise.all([
       this.database.client.user.findMany({ where, include, orderBy: [{ name: 'asc' }, { id: 'asc' }], skip: (q.page - 1) * q.pageSize, take: q.pageSize }),

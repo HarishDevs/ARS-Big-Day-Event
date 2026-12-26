@@ -5,6 +5,7 @@ import type { Request, Response } from 'express';
 import { Admin, Public, RequirePermission, type AdminAccess } from '../access/access.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AppError } from '../common/app-error.js';
+import { retryDeadlock } from '../common/rate-limit.service.js';
 import { DatabaseService } from '../database/database.module.js';
 import { readImage } from './image.js';
 
@@ -31,11 +32,11 @@ export class FilesController {
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     const same = await db.fileAsset.findFirst({ where: { sha256 }, select: { id: true } });
     if (same) return imageRef(same.id)!;
-    return db.$transaction(async tx => {
+    return retryDeadlock(() => db.$transaction(async tx => {
       const file = await tx.fileAsset.create({ data: { content: { create: { bytes: new Uint8Array(bytes) } }, mimeType: info.type, sizeBytes: bytes.length, width: info.width, height: info.height, sha256, uploadedById: admin.userId } });
       await this.audit.record(tx, req, { action: 'file.upload', entityType: 'file', entityId: file.id, actorUserId: admin.userId, after: { type: info.type, bytes: bytes.length } });
       return imageRef(file.id)!;
-    });
+    }));
   }
 
   /** An image never changes once uploaded, so browsers may keep it. */

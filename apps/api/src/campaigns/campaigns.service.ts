@@ -7,7 +7,7 @@ import type { z } from 'zod';
 import { dealerFilter, requireDealer, type AdminAccess } from '../access/access.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AppError } from '../common/app-error.js';
-import { pageOf, requireImages, slice, uniqueCode } from '../common/list.js';
+import { literal, pageOf, requireImages, slice, uniqueCode } from '../common/list.js';
 import { retryDeadlock } from '../common/rate-limit.service.js';
 import { DatabaseService } from '../database/database.module.js';
 import { imageRef } from '../files/files.controller.js';
@@ -32,7 +32,7 @@ export class CampaignsService {
     await this.clock.sync();
     const { campaign } = this.database.client;
     const where: Prisma.CampaignWhereInput = {
-      ...this.visible(admin), ...(q.status && { status: q.status }), ...(q.search && { OR: [{ name: { contains: q.search } }, { code: { contains: q.search } }] }),
+      ...this.visible(admin), ...(q.status && { status: q.status }), ...(q.search && { OR: [{ name: { contains: literal(q.search) } }, { code: { contains: literal(q.search) } }] }),
     };
     const dealerId = dealerFilter(admin, 'campaigns.manage');
     const rows = campaign.findMany({
@@ -65,11 +65,11 @@ export class CampaignsService {
 
   async create(input: z.output<typeof campaignCreateSchema>, admin: AdminAccess, req: Request): Promise<CampaignDetail> {
     const { code, ...rest } = input;
-    const id = await uniqueCode(this.database.client.$transaction(async tx => {
+    const id = await uniqueCode(retryDeadlock(() => this.database.client.$transaction(async tx => {
       const c = await tx.campaign.create({ data: { code, ...toData(rest) } });
       await this.audit.record(tx, req, { action: 'campaign.create', entityType: 'campaign', entityId: c.id, actorUserId: admin.userId, after: auditView(c) });
       return c.id;
-    }));
+    })));
     return this.one(id, admin);
   }
 

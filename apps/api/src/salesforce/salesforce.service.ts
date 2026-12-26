@@ -7,7 +7,8 @@ import { AuditService } from '../audit/audit.service.js';
 import { AppError } from '../common/app-error.js';
 import { CONFIG, type AppConfig } from '../common/config.js';
 import { CryptoService } from '../common/crypto.service.js';
-import { pageOf, slice } from '../common/list.js';
+import { literal, pageOf, slice } from '../common/list.js';
+import { retryDeadlock } from '../common/rate-limit.service.js';
 import { DatabaseService } from '../database/database.module.js';
 import { SalesforceClient, SalesforceError } from './client.js';
 import { checkFields } from './lead.js';
@@ -46,7 +47,7 @@ export class SalesforceService {
     const dealerId = q.dealerId ?? dealerFilter(admin);
     const where: Prisma.SalesforceSyncOutboxWhereInput = {
       ...(q.status && { status: q.status === 'WAITING' ? { in: ['PENDING', 'PROCESSING', 'RETRY_SCHEDULED'] } : q.status }),
-      lead: { participation: { ...(dealerId && { dealerId }), ...(q.campaignId && { campaignId: q.campaignId }), ...(q.created && { createdAt: q.created }) }, ...(q.search && { OR: [{ customerName: { contains: q.search } }, { participation: { reference: { contains: q.search } } }] }) },
+      lead: { participation: { ...(dealerId && { dealerId }), ...(q.campaignId && { campaignId: q.campaignId }), ...(q.created && { createdAt: q.created }) }, ...(q.search && { OR: [{ customerName: { contains: literal(q.search) } }, { participation: { reference: { contains: literal(q.search) } } }] }) },
     };
     const { salesforceSyncOutbox } = this.database.client;
     return pageOf(q, salesforceSyncOutbox.findMany({ where, include, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...slice(q) }).then(rows => rows.map(view(this.crypto))), salesforceSyncOutbox.count({ where }));
@@ -66,22 +67,22 @@ export class SalesforceService {
   async save(settings: SalesforceSettings, admin: AdminAccess, req: Request): Promise<SalesforceSettings> {
     const { problems, lengths } = settings.enabled ? await this.check(settings) : { problems: [], lengths: {} };
     if (problems.length) throw new AppError('VALIDATION_FAILED', 422, `Nothing was saved. ${problems.join(' ')}`);
-    await this.database.client.$transaction(async tx => {
+    await retryDeadlock(() => this.database.client.$transaction(async tx => {
       const before = (await readSettings(tx)).settings as unknown as Prisma.InputJsonValue;
       const value = { settings, lengths } as unknown as Prisma.InputJsonValue;
       await tx.systemSetting.upsert({ where: { key: SETTINGS_KEY }, create: { key: SETTINGS_KEY, value }, update: { value } });
       await this.audit.record(tx, req, { action: 'salesforce.settings', entityType: 'setting', entityId: SETTINGS_KEY, actorUserId: admin.userId, before, after: settings as unknown as Prisma.InputJsonValue });
-    });
+    }));
     return settings;
   }
 
   /** Puts failed leads back in the queue: one, or all of them. */
   async retry(id: string | null, admin: AdminAccess, req: Request): Promise<{ queued: number }> {
-    return this.database.client.$transaction(async tx => {
+    return retryDeadlock(() => this.database.client.$transaction(async tx => {
       const { count } = await tx.salesforceSyncOutbox.updateMany({ where: id ? { id, status: { in: ['FAILED', 'RETRY_SCHEDULED'] } } : { status: 'FAILED' }, data: { status: 'PENDING', attempts: 0, nextAttemptAt: new Date() } });
       if (id && !count) throw new AppError('CONFLICT', 409, 'This lead is not waiting for a retry any more.');
       if (count) await this.audit.record(tx, req, { action: 'salesforce.retry', entityType: 'salesforce_lead', ...(id && { entityId: id }), actorUserId: admin.userId, after: { queued: count } });
       return { queued: count };
-    });
+    }));
   }
 }

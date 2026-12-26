@@ -16,7 +16,7 @@ Stack, environment and code map. Never put passwords, keys or visitor details in
 | Sign-in | SMS: SmartPing's JSON request, through a PHP relay on cPanel (`SMS_PROVIDER=relay`, PHP 7.4 or later with curl) or directly (`smartping`). WhatsApp: CEOITBox `sendMessage` with an approved template. Google and phone codes: Firebase web library 13.5 in the browser; `jose` 6.3 checks tokens in the API, with no private key |
 | Salesforce | REST API v68.0, the version the ARS org reported; client credentials sign-in. No library |
 | QR codes | `uqr` 0.1.3, drawn in the browser |
-| Tests | Node's built-in test runner, on the compiled code. `playwright-core` 1.66 drives the installed Chrome or Edge |
+| Tests | Node's built-in test runner, on the compiled code. `playwright-core` 1.66 drives the installed Chrome or Edge. The audit suite uses `@playwright/test` 1.66.1 and `@axe-core/playwright` 4.14.1 |
 
 `package.json` overrides `mysql2` and `effect` with patched versions. Both are used only by the Prisma command line. `npm ls` calls them "invalid" because of this. Drop the overrides when Prisma 7 updates them.
 
@@ -30,10 +30,10 @@ GoDaddy Node.js Hosting (D20): a container with Node.js 22 that runs install, bu
 |---|---|
 | Machine | Windows 11, Node.js 24.22.1, npm 11.17.0, Docker |
 | Database | Container `ars-big-day-mysql-dev`, MySQL 8.0, port 3310, database `bigday_dev` |
-| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_browser_test`, `bigday_migrate_test`, `bigday_start_test`, `bigday_website_test`, `bigday_reach_test` and `bigday_load_test`, dropped and rebuilt by the tests |
+| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_browser_test`, `bigday_migrate_test`, `bigday_start_test`, `bigday_website_test`, `bigday_reach_test`, `bigday_qa_test` and `bigday_load_test`, dropped and rebuilt by the tests |
 | Other projects | Containers on ports 3306 and 3307 belong to other systems. Never touch them. |
 | Git | Branch `main`, remote `https://github.com/HarishDevs/ARS-Big-Day-Event.git` |
-| Ports | Web 3000, API 4000, Firebase emulator 9099 |
+| Ports | Web 3000, API 4000, Firebase emulator 9099, control port of the Playwright tests 4001 |
 
 Commands are in [README.md](README.md). Settings are described in `.env.example`; real values are only in `.env`.
 
@@ -66,6 +66,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `scripts/` | `release.mjs` builds the package, `live-branches.mjs` puts it on the branch `live` that GoDaddy pulls, `smoke.mjs` checks a live site |
 | `infrastructure/cpanel/` | `bigday-sms.php`, the SMS relay for cPanel, and an example of its settings. `release.mjs` fills them in |
 | `infrastructure/deployment/` | Start-up files and settings examples for the server |
+| `tests/e2e/`, `playwright.config.ts` | The Playwright suite, see the [testing guide](documentation/TESTING/README.md) |
 | `tests/` | Browser test, load test, package test and relay test |
 | `documentation/gift-pictures/` | Gift pictures from the v3 page, to upload in the gift master |
 | `packages/database/prisma/` | Schema and migrations |
@@ -111,6 +112,11 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - Website paths must not start with `/api`: those go to the API. The website gets no cookies on the host, but shares the process and so its settings: never read a private setting in `apps/web`.
 - The version is in the root `package.json`. Tag it in Git.
 - Never edit an applied migration, not even its line endings: `.gitattributes` keeps them the same.
+- Put every transaction in `retryDeadlock`: MySQL may stop one of two at the same moment and expects it to be repeated. Do only database work inside it.
+- Search text goes through `literal` (`common/list.ts`), or `%` and `_` match everything.
+- A repeated request ID must carry the same numbers; otherwise answer 409. Never report a number that was not saved.
+- Turn typed text into a number only if it is all digits: `Number(' ')` is 0.
+- Admin sections get their title from their own `layout.tsx`. When a reply says the session has ended, `lib/api.ts` tells the layout, which shows a link to sign in.
 - Add every new route to the table in `access.test.ts`.
 - The website's security policy is in `next.config.ts`. A page that loads anything from a new address needs it added there.
 - When no database connection comes free, the API answers 503 with `Retry-After` (`isBusy` in `common/http.ts`).

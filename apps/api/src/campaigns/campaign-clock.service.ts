@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma } from '@bigday/database';
 import { AppError } from '../common/app-error.js';
+import { retryDeadlock } from '../common/rate-limit.service.js';
 import { DatabaseService } from '../database/database.module.js';
 
 /**
@@ -31,10 +32,10 @@ export class CampaignClock {
     });
     for (const { id, status, endsAt } of due) {
       const next = endsAt <= now ? 'COMPLETED' : 'ACTIVE';
-      await db.$transaction(async tx => {
+      await retryDeadlock(() => db.$transaction(async tx => {
         const { count } = await tx.campaign.updateMany({ where: { id, status, endsAt }, data: { status: next } });
         if (count) await tx.auditLog.create({ data: { action: 'campaign.status', entityType: 'campaign', entityId: id, before: { status }, after: { status: next, by: 'date' } } });
-      });
+      }));
     }
   }
 }
