@@ -4,19 +4,17 @@ GoDaddy's **Node.js Hosting** is part of the Deluxe plan (decision D20). It is n
 
 Rehearsed on 2026-12-26 in a Linux container with the same steps (install, build, `npm start`), a read-only disk and a separate MySQL server. **Not yet run on GoDaddy itself.** Its page may use slightly different names.
 
-Do everything for **staging** first, then again for **production**. That makes four apps; Deluxe allows ten published ones.
+There is **one live site and no staging** (decision D22). Testing is done on the live site before the first real campaign. That makes two apps:
 
 | App | Zip | Address |
 |---|---|---|
-| Staging API | `bigday-api-staging-<version>.zip` | `api-bigday-staging.arssteels.net` |
-| Staging website | `bigday-web-staging-<version>.zip` | `bigday-staging.arssteels.net` |
-| Production API | `bigday-api-<version>.zip` | `api-bigday.arssteels.net` |
-| Production website | `bigday-web-<version>.zip` | `bigday.arssteels.net` |
+| API | `bigday-api-<version>.zip` | `api-bigday.arssteels.net` |
+| Website | `bigday-web-<version>.zip` | `bigday.arssteels.net` |
 
 ## 1. Build the zips (on the development computer)
 
-1. Copy `infrastructure/deployment/release.env.example` to `.env.staging` or `.env.production` and fill it in. Public values only.
-2. `npm run release -- staging`, or `production`. The zips are in `release/`.
+1. Copy `infrastructure/deployment/release.env.example` to `.env.production` and fill it in. Public values only.
+2. `npm run release -- production`. The zips are in `release/production`.
 
 Everything is included. The host has nothing to download.
 
@@ -40,23 +38,31 @@ An address that already exists in cPanel points to the cPanel server. It has to 
 
 ## 4. Check it
 
-1. `npm run smoke -- https://bigday-staging.arssteels.net https://api-bigday-staging.arssteels.net`. Every line must say OK.
+1. `npm run smoke -- https://bigday.arssteels.net https://api-bigday.arssteels.net`. Every line must say OK.
 2. Look in the API's log. If it says that visitors' addresses are hidden, set `TRUST_PROXY_HOPS` to the number it names and start it again. **Otherwise all customers together share one limit of 300 codes an hour.**
 3. Sign in as Super Admin and set up a small test campaign with pictures.
 4. Deploy the same zip again and check that the campaign and pictures are still there.
 5. Go through it on a phone: QR code, SMS, registration, spin, giving the gift.
 
-Do the test campaign on staging. Test entries on production cannot be deleted, and would be sent to Salesforce.
+## 5. From testing to the first real campaign
+
+Test entries cannot be deleted in the app: they stay in the reports, use up stock, and block those mobile numbers in that campaign.
+
+1. While testing, leave the three `SALESFORCE_` settings empty, or test leads go to the sales team.
+2. When testing is finished, give the API app a **new, empty database** and set `FIRST_ADMIN_NAME` and `FIRST_ADMIN_MOBILE` again. The API sets everything up from the beginning. How GoDaddy replaces a database is not known yet.
+3. Enter the real dealers, gifts and campaign, then connect Salesforce.
+4. **Never do step 2 once real customers have taken part.**
 
 ## Preview and live share one database
 
-GoDaddy gives the preview and the published copy of an app **the same database**. A test in the preview of the production API is a real entry. That is why staging has apps of its own.
+GoDaddy gives the preview and the published copy of an app **the same database**. A test in the preview of the production API is a real entry. 
 
 ## A new version
 
 1. Change `version` in `package.json`, commit, and tag it (`git tag v0.9.1`).
-2. Build the zips, upload them to the staging apps and check them.
-3. Production: first the API, then the website. Run the smoke test.
+2. Run all tests on the development computer. There is no staging to catch mistakes.
+3. Choose a quiet moment, not during a campaign. Upload the API first, then the website.
+4. Run the smoke test.
 
 Each zip has its number in its name, and a `VERSION` file with the Git commit it was made from.
 

@@ -21,7 +21,7 @@ Last updated: 2026-12-26
 - Phase 6 (Salesforce) is built and tested locally against a stand-in. Nothing has been sent to the real Salesforce. To complete it: Q6.
 - Phase 7 (Dashboards and reports) is complete locally: a home page per role, six reports with Excel downloads, and the audit log.
 - Phase 8 (Testing and hardening) is complete locally: 134 tests, a browser test and a load test. See the [testing guide](documentation/TESTING/README.md). Speed on GoDaddy is not measured.
-- Phase 9 (Production deployment) is prepared, not done: zips for GoDaddy Node.js Hosting (D20), smoke test and [guide](documentation/DEPLOYMENT/GODADDY.md) are ready and were rehearsed in a Linux container. Nothing runs on GoDaddy yet. Next: put version 0.9.0 on staging.
+- Phase 9 (Production deployment) is prepared, not done: zips for GoDaddy Node.js Hosting (D20), smoke test and [guide](documentation/DEPLOYMENT/GODADDY.md) are ready and were rehearsed in a Linux container. Nothing runs on GoDaddy yet. Next: put version 0.9.1 on the live site and test there; there is no staging (D22).
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - Nothing is deployed. The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -30,7 +30,7 @@ Last updated: 2026-12-26
 | ID | Question | Needed for |
 |---|---|---|
 | Q1 | On Node.js Hosting: memory and processor limits, MySQL version and size, how an address of `arssteels.net` that exists in cPanel is moved to it, and how many proxies are in front | Confirming the design |
-| Q2 | Firebase is chosen (D19) and its web settings are in `.env.staging`, which is not in Git. Still open: is Phone sign-in on there, and do the CMS, Power BI website and Approval System let in only people on their own user lists? | Phase 2, live admin sign-in |
+| Q2 | Firebase is chosen (D19) and its web settings are in `.env.production`, which is not in Git. Still open: is Phone sign-in on there, and do the CMS, Power BI website and Approval System let in only people on their own user lists? | Phase 2, live admin sign-in |
 | Q3 | When to connect SmartPing. Skipped for now (D12). Its password was shared in chat, so it must be changed first and kept only in `.env`. | Phase 2, live customer OTP |
 | Q4 | Confirm or change defaults P1 to P12, P14 to P26 and P28 to P30 in `DECISIONS.md` | P2, P4, P7, P8, P11, P12 and P14 to P22 affect Phases 2 to 5 |
 | Q5 | Keep the v3 form's influencer, influencer type, site address and immediate requirement fields? The spec does not list them. They can be added to a campaign as extra questions, without new code. | Phase 5 content |
@@ -41,6 +41,7 @@ Last updated: 2026-12-26
 | Q9 | Approved wording for the consent line and "How your details are used". The current text is Claude's draft. | Going live |
 | Q12 | How long to keep used SMS codes and ended customer sessions? They hold encrypted mobile numbers and are never deleted now. | Going live |
 | Q13 | Does GoDaddy back up the managed MySQL database, and how is it restored? If not, the app needs a backup of its own ([details](documentation/DEPLOYMENT/BACKUP.md)). | Going live |
+| Q14 | After testing on the live site: start with a new, empty database before the first real campaign? Test entries cannot be deleted. | Going live |
 | Q7 | Campaign dates, dealers, gifts, quantities, terms | Phase 5 content |
 
 ## Log
@@ -69,3 +70,4 @@ Last updated: 2026-12-26
 - 2026-12-26: Both staging addresses now exist with valid certificates. Their folders are still inside `public_html`, so the wrong redirect remains, and `.env.staging.server` is not filled in.
 - 2026-12-26: The staging folders were moved out of `public_html` and the wrong redirect is gone. `bigday` (production) still has it. Next: fill in `.env.staging.server`, Force HTTPS, upload.
 - 2026-12-26: An upload failed with `Missing script: "start"`. It went to GoDaddy's Node.js Hosting, not cPanel. The user chose that hosting (D20) and version control with GitHub (D21). Moved pictures into the database, made the API set itself up and send leads without cron, and made new zips, version 0.9.0.
+- 2026-12-26: The user decided against staging (D22). Moved the settings to `.env.production` and `.env.production.server`, with the same keys, and made version 0.9.1 for the live addresses.

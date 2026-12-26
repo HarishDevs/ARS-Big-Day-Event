@@ -22,7 +22,7 @@ Stack, environment and code map. Never put passwords, keys or visitor details in
 
 ## Host
 
-GoDaddy Node.js Hosting (D20): a container with Node.js 22 that runs install, build and `npm start`. Two apps, the API and the website, each for staging and production. No command line, no cron, no lasting disk. See [GODADDY.md](documentation/DEPLOYMENT/GODADDY.md).
+GoDaddy Node.js Hosting (D20): a container with Node.js 22 that runs install, build and `npm start`. Two apps, the API and the website. No staging (D22). No command line, no cron, no lasting disk. See [GODADDY.md](documentation/DEPLOYMENT/GODADDY.md).
 
 ## Development environment
 

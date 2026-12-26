@@ -2,7 +2,8 @@
 
 ## Before going live
 
-- [ ] Staging works, including the whole journey on a real phone
+- [ ] The whole journey works on a real phone
+- [ ] Test entries are gone: a new, empty database after testing ([steps](GODADDY.md))
 - [ ] Firebase project: phone sign-in on, only our domains, SMS limited to India
 - [ ] SMS gateway connected, with a **new** password. Until then no customer can take part
 - [ ] Salesforce set up and tried in a sandbox ([steps](SALESFORCE.md)), or a decision to go live without it. Leads then wait and are sent later

@@ -28,6 +28,7 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D19 | 2026-12-26 | Admin sign-in uses the Firebase project of ARS CMS, with a web app of its own. The project the user gave is also used by the Power BI website and the Approval System. Everything else stays separate (D2). |
 | D20 | 2026-12-26 | Host on GoDaddy's Node.js Hosting, which is part of the Deluxe plan, with its managed MySQL. Not cPanel. |
 | D21 | 2026-12-26 | Changes are committed, given a version number and pushed to GitHub. |
+| D22 | 2026-12-26 | There is no staging. Testing is done directly on the live site. Replaces the staging addresses in the spec. |
 
 ## Defaults awaiting confirmation
 
