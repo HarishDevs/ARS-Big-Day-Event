@@ -1,0 +1,3 @@
+{
+  "/admin/(signed-in)/campaigns/[id]/qr/page": "app/admin/(signed-in)/campaigns/[id]/qr/page.js"
+}

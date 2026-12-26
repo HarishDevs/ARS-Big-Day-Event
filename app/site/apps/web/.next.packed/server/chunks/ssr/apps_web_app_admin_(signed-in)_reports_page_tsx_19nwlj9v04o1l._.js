@@ -1,0 +1,3 @@
+module.exports=[63106,a=>{"use strict";var b=a.i(87924),c=a.i(2180),d=a.i(38246),e=a.i(41810);a.s(["default",0,function(){let{permissions:a}=(0,e.useAdmin)(),f=Object.keys(c.p).filter(b=>a.includes((0,c.c)(b).permission));return(0,b.jsxs)(b.Fragment,{children:[(0,b.jsx)("h1",{children:"Reports"}),(0,b.jsx)("ul",{className:"report-list",children:f.map(a=>(0,b.jsxs)("li",{className:"panel",children:[(0,b.jsx)("h2",{children:(0,b.jsx)(d.default,{href:`/admin/reports/${a}`,children:(0,c.c)(a).label})}),(0,b.jsx)("p",{children:(0,c.c)(a).about})]},a))})]})}])}];
+
+//# sourceMappingURL=apps_web_app_admin_%28signed-in%29_reports_page_tsx_19nwlj9v04o1l._.js.map

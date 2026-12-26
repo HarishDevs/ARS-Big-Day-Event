@@ -1,0 +1,43 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/admin/layout,_N_T_/admin/(signed-in)/layout,_N_T_/admin/(signed-in)/collections/layout,_N_T_/admin/(signed-in)/collections/page,_N_T_/admin/collections"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/admin/!KHNpZ25lZC1pbik/collections/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 64,
+    "slots": {
+      "children": {
+        "hints": 96,
+        "slots": {
+          "children": {
+            "hints": 96,
+            "slots": {
+              "children": {
+                "hints": 96,
+                "slots": {
+                  "children": {
+                    "hints": 160,
+                    "slots": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/e420a43545f83caacc7ef82af28762b15012bc748c40860e79871224acb01a25/$/admin/collections",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/admin/(signed-in)/collections/page"
+    },
+    "isFallback": false
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "headers": {
+    "x-nextjs-stale-time": "300",
+    "x-nextjs-prerender": "1",
+    "x-next-cache-tags": "_N_T_/layout,_N_T_/admin/layout,_N_T_/admin/(signed-in)/layout,_N_T_/admin/(signed-in)/gifts/layout,_N_T_/admin/(signed-in)/gifts/page,_N_T_/admin/gifts"
+  },
+  "segmentPaths": [
+    "/_tree",
+    "/admin/!KHNpZ25lZC1pbik/gifts/__PAGE__"
+  ],
+  "prefetchHints": {
+    "hints": 64,
+    "slots": {
+      "children": {
+        "hints": 96,
+        "slots": {
+          "children": {
+            "hints": 96,
+            "slots": {
+              "children": {
+                "hints": 96,
+                "slots": {
+                  "children": {
+                    "hints": 160,
+                    "slots": null
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "routeCache": {
+    "key": "/route-cache/APP_PAGE/e9ec3853d5537b6f9eca5777a09e660baf87478d7d83db06d0e44a11ffb9a1ae/$/admin/gifts",
+    "owner": {
+      "kind": "APP_PAGE",
+      "sourceRoute": "/admin/(signed-in)/gifts/page"
+    },
+    "isFallback": false
+  }
+}

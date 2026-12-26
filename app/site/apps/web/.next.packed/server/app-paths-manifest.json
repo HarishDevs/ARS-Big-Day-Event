@@ -1,0 +1,23 @@
+{
+  "/_global-error/page": "app/_global-error/page.js",
+  "/_not-found/page": "app/_not-found/page.js",
+  "/admin/(signed-in)/branding/page": "app/admin/(signed-in)/branding/page.js",
+  "/admin/(signed-in)/campaigns/[id]/page": "app/admin/(signed-in)/campaigns/[id]/page.js",
+  "/admin/(signed-in)/campaigns/[id]/qr/page": "app/admin/(signed-in)/campaigns/[id]/qr/page.js",
+  "/admin/(signed-in)/campaigns/new/page": "app/admin/(signed-in)/campaigns/new/page.js",
+  "/admin/(signed-in)/campaigns/page": "app/admin/(signed-in)/campaigns/page.js",
+  "/admin/(signed-in)/collections/page": "app/admin/(signed-in)/collections/page.js",
+  "/admin/(signed-in)/dealers/page": "app/admin/(signed-in)/dealers/page.js",
+  "/admin/(signed-in)/gifts/page": "app/admin/(signed-in)/gifts/page.js",
+  "/admin/(signed-in)/page": "app/admin/(signed-in)/page.js",
+  "/admin/(signed-in)/reports/[kind]/page": "app/admin/(signed-in)/reports/[kind]/page.js",
+  "/admin/(signed-in)/reports/page": "app/admin/(signed-in)/reports/page.js",
+  "/admin/(signed-in)/salesforce/page": "app/admin/(signed-in)/salesforce/page.js",
+  "/admin/(signed-in)/stock/history/page": "app/admin/(signed-in)/stock/history/page.js",
+  "/admin/(signed-in)/stock/page": "app/admin/(signed-in)/stock/page.js",
+  "/admin/(signed-in)/users/page": "app/admin/(signed-in)/users/page.js",
+  "/admin/login/page": "app/admin/login/page.js",
+  "/c/[campaign]/[dealer]/page": "app/c/[campaign]/[dealer]/page.js",
+  "/icon.png/route": "app/icon.png/route.js",
+  "/page": "app/page.js"
+}
