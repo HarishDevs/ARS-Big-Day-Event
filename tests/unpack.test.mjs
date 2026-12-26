@@ -2,25 +2,33 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
 
 const source = fileURLToPath(new URL('../infrastructure/deployment/server/unpack.cjs', import.meta.url));
 const made = [];
 after(() => made.forEach(folder => rmSync(folder, { recursive: true, force: true })));
-const packed = name => name.replace(/(^|\/)(node_modules|\.next)(?=\/)/g, '$1$2.packed');
+const hashOf = data => createHash('sha256').update(data).digest('base64url').slice(0, 22);
 const BASE = { 'main.js': 'main', 'node_modules/a/index.js': 'a1', 'node_modules/a/node_modules/b/index.js': 'b1', 'site/node_modules/n/index.js': 'n', 'site/apps/web/.next/page.js': 'page1' };
 const NEW = { 'main.js': 'main2', 'node_modules/a/index.js': 'a2', 'site/node_modules/n/index.js': 'n', 'site/apps/web/.next/page.js': 'page2', 'site/apps/web/.next/new.js': 'new' };
 
-function put(folder, version, files, only = Object.keys(files)) {
-  const write = (name, text) => { mkdirSync(path.dirname(path.join(folder, name)), { recursive: true }); writeFileSync(path.join(folder, name), text); };
-  for (const name of only) write(`app/${packed(name)}`, files[name]);
-  write('VERSION', `${version} production`);
-  write('files.json', JSON.stringify(Object.fromEntries(Object.entries(files).map(([name, text]) => [name, createHash('sha256').update(text).digest('base64url').slice(0, 22)]))));
+const OWN = ['VERSION', 'files.json', 'unpack.cjs', 'app.bundle'];
+function put(folder, version, files) {
+  const bundle = gzipSync(Buffer.from(Object.values(files).join('')));
+  writeFileSync(path.join(folder, 'app.bundle'), bundle);
+  writeFileSync(path.join(folder, 'VERSION'), `${version} production`);
+  writeFileSync(path.join(folder, 'files.json'), JSON.stringify({ bundle: hashOf(bundle), files: Object.fromEntries(Object.entries(files).map(([name, text]) => [name, [hashOf(text), Buffer.byteLength(text)]])) }));
   cpSync(source, path.join(folder, 'unpack.cjs'));
+}
+/** What the host does when it publishes: a copy without the folders that npm and Next.js make. */
+function publish(folder) {
+  const copy = empty();
+  cpSync(folder, copy, { recursive: true, filter: from => !/[\\/](node_modules|\.next)$/.test(from) });
+  return copy;
 }
 const empty = () => { const folder = mkdtempSync(path.join(tmpdir(), 'bigday-unpack-')); made.push(folder); return folder; };
 const run = folder => spawnSync(process.execPath, ['unpack.cjs'], { cwd: folder, encoding: 'utf8' });
@@ -45,14 +53,24 @@ test('a new version on top of the old one leaves nothing of the old', () => {
   assert.ok(!existsSync(path.join(folder, 'app/node_modules/a/node_modules/b/index.js')));
 });
 
-test('on top of a version that moved its folders, with only the changed files', () => {
+test('publishing: the copy without node_modules and .next becomes the whole app again', () => {
   const folder = empty();
-  put(folder, '1', BASE);
-  // As version 0.10.0 left it: renamed, so the packed folders are gone.
-  for (const name of ['node_modules.packed/a/node_modules', 'node_modules', 'site/node_modules', 'site/apps/web/.next']) renameSync(path.join(folder, 'app', `${name}.packed`), path.join(folder, 'app', name));
-  put(folder, '2', NEW, Object.keys(NEW).filter(name => NEW[name] !== BASE[name]));
+  put(folder, '1', BASE); run(folder);
+  put(folder, '2', NEW); run(folder);
+  const copy = publish(folder);
+  assert.ok(!existsSync(path.join(copy, 'app/node_modules')) && existsSync(path.join(copy, 'app/main.js')));
+  assert.equal(run(copy).status, 0);
+  check(copy, NEW);
+});
+
+test('leftovers of versions before 0.10.4 are removed, and the package itself stays', () => {
+  const folder = empty();
+  for (const name of ['app/node_modules.packed/a/index.js', 'app/site/apps/web/.next.packed/[x]/page.js', 'app/node_modules/old/index.js']) { mkdirSync(path.dirname(path.join(folder, name)), { recursive: true }); writeFileSync(path.join(folder, name), 'old'); }
+  put(folder, '2', NEW);
   assert.equal(run(folder).status, 0);
   check(folder, NEW);
+  for (const name of ['node_modules.packed/a/index.js', 'site/apps/web/.next.packed/[x]/page.js', 'node_modules/old/index.js']) assert.ok(!existsSync(path.join(folder, 'app', name)), name);
+  for (const name of OWN) assert.ok(existsSync(path.join(folder, name)), name);
 });
 
 test('after being cut off half-way, or when the host drops a folder', () => {
@@ -67,10 +85,13 @@ test('after being cut off half-way, or when the host drops a folder', () => {
   check(folder, NEW);
 });
 
-test('an incomplete package is refused with a clear message', () => {
+test('a missing or wrong bundle is refused with a clear message', () => {
   const folder = empty();
-  put(folder, '1', BASE, Object.keys(BASE).filter(name => name !== 'site/node_modules/n/index.js'));
+  put(folder, '1', BASE);
+  writeFileSync(path.join(folder, 'app.bundle'), 'other');
+  assert.match(run(folder).stderr, /not complete: app\.bundle is from another version or damaged/);
+  rmSync(path.join(folder, 'app.bundle'));
   const result = run(folder);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /not complete: 1 files.*site\/node_modules\/n\/index\.js/);
+  assert.match(result.stderr, /app\.bundle is missing/);
 });

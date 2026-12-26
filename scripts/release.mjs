@@ -3,10 +3,11 @@
 //   npm run release        reads .env.production, which holds only the settings listed in infrastructure/deployment/release.env.example
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
+import { gzipSync } from 'node:zlib';
 
 const root = path.join(import.meta.dirname, '..');
 const target = 'production';
@@ -67,28 +68,27 @@ cpSync(path.join(built, 'standalone'), web, { recursive: true, dereference: true
 cpSync(path.join(built, 'static'), path.join(web, 'apps/web/.next/static'), { recursive: true });
 cpSync(path.join(root, 'apps/web/public'), path.join(web, 'apps/web/public'), { recursive: true });
 
-const HIDDEN = ['node_modules', '.next'];
-/** See unpack.cjs. */
-function pack(folder) {
-  for (const entry of readdirSync(folder, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue;
-    const from = path.join(folder, entry.name);
-    pack(from);
-    if (HIDDEN.includes(entry.name)) renameSync(from, `${from}.packed`);
-  }
-}
 const about = { name, version: number };
 writeFileSync(path.join(folder, 'package.json'), JSON.stringify({ ...about, private: true, main: 'app.cjs', scripts: { build: 'node unpack.cjs', start: 'node app.cjs' }, engines: { node: '>=22.18.0' }, dependencies: {} }, null, 2));
 writeFileSync(path.join(folder, 'package-lock.json'), JSON.stringify({ ...about, lockfileVersion: 3, requires: true, packages: { '': about } }, null, 2));
 writeFileSync(path.join(folder, '.npmrc'), 'registry=https://registry.npmjs.org/\n');
 writeFileSync(path.join(folder, 'VERSION'), `${number} ${target} ${builtAt} ${commit}\n`);
-pack(path.join(folder, 'app'));
-// What unpack.cjs has to end up with.
-const inside = readdirSync(path.join(folder, 'app'), { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => path.join(e.parentPath, e.name));
-writeFileSync(path.join(folder, 'files.json'), JSON.stringify(Object.fromEntries(inside.map(file => [
-  path.relative(path.join(folder, 'app'), file).split(path.sep).join('/').replace(/(node_modules|\.next)\.packed(?=\/)/g, '$1'),
-  createHash('sha256').update(readFileSync(file)).digest('base64url').slice(0, 22),
-])), null, 0));
+// Everything goes into one file. unpack.cjs says why.
+const app = path.join(folder, 'app');
+const inside = readdirSync(app, { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => path.relative(app, path.join(e.parentPath, e.name)).split(path.sep).join('/')).sort();
+const wrong = inside.find(name => /(^|\/)\.env|\.env$|sms-outbox/.test(name));
+if (wrong) stop(`${wrong} must not be in a release.`);
+const contents = inside.map(name => readFileSync(path.join(app, name)));
+// The package becomes public. Nobody can look for keys in a compressed file afterwards, so this is done here.
+const secrets = ['.env', `.env.${target}.server`].map(file => path.join(root, file)).filter(existsSync)
+  .flatMap(file => Object.entries(parseEnv(readFileSync(file, 'utf8')))).filter(([key, value]) => /KEY|PASSWORD|SECRET|DATABASE_URL/.test(key) && !key.startsWith('NEXT_PUBLIC_') && value.length >= 8);
+for (const [key, value] of secrets) { const at = contents.findIndex(data => data.includes(value)); if (at >= 0) stop(`The value of ${key} is in ${inside[at]}.`); }
+if (!secrets.some(([key]) => key === 'MOBILE_HASH_KEY')) stop('The private settings could not be read, so the package was not checked for them.');
+const hashOf = data => createHash('sha256').update(data).digest('base64url').slice(0, 22);
+const bundle = gzipSync(Buffer.concat(contents), { level: 9 });
+writeFileSync(path.join(folder, 'app.bundle'), bundle);
+writeFileSync(path.join(folder, 'files.json'), JSON.stringify({ bundle: hashOf(bundle), files: Object.fromEntries(inside.map((name, i) => [name, [hashOf(contents[i]), contents[i].length]])) }));
+rmSync(app, { recursive: true });
 const files = readdirSync(folder, { recursive: true, withFileTypes: true }).filter(e => e.isFile());
 const secret = files.find(e => /^\.env|sms-outbox/.test(e.name));
 if (secret) stop(`${secret.name} must not be in a release.`);
@@ -98,7 +98,7 @@ const names = readdirSync(folder).join(' ');
 run(process.platform === 'win32' ? `"${process.env.SystemRoot}\\System32\\tar.exe" -a -cf ../${zip} ${names}` : `zip -qr ../${zip} ${names}`, { cwd: folder });
 const size = statSync(path.join(out, zip)).size / 1e6;
 if (size > 100) stop(`${zip} is over the host's limit of 100 MB.`);
-console.log(`release/${target}/${zip}  ${files.length} files, ${size.toFixed(1)} MB`);
+console.log(`release/${target}/${zip}  ${inside.length} files, ${size.toFixed(1)} MB`);
 // The settings to upload on the hosting page, next to the zips and never inside them.
 const settings = path.join(root, `.env.${target}.server`);
 if (existsSync(settings)) {

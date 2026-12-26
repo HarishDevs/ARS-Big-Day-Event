@@ -21,7 +21,7 @@ Last updated: 2026-12-26
 - Phase 6 (Salesforce) is built and tested locally against a stand-in. Nothing has been sent to the real Salesforce. To complete it: Q6.
 - Phase 7 (Dashboards and reports) is complete locally: a home page per role, six reports with Excel downloads, and the audit log.
 - Phase 8 (Testing and hardening) is complete locally: automated tests, a browser test and a load test. See the [testing guide](documentation/TESTING/README.md). Speed on GoDaddy is not measured.
-- Phase 9 (Production deployment) is prepared, not done: zips for GoDaddy Node.js Hosting (D20), smoke test and [guide](documentation/DEPLOYMENT/GODADDY.md) are ready and were rehearsed in a Linux container. GoDaddy pulls the branch `live` (D23, D24), and its database has the tables since 2026-12-26. Next: get version 0.10.3 running there, create the first Super Admin and test; there is no staging (D22).
+- Phase 9 (Production deployment) is prepared, not done: zips for GoDaddy Node.js Hosting (D20), smoke test and [guide](documentation/DEPLOYMENT/GODADDY.md) are ready and were rehearsed in a Linux container. GoDaddy pulls the branch `live` (D23, D24), and its database has the tables since 2026-12-26. Next: publish version 0.10.4 there, create the first Super Admin and test; there is no staging (D22).
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - Nothing is deployed. The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -76,3 +76,4 @@ Last updated: 2026-12-26
 - 2026-12-26: GoDaddy pulls the branch `live` and starts it, but the app could not connect to the MySQL database; the pool hid the reason. Version 0.10.1 names the reason, keeps trying, uses encryption if the server asks for it and, as the user asked, creates the database if it is missing.
 - 2026-12-26: Updating on GoDaddy failed with `EEXIST` in `unpack.cjs`: the host puts a new version on top of the old one. Version 0.10.2 unpacks over any earlier version and checks every file. A push did not deploy by itself; the user pulls it on the hosting page.
 - 2026-12-26: Version 0.10.2 reached GoDaddy's MySQL (8.4.8, encrypted) and made the tables, but could not start: the host allows only one port. Version 0.10.3 runs the website inside the API's process.
+- 2026-12-26: Publishing 0.10.3 failed with `The package is not complete`: GoDaddy publishes a copy of the preview's folder without `node_modules` and `.next`. Version 0.10.4 carries the whole app in one file, `app.bundle`.

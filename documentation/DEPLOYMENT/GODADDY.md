@@ -30,7 +30,7 @@ Everything is included. The host has nothing to download.
 4. Deploy it. If it was deployed before the database and settings were there, deploy it again.
 5. Read the log. It should say `Database ... Applied: ...`, `Super Admin created` and `ARS Big Day is running`. If a setting is wrong it is named there, without its value.
 6. Remove `FIRST_ADMIN_NAME` and `FIRST_ADMIN_MOBILE`. They do nothing once there is a Super Admin.
-7. Publish it and connect `bigday.arssteels.net`.
+7. When the preview runs, publish it. GoDaddy then builds it again from the preview's files, so read that log too. Check that the published app has the same settings. Connect `bigday.arssteels.net`.
 
 That address exists in cPanel and points to the cPanel server. It has to point to Node.js Hosting instead: follow what GoDaddy shows when the address is connected. It may have to be removed from Domains in cPanel first.
 
@@ -75,7 +75,7 @@ Each commit on `live` is one version. Its `VERSION` file names the commit on `ma
 |---|---|
 | `Could not read package.json` | A zip with a folder at the top. Use the branch, or the zip from `release/` as it is |
 | `Missing script: "start"`, `This branch (main) holds the source code`, or the build fails on `prisma` or `tsc` | The app is connected to `main`, or still has an old upload. Choose the branch `live` and deploy again |
-| `The package is not complete` | The host did not fetch every file. Disconnect the repository and connect it again |
+| `The package is not complete` | Pull from GitHub again. If that does not help, disconnect the repository and connect it again. Version 0.10.3 always gave this when publishing; 0.10.4 does not |
 | The log still shows the old version number | Press "Pull from GitHub"; a restart uses the copy that is already there |
 | `Invalid settings` | The names below it are missing or wrong on the hosting page |
 | `DATABASE_URL: Invalid input` | The app has no MySQL database yet |
