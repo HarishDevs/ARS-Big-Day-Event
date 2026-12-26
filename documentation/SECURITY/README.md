@@ -17,7 +17,7 @@
 | Forgetting to protect a route | A route without an access rule refuses everybody |
 | A role reaching a route it should not | A test tries every route as every role, and fails if a route is missing from its table |
 | Foreign code or data leaving through a page | The website's content security policy names the addresses it may load from and send to. It allows inline scripts, which Next.js needs for pages built ahead of time |
-| Harmful uploads | Type and size are read from the bytes. SVG is refused. Files get a random name and are served with their checked type, `nosniff` and a sandbox policy |
+| Harmful uploads | Type and size are read from the bytes. SVG is refused. Pictures are kept in the database and served with their checked type, `nosniff` and a sandbox policy |
 | Losing all administrators | The last active Super Admin cannot be removed |
 | Test features in production | The API refuses to start with the emulator or file SMS sender when `NODE_ENV=production` |
 

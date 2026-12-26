@@ -34,6 +34,7 @@ test('migrate: agrees with Prisma, builds the same tables, and stops when someth
     assert.deepEqual((await migrate(url, folder, true)).pending.map(p => p.name), ['29990101000000_good']);
     assert.equal((await migrate(url, folder, true)).pending.length, 0);
     await assert.rejects(migrate(url, real, true), /newer than this release/);
+    assert.deepEqual((await migrate(url, real, true, { allowNewer: true })).unknown, ['29990101000000_good']);
     add('29990101000000_good', 'CREATE TABLE other (id INT);');
     await assert.rejects(migrate(url, folder, true), /changed after it was applied/);
     add('29990101000000_good', 'CREATE TABLE extra (id INT);');

@@ -1,6 +1,5 @@
 // Dealers, gifts, images, campaigns, wheel set-up and branding over real HTTP and MySQL.
 import assert from 'node:assert/strict';
-import { readdir } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import type { PrismaClient } from '@bigday/database';
 import { readImage } from './files/image.js';
@@ -66,7 +65,8 @@ test('images: upload, reuse, serve safely', async () => {
   assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
   assert.match(res.headers.get('cache-control')!, /immutable/);
   assert.deepEqual(Buffer.from(await res.arrayBuffer()), png(300, 200, 1));
-  assert.ok(!(await readdir(t.config.UPLOAD_DIR, { recursive: true })).some(f => f.endsWith('.part')));
+  assert.equal((await fetch(base + first.path, { headers: { 'If-None-Match': res.headers.get('etag')!, 'Cache-Control': 'max-age=0' } })).status, 304);
+  assert.equal((await fetch(`${base}/files/00000000-0000-4000-8000-000000000000`)).status, 404);
 });
 
 test('images: wrong content, size, type and people are refused', async () => {

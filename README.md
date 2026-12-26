@@ -31,7 +31,7 @@ Customer pages are at `/c/<campaign code>/<dealer code>`. Open or print them fro
 | `npm run dev:api` | API on http://localhost:4000/api/v1 |
 | `npm run dev:web` | Website on http://localhost:3000 |
 | `npm run dev:firebase` | Local stand-in for Firebase sign-in |
-| `npm run jobs` | Sends waiting leads to Salesforce once. On the server cron runs it every 5 minutes |
+| `npm run jobs` | Sends waiting leads to Salesforce once. On the host the API does this every 5 minutes |
 | `npm test` | All tests, using the built code and the local database |
 | `npm run test:e2e` | The full journey in Chrome or Edge. Stop the website and API first |
 | `npm run release -- production` | Makes the packages to upload. See [putting it on GoDaddy](documentation/DEPLOYMENT/GODADDY.md) |

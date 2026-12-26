@@ -1,115 +1,76 @@
-# Putting ARS Big Day on GoDaddy (cPanel)
+# Putting ARS Big Day on GoDaddy Node.js Hosting
 
-**Do the [hosting check](HOSTING_CHECK.md) first.** If "Setup Node.js App" is missing or its Node.js is older than 22.18, stop: this plan cannot run the application, and another host or plan has to be chosen (decision D4).
+GoDaddy's **Node.js Hosting** is part of the Deluxe plan (decision D20). It is not cPanel's "Setup Node.js App". Its rules are published at [godaddy/nodejs-hosting-agent-skill](https://github.com/godaddy/nodejs-hosting-agent-skill); the packages follow contract version 3.
 
-This was rehearsed in a Linux container with 1 processor and 1 GB of memory, not on GoDaddy itself. Names in cPanel can differ slightly.
+Rehearsed on 2026-12-26 in a Linux container with the same steps (install, build, `npm start`), a read-only disk and a separate MySQL server. **Not yet run on GoDaddy itself.** Its page may use slightly different names.
 
-Do everything for **staging** first, then repeat it for **production**. Its packages come from `.env.staging` and `npm run release -- staging`, and make folders of their own: `bigday-api-staging` and `bigday-web-staging`. Give it its own database, keys and data folder (`bigday-data-staging`), and never the production database.
+Do everything for **staging** first, then again for **production**. That makes four apps; Deluxe allows ten published ones.
 
-Replace `USER` with the cPanel user name everywhere.
-
-## 1. Addresses
-
-In cPanel, Domains, create `bigday.arssteels.net` and `api-bigday.arssteels.net`. Give each a document root of its own, which stays empty and is **outside `public_html`** (for example `/home/USER/site-bigday`). Inside it, the redirect rules of `arssteels.net` also apply and send visitors to the wrong page: seen on 2026-12-26. Check in SSL/TLS Status that both have a certificate, then turn on Force HTTPS Redirect for both.
-
-If `arssteels.net` is managed somewhere else, both names first need a DNS record that points to this server.
-
-## 2. Database
-
-In MySQL Databases, create an empty database and a user with a long password, and add the user to the database with All Privileges.
-
-## 3. Build the packages (on the development computer)
-
-1. Copy `infrastructure/deployment/release.env.example` to `.env.production` and fill it in. These are public values only.
-2. `npm run release -- production`
-3. This makes `release/production/bigday-api.tar.gz` and `bigday-web.tar.gz`. No installing or building is needed on the server.
-
-The Firebase project must list `bigday.arssteels.net` under Authentication, Settings, Authorized domains, or admin sign-in is refused.
-
-## 4. Upload
-
-In File Manager, upload both files to `/home/USER` (not `public_html`) and extract them there. This makes `bigday-api` and `bigday-web`.
-
-Also create the folder `/home/USER/bigday-data`. The cron jobs write their logs there and do nothing if it is missing.
-
-In File Manager's Settings, turn on Show Hidden Files, or `.env` cannot be seen.
-
-In `bigday-api`, copy `env.example` to `.env`, fill it in and set its permissions to 600. **Keep a copy of the two keys somewhere safe, away from the server.**
-
-## 5. The two applications
-
-In Setup Node.js App, create:
-
-| | API | Website |
+| App | Zip | Address |
 |---|---|---|
-| Node.js version | 22 | 22 |
-| Mode | Production | Production |
-| Application root | `bigday-api` | `bigday-web` |
-| Application URL | `api-bigday.arssteels.net` | `bigday.arssteels.net` |
-| Startup file | `app.cjs` | `app.cjs` |
+| Staging API | `bigday-api-staging-<version>.zip` | `api-bigday-staging.arssteels.net` |
+| Staging website | `bigday-web-staging-<version>.zip` | `bigday-staging.arssteels.net` |
+| Production API | `bigday-api-<version>.zip` | `api-bigday.arssteels.net` |
+| Production website | `bigday-web-<version>.zip` | `bigday.arssteels.net` |
 
-Do not press "Run NPM Install". Everything is included.
+## 1. Build the zips (on the development computer)
 
-The top of each application's page shows a command that contains a path such as `/home/USER/nodevenv/bigday-api/22/bin/activate`. The Node.js program is in the same folder: `/home/USER/nodevenv/bigday-api/22/bin/node`. It is called `NODE` below.
+1. Copy `infrastructure/deployment/release.env.example` to `.env.staging` or `.env.production` and fill it in. Public values only.
+2. `npm run release -- staging`, or `production`. The zips are in `release/`.
 
-## 6. Prepare the database
+Everything is included. The host has nothing to download.
 
-Our account has no Terminal or SSH (checked on 2026-12-25), so a cron job runs the commands once.
+## 2. The API
 
-1. In Cron Jobs, add a job for a few minutes ahead, with this command in one line. Fill in `USER`, `NODE`, the name and the mobile number of the first Super Admin:
+1. In Node.js Hosting, make an app and choose the region nearest to India.
+2. Add the managed **MySQL** database to it. The host gives the app its name and password by itself.
+3. Enter the settings from `infrastructure/deployment/server.env.example`, one by one. For the first start, also `FIRST_ADMIN_NAME` and `FIRST_ADMIN_MOBILE`. **Keep a copy of the two keys somewhere safe.**
+4. Upload the API zip and deploy it.
+5. Read the log. When it starts, the API makes its tables and the first Super Admin. It should say `Database ... Applied: ...` and `Super Admin created`. If a setting is wrong it is named there, without its value.
+6. Remove `FIRST_ADMIN_NAME` and `FIRST_ADMIN_MOBILE`. They do nothing once there is a Super Admin.
+7. Publish it and connect its address.
 
-   ```sh
-   cd /home/USER/bigday-api && (NODE run.cjs setup; NODE run.cjs admin:create --name "Full Name" --mobile 9XXXXXXXXX; NODE run.cjs check) > /home/USER/bigday-data/setup.log 2>&1
-   ```
+## 3. The website
 
-2. When the time has passed, open `bigday-data/setup.log` in File Manager. It must say "Super Admin created", and `check` must show no FAIL. The line with "Settings are complete" also names the exact Node.js release, which must be 22.18 or later.
-3. **Delete the cron job and `setup.log`**: the job contains a mobile number.
-4. Restart both applications in Setup Node.js App.
+Make a second app **without** a database or settings, upload the website zip, publish it and connect its address.
 
-If something has to be corrected, run it again. Nothing is made twice; the second time it says that the user already exists.
+Use the published addresses. A preview can only be opened by someone signed in to GoDaddy, so the website cannot reach an API that is only a preview.
 
-"Run JS script" on the API's page may also offer `setup`, `check`, `jobs` and `backup`. It cannot run `admin:create`.
+An address that already exists in cPanel points to the cPanel server. It has to point to Node.js Hosting instead: follow what GoDaddy shows when the address is connected. It may have to be removed from Domains in cPanel first.
 
-With a Terminal, the same three commands can be typed in the `bigday-api` folder.
+## 4. Check it
 
-## 7. Cron jobs
-
-| When | Command |
-|---|---|
-| Every 5 minutes (`*/5 * * * *`), or the shortest allowed | `cd /home/USER/bigday-api && NODE run.cjs jobs > /home/USER/bigday-data/jobs.log 2>&1` |
-| Every night (`30 2 * * *`) | `cd /home/USER/bigday-api && NODE run.cjs backup > /home/USER/bigday-data/backup.log 2>&1` |
-
-Production only needs the backup. See [backup and restore](BACKUP.md).
-
-## 8. Check it
-
-1. On the development computer: `npm run smoke -- https://bigday.arssteels.net https://api-bigday.arssteels.net`. Every line must say OK.
-2. Look in the API's log (the `stderr.log` file in `bigday-api`, or the log path set on its page). If it says that visitors' addresses are hidden, set `TRUST_PROXY_HOPS` in `.env` to the number it names and restart. **Otherwise all customers together share one limit of 300 codes an hour.** If it names 0, the host does not pass addresses on: raise `OTP_HOURLY_PER_IP` instead.
-3. Sign in as Super Admin and set up a small test campaign.
-4. Go through it on a phone: QR code, SMS, registration, spin, giving the gift.
-5. Restart the API and check that the waiting lead is still listed under Salesforce.
+1. `npm run smoke -- https://bigday-staging.arssteels.net https://api-bigday-staging.arssteels.net`. Every line must say OK.
+2. Look in the API's log. If it says that visitors' addresses are hidden, set `TRUST_PROXY_HOPS` to the number it names and start it again. **Otherwise all customers together share one limit of 300 codes an hour.**
+3. Sign in as Super Admin and set up a small test campaign with pictures.
+4. Deploy the same zip again and check that the campaign and pictures are still there.
+5. Go through it on a phone: QR code, SMS, registration, spin, giving the gift.
 
 Do the test campaign on staging. Test entries on production cannot be deleted, and would be sent to Salesforce.
 
+## Preview and live share one database
+
+GoDaddy gives the preview and the published copy of an app **the same database**. A test in the preview of the production API is a real entry. That is why staging has apps of its own.
+
 ## A new version
 
-1. Run `backup` (a cron job for a few minutes ahead, as in section 7), and check in `backup.log` that it says Saved.
-2. Build and upload the new packages.
-3. In `bigday-api`, rename `app` to `app-old`. Do the same in `bigday-web`.
-4. Extract both packages over the folders. `.env` is not in the package and stays as it is.
-5. Run `setup` as in section 6, but without `admin:create`, and read the log. Then restart the API, then the website.
-6. Run the smoke test. Delete `app-old` when all is well.
+1. Change `version` in `package.json`, commit, and tag it (`git tag v0.9.1`).
+2. Build the zips, upload them to the staging apps and check them.
+3. Production: first the API, then the website. Run the smoke test.
 
-Choose a quiet moment: the site is away for a few minutes between steps 3 and 5.
+Each zip has its number in its name, and a `VERSION` file with the Git commit it was made from.
 
-**Going back:** rename `app` to `app-new` and `app-old` to `app`, then restart. This only works if step 5 did not say "Applied". If it did, the database has changed as well: ask the developer, or restore the backup, which loses what happened since.
+**Going back:** deploy the earlier version again. The database keeps its newer tables, and the earlier version accepts that. For this reason a new version may only **add** to the tables; removing or renaming has to wait for a later version.
 
 ## If something is wrong
 
-| What you see | Look at |
+| What you see | What to do |
 |---|---|
-| "We're sorry, but something went wrong", or 503 | The application's log. Wrong settings are named there without their values |
-| The website opens but says it cannot reach ARS Big Day | Run the smoke test. `WEB_ORIGIN` on the server must be exactly the website's address |
-| Admin sign-in fails after the code | Firebase authorized domains; `FIREBASE_PROJECT_ID` the same in `.env` and `.env.production` |
-| "Very busy" messages | Resource Usage in cPanel. The plan's limits may have been reached |
-| Leads stay on Waiting | `jobs.log`, then the Salesforce page in the admin site |
+| `Could not read package.json` | The zip has a folder at the top. Upload the zip from `release/` as it is |
+| `Missing script: "start"` | An old package. Build it again |
+| `Invalid settings` | The names below it are missing or wrong on the hosting page |
+| `DATABASE_URL: Invalid input` | The app has no MySQL database yet |
+| `Another set-up is running` | Two copies started together and one waited too long. Start it again |
+| The website says it cannot reach ARS Big Day | Run the smoke test. `WEB_ORIGIN` must be exactly the website's address |
+| Admin sign-in fails after the code | Phone sign-in and authorized domains in Firebase |
+| Leads stay on Waiting | The Salesforce page in the admin site. The API sends them every 5 minutes |

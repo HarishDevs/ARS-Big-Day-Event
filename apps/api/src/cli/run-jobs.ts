@@ -1,4 +1,4 @@
-// Sends waiting leads to Salesforce. Run it every 5 minutes with cron. It ends within 4 minutes, and overlapping runs are safe.
+// Sends waiting leads to Salesforce. On the host start.ts does this. It ends within 4 minutes, and overlapping runs are safe.
 // npm run jobs
 import { createApp } from '../app.js';
 import { loadConfig } from '../common/config.js';

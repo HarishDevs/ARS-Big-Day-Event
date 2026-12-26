@@ -25,7 +25,7 @@ GoDaddy's help pages list 1 CPU core, 1 GB RAM, 30 entry processes and 30 MySQL 
 |---|---|
 | Few database connections | 5 per API process, set by `DATABASE_POOL_SIZE` |
 | No Redis | Rate limits, job locks and the Salesforce queue are MySQL tables |
-| Processes may be stopped when idle | Nothing important lives in memory. A cPanel cron job runs the queue. |
+| Processes may be stopped when idle | Nothing important lives in memory. The API runs the queue every 5 minutes (D20). |
 | Low memory | Prisma without its separate engine; images resized on upload. Measured idle on Windows: API 152 MB, web 98 MB. |
 | Builds may exceed limits | Build elsewhere and upload the result |
 
@@ -60,6 +60,6 @@ Stock formula. The spec's example leaves out issued stock, which would make a gi
 | 6 Salesforce | OAuth, field mapping, queue worker, retry, monitoring | Lead field API names, connected app |
 | 7 Dashboards | Coordinator, branding, Super Admin, reports, exports | - |
 | 8 Hardening | End-to-end, security, load and data-integrity tests | - |
-| 9 Deployment | Hosting check, domains, SSL, backups, handover | cPanel access |
+| 9 Deployment | Hosting check, domains, SSL, backups, handover | GoDaddy Node.js Hosting |
 
 **The hosting check should happen now, not in Phase 9,** because a missing feature would change the design.

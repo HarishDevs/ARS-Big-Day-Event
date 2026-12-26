@@ -52,11 +52,11 @@ await check('Website opens', async () => {
 });
 await check('Customer page opens', async () => { const r = await get(`${web}/c/TEST/TEST`); expect(r.status === 200, `status ${r.status}`); });
 await check('Settings and code cannot be downloaded', async () => {
-  for (const site of [web, api]) for (const file of ['/.env', '/app.cjs', '/run.cjs', '/package.json']) { const r = await get(site + file); expect(r.status !== 200, `${site}${file} can be opened`); }
+  for (const site of [web, api]) for (const file of ['/.env', '/app.cjs', '/unpack.cjs', '/package.json', '/VERSION']) { const r = await get(site + file); expect(r.status !== 200, `${site}${file} can be opened`); }
 });
 if (!at) for (const site of [web, api]) {
   await check(`Certificate of ${new URL(site).host}`, async () => { const { days } = await get(site); expect(!(days < 14), `ends in ${days} days`); return Number.isFinite(days) ? `valid for ${days} days` : 'valid'; });
-  await check(`http leads to https on ${new URL(site).host}`, async () => { const r = await get(site.replace('https:', 'http:')); expect(r.status >= 300 && r.status < 400 && r.headers.location?.startsWith('https://'), `status ${r.status}. Turn on Force HTTPS Redirect in cPanel, Domains`); });
+  await check(`http leads to https on ${new URL(site).host}`, async () => { const r = await get(site.replace('https:', 'http:')); expect(r.status >= 300 && r.status < 400 && r.headers.location?.startsWith('https://'), `status ${r.status}. Turn on the redirect to https on the hosting page`); });
 }
 console.log(failed ? `\n${failed} checks failed.` : '\nAll checks passed.');
 process.exitCode = failed ? 1 : 0;

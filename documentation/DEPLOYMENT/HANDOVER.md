@@ -2,7 +2,6 @@
 
 ## Before going live
 
-- [ ] The [hosting check](HOSTING_CHECK.md) is filled in and the plan is suitable
 - [ ] Staging works, including the whole journey on a real phone
 - [ ] Firebase project: phone sign-in on, only our domains, SMS limited to India
 - [ ] SMS gateway connected, with a **new** password. Until then no customer can take part
@@ -10,7 +9,7 @@
 - [ ] Consent and privacy wording approved
 - [ ] Decided how long used codes and ended customer sessions are kept
 - [ ] The two keys are saved away from the server
-- [ ] A backup was made, copied elsewhere and restored once
+- [ ] It is known how the database is backed up and restored ([open question](BACKUP.md))
 - [ ] The smoke test passes on production
 - [ ] Campaign, dealers, gifts and stock entered, and the wheel looked at for every dealer
 - [ ] QR posters printed **from the live website**, and one scanned with a phone
@@ -29,10 +28,10 @@
 
 | When | What |
 |---|---|
-| Daily during a campaign | Home page: gifts running low, failed leads. Copy the backup elsewhere |
-| Weekly | Read `backup.log` and `jobs.log`. Press "Check records" on the Stock page |
+| Daily during a campaign | Home page: gifts running low, failed leads |
+| Weekly | Read the API's log. Press "Check records" on the Stock page |
 | When someone leaves | Set the user to Inactive. They are signed out at once |
-| Monthly | Resource Usage in cPanel; run the smoke test, which also checks the certificates |
+| Monthly | Run the smoke test, which also checks the certificates |
 | Every few months | A developer updates the packages (`npm audit`), runs all [tests](../TESTING/README.md) and makes a new version |
 
 ## Where things are

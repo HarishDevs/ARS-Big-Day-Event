@@ -128,7 +128,7 @@ Verified:
 
 Not done or not verified:
 - Anything against the real Salesforce: sign-in, permissions, validation rules, duplicate rules, automations.
-- Cron on GoDaddy. Without cron, leads go only when a Super Admin presses "Send now".
+- Sending on GoDaddy. Since Phase 9 the API does this by itself.
 
 ## Phase 7
 
@@ -164,20 +164,25 @@ Not done or not verified:
 
 ## Phase 9
 
-**Prepared, not complete.** Nothing is deployed: the GoDaddy account has not been checked.
+**Prepared, not complete.** Nothing runs on GoDaddy yet.
+
+The first plan was cPanel (commit `a9a58f2`). On 2026-12-26 the hosting turned out to be GoDaddy's Node.js Hosting, so this was changed.
 
 Done:
-- `npm run release`: two packages of about 4 MB that need no installing on the server.
-- Server commands: `setup`, `check`, `admin:create`, `jobs`, `backup`, `restore`.
+- `npm run release`: two zips of about 5 MB that follow GoDaddy's published rules.
+- The API makes its tables and the first Super Admin when it starts, and sends leads every 5 minutes.
+- Pictures are kept in the database.
 - `npm run smoke`: checks a live site from outside.
 - A log message when the host hides visitors' addresses, which would make everyone share one limit.
 - Guides: [GoDaddy](DEPLOYMENT/GODADDY.md), [backup](DEPLOYMENT/BACKUP.md), [handover](DEPLOYMENT/HANDOVER.md).
 
 Verified:
-- 137 automated tests with MySQL 8.0. The 128 API and database tests also with MariaDB 10.6.
-- A rehearsal in a Linux container with Node.js 22, 1 processor, 1 GB of memory, an ordinary user, HTTPS and production settings: set-up, smoke test, registration, spin, giving the gift, restart with a lead waiting, backup, restore into an empty database. 100 page requests at a time: no errors, under 400 MB of memory. SMS and Firebase sign-in were left out by starting from a session made in the database.
-- Backup and restore with MySQL 8.0.46's own programs, as a limited database user: the copy was identical.
+- 143 automated tests with MySQL 8.0.
+- A rehearsal of version 0.9.0 in Linux containers: install, build and `npm start`, Node.js 22, 1 processor, 512 MB, a read-only disk, an ordinary user and a separate MySQL 8.0 server. Two API copies started together on an empty database: one set it up, the other waited. 226 MB for the API and 64 MB for the website.
 
 Not done or not verified:
-- Anything on GoDaddy: its Node.js, its limits, cron, addresses and certificates.
+- Anything on GoDaddy itself: limits, addresses, certificates, proxies.
+- Speed with pictures in the database under load.
+- Backups (Q13).
+- MariaDB since the pictures moved.
 - Real SMS, Firebase and Salesforce.

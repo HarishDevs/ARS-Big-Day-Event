@@ -14,4 +14,4 @@ The model is `packages/database/prisma/schema.prisma`. MySQL 8.0.16 or later, or
 2. From `packages/database`, run `npx prisma migrate dev --name <change>` against the local database.
 3. Check the SQL, then commit it. Never edit a migration that has been applied.
 
-Servers use `node run.cjs setup`, which applies only pending migrations and does not need the Prisma command line. It keeps Prisma's own table, so both agree.
+On the host the API applies pending migrations when it starts, without the Prisma command line. A migration may only add: preview and live share one database. It keeps Prisma's own table, so both agree.

@@ -1,5 +1,3 @@
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 
 export const CONFIG = Symbol('CONFIG');
@@ -11,8 +9,6 @@ const key = z.string().transform((value, ctx) => {
   return z.NEVER;
 });
 const isOrigin = (v: string) => URL.canParse(v) && new URL(v).origin === v;
-
-const DEFAULT_UPLOADS = fileURLToPath(new URL('../../../../uploads', import.meta.url));
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -38,10 +34,11 @@ const schema = z.object({
   OTP_HOURLY_PER_MOBILE: z.coerce.number().int().min(1).max(50).default(5),
   // Generous, because every visitor at a dealer may share one connection.
   OTP_HOURLY_PER_IP: z.coerce.number().int().min(1).max(10_000).default(300),
-  // Uploaded images. Keep it outside the folders that a new release replaces.
-  UPLOAD_DIR: z.string().default(DEFAULT_UPLOADS).refine(path.isAbsolute, 'must be a full path'),
-  // Where the backup command puts its files. Keep it outside public_html.
-  BACKUP_DIR: z.string().refine(path.isAbsolute, 'must be a full path').optional(),
+  // The API prepares its database when it starts and sends waiting leads by itself. For hosts without a command line or cron.
+  SELF_SERVICE: z.stringbool().default(false),
+  // Only used when there is no Super Admin yet.
+  FIRST_ADMIN_NAME: z.string().optional(),
+  FIRST_ADMIN_MOBILE: z.string().optional(),
   // Salesforce My Domain address and the client credentials of a connected app. The other Salesforce settings are in the admin site.
   SALESFORCE_LOGIN_URL: z.string().refine(isOrigin, 'must be an address without a path, such as https://yourcompany.my.salesforce.com').optional(),
   SALESFORCE_CLIENT_ID: z.string().optional(),
@@ -53,8 +50,6 @@ const schema = z.object({
     ctx.addIssue({ code: 'custom', path: ['MOBILE_ENCRYPTION_KEY'], message: 'must differ from MOBILE_HASH_KEY' });
   if (c.NODE_ENV === 'production' && !c.WEB_ORIGIN.startsWith('https://'))
     ctx.addIssue({ code: 'custom', path: ['WEB_ORIGIN'], message: 'must use https in production' });
-  if (c.NODE_ENV === 'production' && c.UPLOAD_DIR === DEFAULT_UPLOADS)
-    ctx.addIssue({ code: 'custom', path: ['UPLOAD_DIR'], message: 'must be set in production, outside the folder that a new release replaces' });
   if (c.NODE_ENV === 'production' && c.SMS_PROVIDER === 'file')
     ctx.addIssue({ code: 'custom', path: ['SMS_PROVIDER'], message: 'file is for local testing only' });
   const salesforce = [c.SALESFORCE_LOGIN_URL, c.SALESFORCE_CLIENT_ID, c.SALESFORCE_CLIENT_SECRET].filter(Boolean).length;
@@ -68,9 +63,16 @@ const schema = z.object({
 });
 export type AppConfig = z.output<typeof schema>;
 
+/** GoDaddy Node.js Hosting gives its database as five separate settings. */
+function databaseUrl(env: NodeJS.ProcessEnv): string | undefined {
+  const { DATABASE_URL, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD } = env;
+  if (DATABASE_URL || !DB_HOST || !DB_NAME || !DB_USER) return DATABASE_URL;
+  return `mysql://${encodeURIComponent(DB_USER)}:${encodeURIComponent(DB_PASSWORD ?? '')}@${DB_HOST}:${DB_PORT || 3306}/${DB_NAME}?allowPublicKeyRetrieval=true`;
+}
+
 /** Stops the app at start-up if a setting is wrong. Names the setting but never prints its value. */
 export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
-  const result = schema.safeParse(Object.fromEntries(Object.entries(env).filter(([, v]) => v !== '')));
+  const result = schema.safeParse(Object.fromEntries(Object.entries({ ...env, DATABASE_URL: databaseUrl(env) }).filter(([, v]) => v !== undefined && v !== '')));
   if (result.success) return result.data;
   throw new Error('Invalid settings:\n' + result.error.issues.map(i => `  ${i.path.join('.')}: ${i.message}`).join('\n'));
 }

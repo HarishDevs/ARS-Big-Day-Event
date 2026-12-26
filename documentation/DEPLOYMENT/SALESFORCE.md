@@ -9,7 +9,7 @@ Try it in a sandbox first. A Salesforce administrator does steps 1 to 3. Never p
 5. **Admin site.** Sign in as a Super Admin and open Salesforce. Enter the API name of the field from step 1, review the mapping, and press "Check connection".
 6. **Before switching on:** customers already waiting are sent as well, including any test customers.
 7. Tick "Send customers to Salesforce", save, press "Send now", and look at the first lead in Salesforce.
-8. **Cron.** Add the job for leads from [GODADDY.md](GODADDY.md), section 7.
+8. **Sending.** On the host the API sends waiting leads every 5 minutes. Nothing has to be set up for it.
 
 ## Good to know
 

@@ -1,8 +1,5 @@
-// For tests only: the real API over HTTP with a database and upload folder of its own.
+// For tests only: the real API over HTTP with a database of its own.
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { createDatabase, seedRoles } from '@bigday/database';
 import { createTestDatabase } from '@bigday/database/testing';
 import type { RoleCode } from '@bigday/shared-types';
@@ -22,10 +19,9 @@ export async function ok(work: Promise<Reply>, status = 200): Promise<any> {
 }
 
 export async function startTestApi(database: string, sms?: SmsSender, env: NodeJS.ProcessEnv = {}) {
-  const uploads = await mkdtemp(path.join(tmpdir(), 'bigday-uploads-'));
   const config = {
     ...loadConfig({ ...process.env, NODE_ENV: 'test', FIREBASE_PROJECT_ID: 'bigday-test', FIREBASE_AUTH_EMULATOR: 'false', SALESFORCE_LOGIN_URL: '', SALESFORCE_CLIENT_ID: '', SALESFORCE_CLIENT_SECRET: '', ...env }),
-    DATABASE_URL: await createTestDatabase(database), UPLOAD_DIR: uploads,
+    DATABASE_URL: await createTestDatabase(database),
   };
   const crypto = new CryptoService(config);
   const db = createDatabase(config.DATABASE_URL, 5);
@@ -56,6 +52,6 @@ export async function startTestApi(database: string, sms?: SmsSender, env: NodeJ
     } });
     return `bigday_admin=${token}`;
   }
-  const stop = async () => { await app.close(); await db.$disconnect(); await rm(uploads, { recursive: true, force: true }); };
+  const stop = async () => { await app.close(); await db.$disconnect(); };
   return { app, base, config, crypto, db, call, sessionFor, stop };
 }

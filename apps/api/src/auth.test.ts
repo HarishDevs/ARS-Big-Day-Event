@@ -1,6 +1,5 @@
 // Sign-in, permissions and dealer isolation over real HTTP and MySQL. Only the SMS gateway and Google's keys are replaced.
 import assert from 'node:assert/strict';
-import path from 'node:path';
 import { after, before, beforeEach, test } from 'node:test';
 import { Controller, Get, Module } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -381,8 +380,7 @@ test('users: a Super Admin cannot lock themselves out, and two cannot remove eac
 });
 
 test('settings: the emulator and test SMS cannot be used in production', () => {
-  const env = { ...process.env, NODE_ENV: 'production', WEB_ORIGIN: 'https://x.example', FIREBASE_PROJECT_ID: 'demo-bigday', FIREBASE_AUTH_EMULATOR: 'false', SMS_PROVIDER: 'none', UPLOAD_DIR: path.resolve('elsewhere') };
-  assert.throws(() => loadConfig({ ...env, UPLOAD_DIR: '' }), /UPLOAD_DIR/);
+  const env = { ...process.env, NODE_ENV: 'production', WEB_ORIGIN: 'https://x.example', FIREBASE_PROJECT_ID: 'demo-bigday', FIREBASE_AUTH_EMULATOR: 'false', SMS_PROVIDER: 'none' };
   assert.doesNotThrow(() => loadConfig(env));
   assert.throws(() => loadConfig({ ...env, FIREBASE_AUTH_EMULATOR: 'true' }), /FIREBASE_AUTH_EMULATOR/);
   assert.throws(() => loadConfig({ ...env, SMS_PROVIDER: 'file' }), /SMS_PROVIDER/);

@@ -10,7 +10,7 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D1 | 2026-12-25 | `MEMORY.md`, `DECISIONS.md` and `TECHNICAL.md` are the project's record. All work follows them. |
 | D2 | 2026-12-25 | Build ARS Big Day as a standalone platform, following `documentation/BRD/MASTER_SPEC.md`. It is not part of ARS CMS. |
 | D3 | 2026-12-25 | Modular monolith: Next.js, NestJS, MySQL, Prisma, TypeScript, REST. No microservices, no required Redis. |
-| D4 | 2026-12-25 | Host on GoDaddy Deluxe shared hosting with cPanel, Node.js 22 if supported. |
+| D4 | 2026-12-25 | Replaced by D20. Was: host on GoDaddy Deluxe shared hosting with cPanel, Node.js 22 if supported. |
 | D5 | 2026-12-25 | One participation per mobile number per campaign, across all dealers. |
 | D6 | 2026-12-25 | The backend picks the winner. Zero-stock gifts stay on the wheel, greyed out, and never win. Segments are equal in size. |
 | D7 | 2026-12-25 | Reservation is atomic, stock is never negative, and collection does not deduct twice. |
@@ -26,6 +26,8 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D17 | 2026-12-25 | Downloaded reports show full mobile numbers. Replaces P27. Lists on screen stay masked, as the spec asks. |
 | D18 | 2026-12-25 | The code is kept in the public GitHub repository `HarishDevs/ARS-Big-Day-Event`. |
 | D19 | 2026-12-26 | Admin sign-in uses the Firebase project of ARS CMS, with a web app of its own. The project the user gave is also used by the Power BI website and the Approval System. Everything else stays separate (D2). |
+| D20 | 2026-12-26 | Host on GoDaddy's Node.js Hosting, which is part of the Deluxe plan, with its managed MySQL. Not cPanel. |
+| D21 | 2026-12-26 | Changes are committed, given a version number and pushed to GitHub. |
 
 ## Defaults awaiting confirmation
 
@@ -61,6 +63,8 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | P28 | Downloads are CSV files that open in Excel, at most 20,000 lines each, and every download is recorded in the audit log | The spec allows CSV or Excel; the limit suits shared hosting |
 | P29 | The audit log and user activity are for Super Admins only. The Salesforce report is for Super Admins and Central Coordinators. Branding Admins see campaigns and gifts, but no customers, stock or reports. | Follows the spec's report lists per role |
 | P30 | "Customers" counts registrations, so a person in two campaigns counts twice. There is one home page that changes with the role, instead of three addresses. | The spec asks for totals without defining them, and only suggests the addresses |
+| P31 | Pictures are kept in the database | The host does not promise to keep files |
+| P32 | The API makes its tables at start, creates the first Super Admin from two settings, and sends leads every 5 minutes by itself | The host has no command line and no cron |
 
 ## Old v3 page
 

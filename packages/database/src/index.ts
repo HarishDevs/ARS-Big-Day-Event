@@ -15,8 +15,8 @@ export function connectionOptions(databaseUrl: string) {
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
     database: url.pathname.slice(1),
-    // MySQL 8 logins without TLS need this. Only safe when the server is on the same machine.
-    allowPublicKeyRetrieval: local,
+    // MySQL 8 logins without TLS need this. Only safe on the same machine, or on a host's own network when asked for.
+    allowPublicKeyRetrieval: local || url.searchParams.get('allowPublicKeyRetrieval') === 'true',
   };
 }
 

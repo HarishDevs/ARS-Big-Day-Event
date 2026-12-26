@@ -1,23 +1,24 @@
-import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, rename, writeFile } from 'node:fs/promises';
-import path from 'node:path';
-import { Controller, Get, Inject, Param, ParseUUIDPipe, Post, Req, Res } from '@nestjs/common';
+import { createHash } from 'node:crypto';
+import { Controller, Get, Param, ParseUUIDPipe, Post, Req, Res } from '@nestjs/common';
 import type { ImageRef } from '@bigday/shared-types';
 import type { Request, Response } from 'express';
 import { Admin, Public, RequirePermission, type AdminAccess } from '../access/access.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AppError } from '../common/app-error.js';
-import { CONFIG, type AppConfig } from '../common/config.js';
 import { DatabaseService } from '../database/database.module.js';
-import { EXTENSION, readImage } from './image.js';
+import { readImage } from './image.js';
 
 const MAX_SIDE = 4000;
+const KEEP = 24;
+interface Picture { type: string; bytes: Buffer }
 const invalid = (message: string) => new AppError('VALIDATION_FAILED', 422, message, { image: message });
 export const imageRef = (id: string | null | undefined): ImageRef | null => (id ? { id, path: `/files/${id}` } : null);
 
 @Controller()
 export class FilesController {
-  constructor(private readonly database: DatabaseService, private readonly audit: AuditService, @Inject(CONFIG) private readonly config: AppConfig) {}
+  /** A wheel asks for the same few pictures again and again. Each is at most 1 MB. */
+  private readonly recent = new Map<string, Picture>();
+  constructor(private readonly database: DatabaseService, private readonly audit: AuditService) {}
 
   /** The body is the image itself. app.ts limits its size. */
   @RequirePermission('gifts.manage', 'branding.manage') @Post('admin/files')
@@ -30,14 +31,8 @@ export class FilesController {
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     const same = await db.fileAsset.findFirst({ where: { sha256 }, select: { id: true } });
     if (same) return imageRef(same.id)!;
-    const storageKey = `${sha256.slice(0, 2)}/${randomUUID()}.${EXTENSION[info.type]}`;
-    const target = path.join(this.config.UPLOAD_DIR, storageKey);
-    await mkdir(path.dirname(target), { recursive: true });
-    // Written under another name first, so a half-written file is never served.
-    await writeFile(`${target}.part`, bytes, { flag: 'wx' });
-    await rename(`${target}.part`, target);
     return db.$transaction(async tx => {
-      const file = await tx.fileAsset.create({ data: { storageKey, mimeType: info.type, sizeBytes: bytes.length, width: info.width, height: info.height, sha256, uploadedById: admin.userId } });
+      const file = await tx.fileAsset.create({ data: { content: { create: { bytes: new Uint8Array(bytes) } }, mimeType: info.type, sizeBytes: bytes.length, width: info.width, height: info.height, sha256, uploadedById: admin.userId } });
       await this.audit.record(tx, req, { action: 'file.upload', entityType: 'file', entityId: file.id, actorUserId: admin.userId, after: { type: info.type, bytes: bytes.length } });
       return imageRef(file.id)!;
     });
@@ -46,13 +41,17 @@ export class FilesController {
   /** An image never changes once uploaded, so browsers may keep it. */
   @Public() @Get('files/:id')
   async serve(@Param('id', ParseUUIDPipe) id: string, @Res() res: Response): Promise<void> {
-    const file = await this.database.client.fileAsset.findUniqueOrThrow({ where: { id } });
-    await new Promise<void>((resolve, reject) => res.sendFile(file.storageKey, {
-      root: this.config.UPLOAD_DIR, dotfiles: 'deny', immutable: true, maxAge: '365d',
-      headers: { 'Content-Type': file.mimeType, 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'same-site' },
-    }, error => {
-      if (!error || res.headersSent) resolve();
-      else reject(new AppError('NOT_FOUND', 404, 'Not found.'));
-    }));
+    const picture = this.recent.get(id) ?? await this.load(id);
+    this.recent.delete(id);
+    this.recent.set(id, picture);
+    for (const oldest of this.recent.keys()) { if (this.recent.size <= KEEP) break; this.recent.delete(oldest); }
+    res.set({ 'Content-Type': picture.type, 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Security-Policy': "default-src 'none'; sandbox", 'Cross-Origin-Resource-Policy': 'same-site' });
+    res.send(picture.bytes);
+  }
+
+  private async load(id: string): Promise<Picture> {
+    const file = await this.database.client.fileContent.findUnique({ where: { fileId: id }, include: { file: { select: { mimeType: true } } } });
+    if (!file) throw new AppError('NOT_FOUND', 404, 'Not found.');
+    return { type: file.file.mimeType, bytes: Buffer.from(file.bytes) };
   }
 }

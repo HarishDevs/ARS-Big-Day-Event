@@ -639,9 +639,18 @@ model JobLock {
 
 // ---------- Branding, settings, audit ----------
 
+/// The bytes of a picture, apart from its details so that lists stay quick.
+model FileContent {
+  fileId String @id @map("file_id") @db.Char(36)
+  bytes  Bytes  @db.MediumBlob
+
+  file FileAsset @relation(fields: [fileId], references: [id], onDelete: Restrict)
+
+  @@map("file_contents")
+}
+
 model FileAsset {
   id           String   @id @default(uuid(7)) @db.Char(36)
-  storageKey   String   @unique @map("storage_key") @db.VarChar(190)
   mimeType     String   @map("mime_type") @db.VarChar(60)
   sizeBytes    Int      @map("size_bytes") @db.UnsignedInt
   width        Int?     @db.UnsignedInt
@@ -650,6 +659,7 @@ model FileAsset {
   uploadedById String?  @map("uploaded_by_id") @db.Char(36)
   createdAt    DateTime @default(now()) @map("created_at") @db.DateTime(3)
 
+  content           FileContent?
   uploadedBy        User?             @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
   gifts             GiftMaster[]      @relation("GiftImage")
   campaignGifts     CampaignGift[]    @relation("CampaignGiftImage")

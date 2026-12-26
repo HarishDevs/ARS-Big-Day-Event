@@ -1,9 +1,10 @@
-// Builds two packages to upload to the server. Nothing has to be installed or built there.
+// Builds two packages for GoDaddy Node.js Hosting, following https://github.com/godaddy/nodejs-hosting-agent-skill (contract 3).
+// Everything is included, so the host has nothing to install.
 //   npm run release -- production     reads .env.production
 //   npm run release -- staging        reads .env.staging
 // These files hold only the public settings listed in infrastructure/deployment/release.env.example.
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
@@ -35,16 +36,19 @@ const [apiName, webName] = ['bigday-api', 'bigday-web'].map(name => (target === 
 const out = path.join(root, 'release', target);
 rmSync(out, { recursive: true, force: true });
 const server = path.join(root, 'infrastructure/deployment/server');
-const version = `${new Date().toISOString().slice(0, 16)}Z`;
+const builtAt = `${new Date().toISOString().slice(0, 16)}Z`;
+const number = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8')).version;
+const git = args => spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout.trim();
+const commit = git(['rev-parse', '--short', 'HEAD']) + (git(['status', '--porcelain']) ? ' with changes that are not in Git' : '');
 
 // ---- API: only the files that are really used
 const api = path.join(out, apiName);
 const { nodeFileTrace } = createRequire(import.meta.url)('next/dist/compiled/@vercel/nft');
 const dist = path.join(root, 'apps/api/dist');
-const { fileList, warnings } = await nodeFileTrace(['main.js', ...readdirSync(path.join(dist, 'cli')).filter(f => f.endsWith('.js')).map(f => `cli/${f}`)].map(f => path.join(dist, f)), {
+const { fileList, warnings } = await nodeFileTrace([path.join(dist, 'main.js')], {
   base: root,
   // Local folders that the code only names. They never belong in a release.
-  ignore: name => /^(\.dev|\.env|uploads|backups|release)/.test(name),
+  ignore: name => /^(\.dev|\.env|release)/.test(name),
 });
 const links = readdirSync(path.join(root, 'node_modules/@bigday')).map(name => ({ name, real: path.relative(root, realpathSync(path.join(root, 'node_modules/@bigday', name))) }));
 for (const name of fileList) {
@@ -56,9 +60,6 @@ for (const name of fileList) {
 }
 cpSync(path.join(root, 'packages/database/prisma/migrations'), path.join(api, 'app/migrations'), { recursive: true });
 cpSync(path.join(server, 'api.cjs'), path.join(api, 'app.cjs'));
-cpSync(path.join(server, 'run.cjs'), path.join(api, 'run.cjs'));
-cpSync(path.join(root, 'infrastructure/deployment/server.env.example'), path.join(api, 'env.example'));
-writeFileSync(path.join(api, 'package.json'), JSON.stringify({ name: apiName, private: true, scripts: Object.fromEntries(['setup', 'check', 'jobs', 'backup'].map(c => [c, `node run.cjs ${c}`])) }, null, 2));
 
 // ---- Website
 const web = path.join(out, webName);
@@ -68,15 +69,36 @@ cpSync(path.join(built, 'standalone'), path.join(web, 'app'), { recursive: true,
 cpSync(path.join(built, 'static'), path.join(web, 'app/apps/web/.next/static'), { recursive: true });
 cpSync(path.join(root, 'apps/web/public'), path.join(web, 'app/apps/web/public'), { recursive: true });
 cpSync(path.join(server, 'web.cjs'), path.join(web, 'app.cjs'));
-writeFileSync(path.join(web, 'package.json'), JSON.stringify({ name: webName, private: true }, null, 2));
 
+const HIDDEN = ['node_modules', '.next'];
+/** See unpack.cjs. */
+function pack(folder) {
+  for (const entry of readdirSync(folder, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const from = path.join(folder, entry.name);
+    pack(from);
+    if (HIDDEN.includes(entry.name)) renameSync(from, `${from}.packed`);
+  }
+}
 for (const name of [apiName, webName]) {
-  writeFileSync(path.join(out, name, 'app/VERSION'), `${target} ${version}\n`);
-  const files = readdirSync(path.join(out, name), { recursive: true, withFileTypes: true }).filter(e => e.isFile());
+  const folder = path.join(out, name);
+  const about = { name, version: number };
+  cpSync(path.join(server, 'unpack.cjs'), path.join(folder, 'unpack.cjs'));
+  writeFileSync(path.join(folder, 'package.json'), JSON.stringify({ ...about, private: true, main: 'app.cjs', scripts: { build: 'node unpack.cjs', start: 'node app.cjs' }, engines: { node: '>=22.18.0' }, dependencies: {} }, null, 2));
+  writeFileSync(path.join(folder, 'package-lock.json'), JSON.stringify({ ...about, lockfileVersion: 3, requires: true, packages: { '': about } }, null, 2));
+  writeFileSync(path.join(folder, '.npmrc'), 'registry=https://registry.npmjs.org/\n');
+  writeFileSync(path.join(folder, 'VERSION'), `${number} ${target} ${builtAt} ${commit}\n`);
+  pack(path.join(folder, 'app'));
+  const files = readdirSync(folder, { recursive: true, withFileTypes: true }).filter(e => e.isFile());
   const secret = files.find(e => /^\.env|sms-outbox/.test(e.name));
   if (secret) stop(`${secret.name} must not be in a release.`);
-  run(`tar -czf ${name}.tar.gz ${name}`, { cwd: out });
-  console.log(`release/${target}/${name}.tar.gz  ${files.length} files, ${(statSync(path.join(out, `${name}.tar.gz`)).size / 1e6).toFixed(1)} MB`);
+  // package.json has to be at the top of the zip, not in a folder. Windows' own tar makes zip files; Git's does not.
+  const zip = `${name}-${number}.zip`;
+  const names = readdirSync(folder).join(' ');
+  run(process.platform === 'win32' ? `"${process.env.SystemRoot}\\System32\\tar.exe" -a -cf ../${zip} ${names}` : `zip -qr ../${zip} ${names}`, { cwd: folder });
+  const size = statSync(path.join(out, zip)).size / 1e6;
+  if (size > 100) stop(`${zip} is over the host's limit of 100 MB.`);
+  console.log(`release/${target}/${zip}  ${files.length} files, ${size.toFixed(1)} MB`);
 }
 const important = [...warnings].filter(w => !/Failed to resolve dependency/.test(w.message));
 if (important.length) console.log(important.map(w => w.message.split('\n')[0]).join('\n'));

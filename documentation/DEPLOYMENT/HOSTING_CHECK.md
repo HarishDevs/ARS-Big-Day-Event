@@ -1,6 +1,6 @@
 # GoDaddy hosting check
 
-Fill this in from the real cPanel account before Phase 2 is finished. Do not paste passwords here.
+**No longer used.** This was for cPanel. Decision D20 moved the project to GoDaddy's Node.js Hosting; see [GODADDY.md](GODADDY.md). The answers below may have been about that product.
 
 | Check | Where in cPanel | Result |
 |---|---|---|

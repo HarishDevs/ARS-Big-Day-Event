@@ -44,7 +44,7 @@ import { SalesforceSync } from './salesforce/sync.service.js';
 import { UsersController } from './users/users.controller.js';
 import { UsersService } from './users/users.service.js';
 
-/** Tests replace the outside services with these. quiet leaves out start-up messages, for commands run by cron. */
+/** Tests replace the outside services with these. quiet leaves out start-up messages, for commands. */
 export interface Outside { quiet?: boolean; firebaseKeys?: JWTVerifyGetKey; sms?: SmsSender }
 
 @Global()

@@ -20,13 +20,17 @@ Stack, environment and code map. Never put passwords, keys or visitor details in
 
 `package.json` overrides `mysql2` and `effect` with patched versions. Both are used only by the Prisma command line. `npm ls` calls them "invalid" because of this. Drop the overrides when Prisma 7 updates them.
 
+## Host
+
+GoDaddy Node.js Hosting (D20): a container with Node.js 22 that runs install, build and `npm start`. Two apps, the API and the website, each for staging and production. No command line, no cron, no lasting disk. See [GODADDY.md](documentation/DEPLOYMENT/GODADDY.md).
+
 ## Development environment
 
 | Item | Value |
 |---|---|
 | Machine | Windows 11, Node.js 24.22.1, npm 11.17.0, Docker |
 | Database | Container `ars-big-day-mysql-dev`, MySQL 8.0, port 3310, database `bigday_dev` |
-| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_browser_test`, `bigday_migrate_test` and `bigday_load_test`, dropped and rebuilt by the tests |
+| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_browser_test`, `bigday_migrate_test`, `bigday_start_test` and `bigday_load_test`, dropped and rebuilt by the tests |
 | Other projects | Containers on ports 3306 and 3307 belong to other systems. Never touch them. |
 | Git | Branch `main`, remote `https://github.com/HarishDevs/ARS-Big-Day-Event.git` |
 | Ports | Web 3000, API 4000, Firebase emulator 9099 |
@@ -50,14 +54,15 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `apps/api/src/salesforce/` | `client.ts` sign-in and requests, `lead.ts` mapping and field check, `sync.service.ts` queue, `queue.ts` marks a lead for sending |
 | `apps/api/src/reports/` | `dashboard.service.ts` home page totals, `reports.service.ts` the six reports and downloads, `csv.ts`, `sql.ts` limits for hand-written queries |
 | `apps/api/src/testing.ts` | Starts the API for tests |
-| `apps/api/src/cli/` | Create a Super Admin; `run-jobs.ts` sends waiting leads (by cron); `setup.ts`, `check.ts`, `backup.ts` for the server |
+| `apps/api/src/cli/` | For this computer: create a Super Admin; `run-jobs.ts` sends waiting leads once |
+| `apps/api/src/start.ts` | On the host: makes the tables and first Super Admin before the API answers, and sends leads every 5 minutes. On when `SELF_SERVICE` is true, which the package sets |
 | `apps/api/src/health/` | Health checks |
 | `apps/web/app/` | Pages, fonts and design tokens (`globals.css`) |
 | `apps/web/app/c/[campaign]/[dealer]/` | Customer page, one file per step, and `play.css` |
 | `apps/web/app/admin/` | Admin screens and `admin.css` |
 | `apps/web/components/` | Shared form, list, dealer picker, daily chart and the wheel (`wheel-preview.tsx`), used by customers and admins |
 | `apps/web/lib/` | API calls, Firebase sign-in, India-time dates, picture shrinking, wheel sounds |
-| `scripts/` | `release.mjs` builds the upload packages, `smoke.mjs` checks a live site, `server-settings.ps1` fills in the private server settings on this computer |
+| `scripts/` | `release.mjs` builds the upload packages, `smoke.mjs` checks a live site |
 | `infrastructure/deployment/` | Start-up files and settings examples for the server |
 | `tests/` | Browser test and load test |
 | `documentation/gift-pictures/` | Gift pictures from the v3 page, to upload in the gift master |
@@ -88,11 +93,13 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - `dealerFilter` and `requireDealer` take a permission that lifts the dealer limit. Use it for set-up data only, never for stock, customers or collection.
 - Call `CampaignClock.sync()` before relying on a campaign's status.
 - Lock the campaign row before changing anything under it, as `CampaignsService.locked` does.
-- Uploaded images are in `UPLOAD_DIR`. Back it up with the database, and keep it outside the release folders.
+- Uploaded pictures are in the table `file_contents`. Never write files on the server: they may be lost, and the disk may be read-only.
 - Keep nothing important in memory between requests.
 - Rebuild before running tests. `npm run release` leaves a build with the live addresses, so run `npm run build` after it.
-- In production `UPLOAD_DIR` is required, outside the release folders.
-- On the server, commands run through `run.cjs`. A new one needs a file in `cli/` and a line there.
+- The host gives `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD`; `config.ts` makes `DATABASE_URL` from them. Only ports 80, 443 and that database can be reached from there.
+- A release may only add to the tables: preview and live share one database, and an earlier version must still run on it.
+- `npm run release` makes the zips. Folders named `node_modules` and `.next` travel under another name (`unpack.cjs`).
+- The version is in the root `package.json`. Tag it in Git.
 - Never edit an applied migration, not even its line endings: `.gitattributes` keeps them the same.
 - Add every new route to the table in `access.test.ts`.
 - The website's security policy is in `next.config.ts`. A page that loads anything from a new address needs it added there.

@@ -1,6 +1,5 @@
 export type ImageType = 'image/png' | 'image/jpeg' | 'image/webp';
 export const IMAGE_TYPES: ImageType[] = ['image/png', 'image/jpeg', 'image/webp'];
-export const EXTENSION: Record<ImageType, string> = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
 export interface ImageInfo { type: ImageType; width: number; height: number }
 
 /** Reads the type and size from the bytes themselves. The name and stated type are not trusted. */
