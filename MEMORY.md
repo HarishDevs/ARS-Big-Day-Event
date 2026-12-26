@@ -30,7 +30,7 @@ Last updated: 2026-12-26
 | ID | Question | Needed for |
 |---|---|---|
 | Q1 | On Node.js Hosting: memory and processor limits, database size, and how many proxies are in front (replies come through Cloudflare; the log names the number) | Confirming the design |
-| Q2 | Firebase is chosen (D19) and its web settings are in `.env.production`, which is not in Git. Phone sign-in is off there (checked 2026-12-26: `OPERATION_NOT_ALLOWED`); our address is allowed. Once it is on, anyone with a phone can make a user in that shared project. So first: do the CMS, Power BI website and Approval System let in only people on their own user lists? | Phase 2, live admin sign-in |
+| Q2 | Firebase is chosen (D19) and its web settings are in `.env.production`, which is not in Git. The user turned Phone sign-in on there on 2026-12-26 and our address is allowed. Still needed: the Blaze plan (Firebase answers `BILLING_NOT_ENABLED`) and India allowed for SMS. With Phone on and billing added, anyone with a phone can make a user in that shared project, so: do the CMS, Power BI website and Approval System let in only people on their own user lists? | Phase 2, live admin sign-in |
 | Q3 | When to connect SmartPing. Skipped for now (D12). Its password was shared in chat, so it must be changed first and kept only in `.env`. | Phase 2, live customer OTP |
 | Q4 | Confirm or change defaults P1 to P12, P14 to P26 and P28 to P30 in `DECISIONS.md` | P2, P4, P7, P8, P11, P12 and P14 to P22 affect Phases 2 to 5 |
 | Q5 | Keep the v3 form's influencer, influencer type, site address and immediate requirement fields? The spec does not list them. They can be added to a campaign as extra questions, without new code. | Phase 5 content |
@@ -79,3 +79,4 @@ Last updated: 2026-12-26
 - 2026-12-26: Publishing 0.10.3 failed with `The package is not complete`: GoDaddy publishes a copy of the preview's folder without `node_modules` and `.next`. Version 0.10.4 carries the whole app in one file, `app.bundle`.
 - 2026-12-26: The user published 0.10.4. From outside: the address points to the new host, the certificate is valid, http leads to https, the database answers, and the whole smoke test passes.
 - 2026-12-26: Admin sign-in on the live site fails because Phone sign-in is off in Firebase. The page now names Firebase's reason (not released yet).
+- 2026-12-26: The user turned on Phone sign-in in Firebase. Codes are still refused: the project is on the free Spark plan, and Firebase sends SMS only on Blaze.
