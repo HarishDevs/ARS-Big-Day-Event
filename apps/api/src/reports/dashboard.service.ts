@@ -98,7 +98,7 @@ export class DashboardService {
     const db = this.database.client;
     return {
       users: await db.user.count({ where: { status: 'ACTIVE' } }), adminSignIn: !!this.config.FIREBASE_PROJECT_ID, whatsapp: !!this.config.CEOITBOX_API_KEY,
-      customerCodes: ({ none: 'OFF', file: 'TEST', smartping: 'ON' } as const)[this.config.SMS_PROVIDER], salesforce: (await readSettings(db)).settings.enabled,
+      customerCodes: ({ none: 'OFF', file: 'TEST', smartping: 'ON', relay: 'ON' } as const)[this.config.SMS_PROVIDER], salesforce: (await readSettings(db)).settings.enabled,
     };
   }
 }

@@ -102,9 +102,22 @@ console.log(`release/${target}/${zip}  ${inside.length} files, ${size.toFixed(1)
 // The settings to upload on the hosting page, next to the zips and never inside them.
 const settings = path.join(root, `.env.${target}.server`);
 if (existsSync(settings)) {
-  const lines = readFileSync(settings, 'utf8').split(/\r?\n/).filter(line => /^[A-Z_]+=.+/.test(line));
+  const given = parseEnv(readFileSync(settings, 'utf8'));
+  const relay = given.SMS_PROVIDER === 'relay';
+  // With the relay, SmartPing's settings belong on cPanel only.
+  const lines = readFileSync(settings, 'utf8').split(/\r?\n/).filter(line => /^[A-Z_]+=.+/.test(line) && !(relay && line.startsWith('SMARTPING_')));
   writeFileSync(path.join(out, `${name}.env`), `${['NODE_ENV=production', ...lines].join('\n')}\n`);
   console.log(`release/${target}/${name}.env  private settings for the hosting page. Never commit or send it.`);
+  if (relay) {
+    const cpanel = path.join(root, 'infrastructure/cpanel');
+    const values = { relay_key: given.SMS_RELAY_KEY, username: given.SMARTPING_USERNAME, sender_id: given.SMARTPING_SENDER_ID, template_id: given.SMARTPING_TEMPLATE_ID };
+    let text = readFileSync(path.join(cpanel, 'bigday-sms-settings.example.php'), 'utf8').replace(/^\/\/ Settings of.*$/m, "// Settings of the SMS relay. Type the SmartPing password below, then upload to the cPanel home folder, ABOVE public_html, with permissions 0600.");
+    for (const [key, value] of Object.entries(values)) text = text.replace(`'${key}' => ''`, () => `'${key}' => '${(value ?? '').replace(/[\\']/g, '\\$&')}'`);
+    mkdirSync(path.join(out, 'cpanel'));
+    writeFileSync(path.join(out, 'cpanel/bigday-sms-settings.php'), text);
+    cpSync(path.join(cpanel, 'bigday-sms.php'), path.join(out, 'cpanel/bigday-sms.php'));
+    console.log(`release/${target}/cpanel/  the SMS relay and its private settings, for cPanel. Never commit or send them.`);
+  }
 }
 const important = [...warnings].filter(w => !/Failed to resolve dependency/.test(w.message));
 if (important.length) console.log(important.map(w => w.message.split('\n')[0]).join('\n'));

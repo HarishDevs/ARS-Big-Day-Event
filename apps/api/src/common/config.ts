@@ -27,7 +27,10 @@ const schema = z.object({
   // Local testing with the Firebase emulator, whose tokens are not signed.
   FIREBASE_AUTH_EMULATOR: z.stringbool().default(false),
   // none: sending is switched off. file: codes go to .dev/sms-outbox.txt on this computer.
-  SMS_PROVIDER: z.enum(['none', 'file', 'smartping']).default('none'),
+  // relay: SmartPing through bigday-sms.php on another server, for a host that SmartPing does not answer.
+  SMS_PROVIDER: z.enum(['none', 'file', 'smartping', 'relay']).default('none'),
+  SMS_RELAY_URL: z.string().optional(),
+  SMS_RELAY_KEY: z.string().min(32, 'must have 32 characters or more').optional(),
   SMARTPING_USERNAME: z.string().optional(),
   SMARTPING_PASSWORD: z.string().optional(),
   SMARTPING_SENDER_ID: z.string().regex(/^[A-Za-z0-9]{6}$/, 'must be 6 letters or numbers').optional(),
@@ -71,6 +74,12 @@ const schema = z.object({
   if (c.SMS_PROVIDER === 'smartping')
     for (const name of ['SMARTPING_USERNAME', 'SMARTPING_PASSWORD', 'SMARTPING_SENDER_ID', 'SMARTPING_TEMPLATE_ID'] as const)
       if (!c[name]) ctx.addIssue({ code: 'custom', path: [name], message: 'is needed when SMS_PROVIDER is smartping' });
+  if (c.SMS_PROVIDER === 'relay') {
+    if (!c.SMS_RELAY_KEY) ctx.addIssue({ code: 'custom', path: ['SMS_RELAY_KEY'], message: 'is needed when SMS_PROVIDER is relay' });
+    // The key, mobile numbers and codes go to this address.
+    if (!/^https:\/\/[a-z0-9.-]+\/[\w./-]+\.php$/i.test(c.SMS_RELAY_URL ?? '') && !(c.NODE_ENV === 'test' && c.SMS_RELAY_URL?.startsWith('http://127.0.0.1:')))
+      ctx.addIssue({ code: 'custom', path: ['SMS_RELAY_URL'], message: 'must be the full address of the relay, https://.../bigday-sms.php' });
+  }
   const salesforce = [c.SALESFORCE_LOGIN_URL, c.SALESFORCE_CLIENT_ID, c.SALESFORCE_CLIENT_SECRET].filter(Boolean).length;
   if (salesforce > 0 && salesforce < 3)
     ctx.addIssue({ code: 'custom', path: ['SALESFORCE_LOGIN_URL'], message: 'fill in the address, client ID and client secret together, or none of them' });

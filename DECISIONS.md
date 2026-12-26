@@ -34,6 +34,7 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D25 | 2026-12-26 | SMS codes go through SmartPing, for customers and for admins. Customers have SMS only. Replaces the spec's rule that admins only use Firebase; admin codes still have their own records, limits and sessions. |
 | D26 | 2026-12-26 | Admins can also sign in with a Firebase phone code or with Google. They choose one way; they do not need several. |
 | D27 | 2026-12-26 | Admins can also get their code on WhatsApp, through CEOITBox, as in the other ARS systems. |
+| D28 | 2026-12-26 | SMS codes go to SmartPing through a small relay file on the user's cPanel, because SmartPing does not answer the hosting server. Remove it if SmartPing allows that server. |
 
 ## Defaults awaiting confirmation
 

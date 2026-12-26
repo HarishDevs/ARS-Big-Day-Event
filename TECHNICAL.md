@@ -13,7 +13,7 @@ Stack, environment and code map. Never put passwords, keys or visitor details in
 | Prisma | 7.10.1 with the MariaDB driver, which also serves MySQL |
 | Database | MySQL 8.0.16+ or MariaDB 10.2.1+ (CHECK constraints are needed) |
 | Validation | Zod 4 |
-| Sign-in | SMS: SmartPing's JSON request. WhatsApp: CEOITBox `sendMessage` with an approved template. Google and phone codes: Firebase web library 13.5 in the browser; `jose` 6.3 checks tokens in the API, with no private key |
+| Sign-in | SMS: SmartPing's JSON request, through a PHP relay on cPanel (`SMS_PROVIDER=relay`, PHP 7.4 or later with curl) or directly (`smartping`). WhatsApp: CEOITBox `sendMessage` with an approved template. Google and phone codes: Firebase web library 13.5 in the browser; `jose` 6.3 checks tokens in the API, with no private key |
 | Salesforce | REST API v68.0, the version the ARS org reported; client credentials sign-in. No library |
 | QR codes | `uqr` 0.1.3, drawn in the browser |
 | Tests | Node's built-in test runner, on the compiled code. `playwright-core` 1.66 drives the installed Chrome or Edge |
@@ -64,8 +64,9 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `apps/web/components/` | Shared form, list, dealer picker, daily chart and the wheel (`wheel-preview.tsx`), used by customers and admins |
 | `apps/web/lib/` | API calls, Firebase sign-in, India-time dates, picture shrinking, wheel sounds |
 | `scripts/` | `release.mjs` builds the package, `live-branches.mjs` puts it on the branch `live` that GoDaddy pulls, `smoke.mjs` checks a live site |
+| `infrastructure/cpanel/` | `bigday-sms.php`, the SMS relay for cPanel, and an example of its settings. `release.mjs` fills them in |
 | `infrastructure/deployment/` | Start-up files and settings examples for the server |
-| `tests/` | Browser test and load test |
+| `tests/` | Browser test, load test, package test and relay test |
 | `documentation/gift-pictures/` | Gift pictures from the v3 page, to upload in the gift master |
 | `packages/database/prisma/` | Schema and migrations |
 | `packages/database/src/` | Client, seed and database rule tests. `reach.ts`: the first connection on the host, which names the reason if it fails, waits, uses encryption if needed and creates a missing database |
@@ -82,6 +83,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - Admin and customer codes share the gateway only. Never mix their tables (`admin_codes`, `otp_verifications`), limits or sessions, and never let a reply show whether a number is an admin's.
 - Log a gateway failure only through `smsFailure`: replies may hold the number or the code.
 - From Firebase, accept only `phone` and `google.com` with a verified address. Email with a password is also on in that project, and anyone can make such an account.
+- The relay takes a number and a code only, holds the approved text itself, and stores nothing. Keep it so: its address is public.
 - To add an SMS gateway: a class in `sms.ts` and its name in `SMS_PROVIDER` in `config.ts`.
 - Change stock only through `StockService`, which writes the ledger row too. Call `expireDue()` before showing stock or drawing a winner.
 - For a spin: `StockService.reserve` inside `StockService.transaction`. If it returns null the gift has run out; draw again.

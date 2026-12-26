@@ -55,6 +55,25 @@ export class SmartPingSender implements SmsSender {
     return reply.transactionId ? { providerMessageId: String(reply.transactionId).slice(0, 120) } : {};
   }
 }
+/** SmartPing through infrastructure/cpanel/bigday-sms.php. The relay holds the SmartPing password and the approved text; it gets the number and the code. */
+export class RelaySender implements SmsSender {
+  readonly name = 'relay';
+  constructor(private readonly config: Pick<AppConfig, 'SMS_RELAY_URL' | 'SMS_RELAY_KEY'>) {}
+  async send({ mobile, code }: OtpMessage) {
+    const res = await fetch(this.config.SMS_RELAY_URL!, {
+      // The relay itself waits up to 8 seconds for SmartPing.
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(12_000),
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Relay-Key': this.config.SMS_RELAY_KEY! },
+      body: JSON.stringify({ mobile: mobile.slice(1), code }),
+    });
+    const reply = await res.json().catch(() => null) as { accepted?: unknown; id?: unknown; reason?: unknown } | null;
+    if (!res.ok || reply?.accepted !== true) {
+      const reason = typeof reply?.reason === 'string' && /^[a-z ,]+(\d{1,5}(, code \d{1,5})?)?$/.test(reply.reason) ? `: ${reply.reason}` : '';
+      throw new SmsRefused(`relay http ${res.status}${reason}`);
+    }
+    return reply.id ? { providerMessageId: String(reply.id).slice(0, 120) } : {};
+  }
+}
 const CEOITBOX = 'https://official.ceoitbox.com/api/v1/whatsapp/sendMessage';
 /** WhatsApp through CEOITBox, in the same way as the Power BI website and the Approval System. The template takes the code only. */
 export class CeoitboxSender implements SmsSender {
@@ -76,5 +95,6 @@ export const createWhatsAppSender = (config: AppConfig): SmsSender => (config.CE
 /** Add a gateway here, and its name to SMS_PROVIDER in config.ts. */
 export function createSmsSender(config: AppConfig): SmsSender {
   if (config.SMS_PROVIDER === 'smartping') return new SmartPingSender(config);
+  if (config.SMS_PROVIDER === 'relay') return new RelaySender(config);
   return config.SMS_PROVIDER === 'file' ? new FileSender() : new NoSender();
 }

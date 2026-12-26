@@ -4,7 +4,7 @@ import { createServer, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { loadConfig } from './common/config.js';
-import { CeoitboxSender, SmartPingSender, smsFailure } from './customer-auth/sms.js';
+import { CeoitboxSender, createSmsSender, SmartPingSender, smsFailure } from './customer-auth/sms.js';
 
 const got: { url: string; headers: IncomingHttpHeaders; body: any }[] = [];
 let reply: { status: number; body: string } = { status: 200, body: '' };
@@ -63,4 +63,14 @@ test('settings: SmartPing needs all its settings, and the message says which is 
   assert.throws(() => loadConfig({ ...env, SMARTPING_PASSWORD: '' }), /SMARTPING_PASSWORD: is needed/);
   assert.throws(() => loadConfig({ ...env, SMARTPING_SENDER_ID: 'SECRET-LIKE' }), e => !(e as Error).message.includes('SECRET-LIKE'));
   assert.throws(() => loadConfig({ ...env, SMARTPING_TEXT: 'No place for it' }), /SMARTPING_TEXT/);
+});
+
+test('settings: the relay needs a safe address and a long key, but no SmartPing password', () => {
+  const relay = { ...env, NODE_ENV: 'production', WEB_ORIGIN: 'https://bigday.example', FIREBASE_AUTH_EMULATOR: 'false', FIREBASE_PROJECT_ID: 'bigday-test', SALESFORCE_LOGIN_URL: '', SALESFORCE_CLIENT_ID: '', SALESFORCE_CLIENT_SECRET: '',
+    SMS_PROVIDER: 'relay', SMARTPING_USERNAME: '', SMARTPING_PASSWORD: '', SMS_RELAY_URL: 'https://relay.example/bigday-sms.php', SMS_RELAY_KEY: 'k'.repeat(40) };
+  assert.equal(createSmsSender(loadConfig(relay)).name, 'relay');
+  for (const SMS_RELAY_URL of ['', 'http://relay.example/bigday-sms.php', 'http://127.0.0.1:1/x.php', 'https://relay.example/', 'https://user:pass@relay.example/x.php'])
+    assert.throws(() => loadConfig({ ...relay, SMS_RELAY_URL }), /SMS_RELAY_URL: must be/, SMS_RELAY_URL);
+  assert.throws(() => loadConfig({ ...relay, SMS_RELAY_KEY: '' }), /SMS_RELAY_KEY: is needed/);
+  assert.throws(() => loadConfig({ ...relay, SMS_RELAY_KEY: 'too-short' }), e => /SMS_RELAY_KEY: must have/.test((e as Error).message) && !(e as Error).message.includes('too-short'));
 });

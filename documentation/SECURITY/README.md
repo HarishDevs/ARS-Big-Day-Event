@@ -30,7 +30,8 @@
 - The Firebase project is shared with ARS CMS, the Power BI website and the Approval System (D19). Signing in here adds the person to that project, so each of them must check its own user list, as our API does. Settings such as the SMS regions affect them all.
 - In Firebase: allow only our domains, and limit SMS to India if phone codes are used.
 - Whoever controls an admin's phone, WhatsApp or Google account can sign in as them. Admins should use two-step verification on Google.
-- Send SmartPing's password and the CEOITBox key only to the hosting page.
+- The CEOITBox key belongs only on the hosting page, and SmartPing's password only in the relay's settings on cPanel, above `public_html`.
+- The SMS relay on cPanel sees customers' numbers and codes but stores none. It needs a secret key, and can send nothing but the approved text. Whoever controls that cPanel, or gets the key, could send such messages at our cost.
 - Decide how long to keep used codes and ended customer sessions (Q12 in `MEMORY.md`).
 - The public campaign page has no request limit of its own. Use the host's protection against floods.
 - Check admin sign-in with the real Firebase project: Google's window and real codes have not been completed.
