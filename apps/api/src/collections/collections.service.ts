@@ -13,11 +13,11 @@ import { StockService } from '../inventory/stock.service.js';
 
 const include = {
   closedBy: { select: { name: true } },
-  spinResult: { include: { participation: { include: { customer: { select: { name: true, mobileLast4: true } }, campaignDealer: { select: { campaign: { select: { name: true } }, dealer: { select: { name: true } } } } } } } },
+  spinResult: { include: { participation: { include: { customer: { select: { name: true, mobileEncrypted: true, mobileLast4: true } }, campaignDealer: { select: { campaign: { select: { name: true } }, dealer: { select: { name: true } } } } } } } },
 } satisfies Prisma.GiftIssuanceInclude;
 type Row = Prisma.GiftIssuanceGetPayload<{ include: typeof include }>;
-const view = ({ spinResult: { giftName, participation: p }, ...i }: Row): Collection => ({
-  id: i.id, status: i.status, reference: p.reference, gift: giftName, customer: p.customer.name, mobile: `••••••${p.customer.mobileLast4}`,
+const view = (crypto: CryptoService) => ({ spinResult: { giftName, participation: p }, ...i }: Row): Collection => ({
+  id: i.id, status: i.status, reference: p.reference, gift: giftName, customer: p.customer.name, mobile: crypto.showMobile(p.customer),
   campaign: p.campaignDealer.campaign.name, dealer: p.campaignDealer.dealer.name,
   reservedAt: i.reservedAt.toISOString(), expiresAt: i.expiresAt?.toISOString() ?? null, closedAt: i.closedAt?.toISOString() ?? null, closedBy: i.closedBy?.name ?? null, remarks: i.remarks,
 });
@@ -38,7 +38,7 @@ export class CollectionsService {
     };
     const where: Prisma.GiftIssuanceWhereInput = { ...(q.status && { status: q.status }), spinResult: { participation } };
     const { giftIssuance } = this.database.client;
-    return pageOf(q, giftIssuance.findMany({ where, include, orderBy: [{ reservedAt: 'desc' }, { id: 'desc' }], ...slice(q) }).then(rows => rows.map(view)), giftIssuance.count({ where }));
+    return pageOf(q, giftIssuance.findMany({ where, include, orderBy: [{ reservedAt: 'desc' }, { id: 'desc' }], ...slice(q) }).then(rows => rows.map(view(this.crypto))), giftIssuance.count({ where }));
   }
 
   /** Asking twice for the same thing is not an error: the second request changes nothing and gets the same answer. */
@@ -52,7 +52,7 @@ export class CollectionsService {
       await this.audit.record(tx, req, { action: status === 'ISSUED' ? 'gift.issue' : 'gift.cancel', entityType: 'collection', entityId: id, dealerId, actorUserId: admin.userId, before: { status: 'RESERVED' }, after: { status, reference, remarks } });
       return true;
     });
-    const now = view(await this.database.client.giftIssuance.findUniqueOrThrow({ where: { id }, include }));
+    const now = view(this.crypto)(await this.database.client.giftIssuance.findUniqueOrThrow({ where: { id }, include }));
     if (!changed && now.status !== status) throw new AppError('CONFLICT', 409, ENDED[now.status]);
     return now;
   }

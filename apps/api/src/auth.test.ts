@@ -412,7 +412,7 @@ test('users: create, find, change dealer; changes apply at once and are audited'
   const input = { name: 'Asha Kumar', email: '', mobile, roles: ['DEALER_COORDINATOR'], dealerIds: [dealer['D-A']] };
   const created = await call('POST', '/admin/users', { cookie, body: input });
   assert.equal(created.status, 201);
-  assert.equal(created.data.mobile, `••••••${mobile.slice(-4)}`);
+  assert.equal(created.data.mobile, mobile.slice(-10));
   assert.equal((await call('GET', `/admin/users?search=${mobile.slice(3)}`, { cookie })).data.items[0].id, created.data.id);
   const theirs = await signIn(mobile);
   const { mobile: _, ...rest } = input;

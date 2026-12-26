@@ -99,7 +99,7 @@ test('campaigns and dealers: lines, totals, dates, grouping and search', async (
   assert.equal((await report('performance', 'search=%25')).total, 0, 'a percent sign is searched as it is');
 });
 
-test('customers and gifts: status, dates, search, and numbers stay masked', async () => {
+test('customers and gifts: status, dates, search, and full numbers', async () => {
   assert.equal((await report('customers')).total, 7);
   const given = await report('customers', 'choice=ISSUED');
   assert.deepEqual([given.items[0]![0], given.items[0]![8], given.items[0]![9], given.items[0]![12], given.items[0]![13]], ['Asha', 'Cap', 'Given', 'SUPER_ADMIN', 'Test reason']);
@@ -107,7 +107,6 @@ test('customers and gifts: status, dates, search, and numbers stay masked', asyn
   assert.equal((await report('customers', `from=${today}`)).total, 5);
   assert.equal((await report('customers', `to=${dayOf(startOfDay(today, ZONE, -1), ZONE)}`)).total, 2);
   assert.equal((await report('customers', 'search=BD-REF1')).total, 1);
-  assert.ok(!/9\d{9}/.test(JSON.stringify(await report('customers', 'pageSize=100'))));
 });
 
 test('gift stock and Salesforce', async () => {
@@ -152,7 +151,18 @@ test('downloads: same lines as the screen, safe for Excel, and recorded', async 
   const leads = await ok(download('salesforce', {}, central));
   assert.deepEqual([leads.rows, leads.content.match(/,9\d{9},BD-REF/g)?.length], [5, 5]);
   for (const hidden of ['9000000005', '9000000006']) for (const kind of ['customers', 'salesforce']) assert.ok(!(await ok(download(kind, {}, central))).content.includes(hidden), 'not for customers of other dealers');
-  assert.ok(!/9\d{9}/.test(JSON.stringify([await report('customers', 'pageSize=100'), await report('salesforce', 'pageSize=100')])), 'still masked on screen');
+  // The screen shows the same full numbers, and only those of this person's dealers.
+  for (const kind of ['customers', 'salesforce']) {
+    const { items } = await report(kind, 'pageSize=100', central);
+    assert.ok(items.length > 0);
+    for (const row of items) assert.equal(row[1], `9${/BD-REF(\d+)/.exec(String(row[2]))![1]!.padStart(9, '0')}`);
+    assert.ok(!/900000000[56]/.test(JSON.stringify(items)), kind);
+  }
+  // One damaged record does not stop the list.
+  const [damaged] = await db.customer.findMany({ take: 1, where: { participations: { some: { reference: { startsWith: 'BD-REF' } } } } });
+  await db.customer.update({ where: { id: damaged!.id }, data: { mobileEncrypted: 'v1.a.b.c' } });
+  assert.ok((await report('customers', 'pageSize=100')).items.some(row => row[1] === `••••••${damaged!.mobileLast4}`));
+  await db.customer.update({ where: { id: damaged!.id }, data: { mobileEncrypted: damaged!.mobileEncrypted } });
   const log = await db.auditLog.findFirstOrThrow({ where: { action: 'report.export', entityId: 'customers', actor: { name: 'SUPER_ADMIN' } }, orderBy: { createdAt: 'desc' } });
   assert.deepEqual(log.after, { rows: 7, searched: true, fullMobiles: true });
   assert.equal(toCsv([{ label: 'When', type: 'date' }, { label: 'N', type: 'number' }], [['2026-12-24T20:00:00.000Z', -5], [null, null]], ZONE), '\uFEFFWhen,N\r\n2026-12-25 01:30:00,-5\r\n,\r\n');

@@ -16,10 +16,11 @@ const include = {
 } satisfies Prisma.UserInclude;
 type Row = Prisma.UserGetPayload<{ include: typeof include }>;
 
-const view = (u: Row): AdminUser => ({
-  id: u.id, name: u.name, email: u.email, mobile: maskMobile(u.mobileLast4), status: u.status,
+const view = (crypto: CryptoService) => (u: Row): AdminUser => ({
+  id: u.id, name: u.name, email: u.email, mobile: crypto.showMobile(u), status: u.status,
   roles: u.roles.map(r => r.role.code as RoleCode), dealers: u.dealers.map(d => d.dealer), lastLoginAt: u.lastLoginAt?.toISOString() ?? null,
 });
+/** The audit log is kept for good, so numbers stay masked there. */
 const auditView = (u: Row) => ({ name: u.name, email: u.email, mobile: maskMobile(u.mobileLast4), status: u.status, roles: u.roles.map(r => r.role.code), dealers: u.dealers.map(d => d.dealer.code) });
 
 @Injectable()
@@ -37,11 +38,11 @@ export class UsersService {
       this.database.client.user.findMany({ where, include, orderBy: [{ name: 'asc' }, { id: 'asc' }], skip: (q.page - 1) * q.pageSize, take: q.pageSize }),
       this.database.client.user.count({ where }),
     ]);
-    return { items: rows.map(view), total, page: q.page, pageSize: q.pageSize };
+    return { items: rows.map(view(this.crypto)), total, page: q.page, pageSize: q.pageSize };
   }
 
   async one(id: string): Promise<AdminUser> {
-    return view(await this.database.client.user.findUniqueOrThrow({ where: { id }, include }));
+    return view(this.crypto)(await this.database.client.user.findUniqueOrThrow({ where: { id }, include }));
   }
 
   create(input: UserCreate, actor: AdminAccess, req: Request): Promise<AdminUser> {
@@ -50,7 +51,7 @@ export class UsersService {
         data: { name: input.name, email: input.email, status: input.status, ...this.mobile(input.mobile), ...(await this.links(tx, input)) }, include,
       });
       await this.audit.record(tx, req, { action: 'user.create', entityType: 'user', entityId: user.id, actorUserId: actor.userId, after: auditView(user) });
-      return view(user);
+      return view(this.crypto)(user);
     });
   }
 
@@ -75,7 +76,7 @@ export class UsersService {
       if (newNumber) await tx.adminCode.updateMany({ where: { userId: id, status: 'PENDING' }, data: { status: 'SUPERSEDED' } });
       if (newNumber || (before.email && user.email !== before.email) || user.status !== 'ACTIVE') await this.revoke(tx, id);
       await this.audit.record(tx, req, { action: 'user.update', entityType: 'user', entityId: id, actorUserId: actor.userId, before: auditView(before), after: auditView(user) });
-      return view(user);
+      return view(this.crypto)(user);
     });
   }
 

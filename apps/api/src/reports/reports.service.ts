@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { REPORTS, reportInfo, ROLES, type ReportCell, type ReportColumn, type ReportFile, type ReportKind, type ReportPage, type RoleCode, type SyncStatus } from '@bigday/shared-types';
 import { Prisma } from '@bigday/database';
-import { maskMobile, type reportExportSchema } from '@bigday/validation';
+import type { reportExportSchema } from '@bigday/validation';
 import type { Request } from 'express';
 import type { z } from 'zod';
 import { dealerFilter, requireDealer, type AdminAccess } from '../access/access.js';
@@ -53,21 +53,13 @@ export class ReportsService {
     for (let page = 1; ; page++) {
       const found = await this.find(report, admin, { ...query, page, pageSize: BATCH });
       if (found.total > MAX_EXPORT) throw new AppError('VALIDATION_FAILED', 422, `This is ${found.total.toLocaleString('en-IN')} lines. A file can hold ${MAX_EXPORT.toLocaleString('en-IN')}. Choose a shorter period or one campaign.`);
-      rows.push(...(mobiles ? await this.withFullMobiles(columns, found.rows) : found.rows));
+      rows.push(...found.rows);
       if (found.rows.length < BATCH) break;
     }
     // The search text is left out, because it can be a customer's name.
     const { search, ...filters } = input;
     await this.audit.record(this.database.client, req, { action: 'report.export', entityType: 'report', entityId: report, ...(input.dealerId && { dealerId: input.dealerId }), actorUserId: admin.userId, after: { rows: rows.length, searched: !!search, ...(mobiles && { fullMobiles: true }), ...filters } as Prisma.InputJsonObject });
     return { fileName: `big-day-${report}-${dayOf(new Date(), this.config.BUSINESS_TIMEZONE)}.csv`, rows: rows.length, content: toCsv(columns, rows, this.config.BUSINESS_TIMEZONE) };
-  }
-
-  /** Only for downloads. Takes rows this person may already see. Ten digits, because Excel would read +91 as a formula. */
-  private async withFullMobiles(columns: ReportColumn[], rows: ReportCell[][]): Promise<ReportCell[][]> {
-    const mobile = columns.findIndex(c => c.label === 'Mobile'), reference = columns.findIndex(c => c.label === 'Reference');
-    const found = await this.database.client.participation.findMany({ where: { reference: { in: rows.map(r => String(r[reference])) } }, select: { reference: true, customer: { select: { mobileEncrypted: true } } } });
-    const numbers = new Map(found.map(p => [p.reference, this.crypto.decrypt(p.customer.mobileEncrypted).slice(-10)]));
-    return rows.map(r => r.with(mobile, numbers.get(String(r[reference])) ?? r[mobile]!));
   }
 
   /** Checks that this person may see this report with these filters. */
@@ -144,7 +136,7 @@ export class ReportsService {
     const rows = await participation.findMany({
       where, ...slice(q), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: {
-        lead: { select: { customerName: true, customerType: true, city: true } }, customer: { select: { name: true, mobileLast4: true } }, spinResult: { include: { issuance: { include: { closedBy: { select: { name: true } } } } } },
+        lead: { select: { customerName: true, customerType: true, city: true } }, customer: { select: { name: true, mobileEncrypted: true, mobileLast4: true } }, spinResult: { include: { issuance: { include: { closedBy: { select: { name: true } } } } } },
         campaignDealer: { select: { campaign: { select: { name: true } }, dealer: { select: { name: true } } } },
       },
     });
@@ -152,7 +144,7 @@ export class ReportsService {
     return {
       total: await participation.count({ where }),
       rows: rows.map(({ lead, customer, spinResult: s, campaignDealer: { campaign, dealer }, ...p }) => [
-        lead?.customerName ?? customer.name, maskMobile(customer.mobileLast4), p.reference, campaign.name, dealer.name, iso(p.createdAt), lead?.customerType ?? null, lead?.city ?? null,
+        lead?.customerName ?? customer.name, this.crypto.showMobile(customer), p.reference, campaign.name, dealer.name, iso(p.createdAt), lead?.customerType ?? null, lead?.city ?? null,
         s?.giftName ?? null, options[s?.issuance?.status ?? 'NONE'], iso(s?.createdAt), iso(s?.issuance?.closedAt), s?.issuance?.closedBy?.name ?? null, s?.issuance?.remarks ?? null,
       ]),
     };

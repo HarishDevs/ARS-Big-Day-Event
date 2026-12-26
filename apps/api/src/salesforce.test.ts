@@ -262,11 +262,12 @@ test('sending can only be switched on with settings that fit the Lead object', a
 });
 
 test('coordinators see only their own dealers, and only Super Admins change anything', async () => {
-  const a = await customer('At A'); await customer('At B', {}, dealerB);
+  const a = await customer('At A'), b = await customer('At B', {}, dealerB);
   const central = await t.sessionFor('CENTRAL_COORDINATOR', [dealerA]);
   const list = await ok(t.call('GET', '/admin/salesforce/leads', central));
   assert.deepEqual(list.items.map((l: { customer: string }) => l.customer), ['At A']);
-  assert.ok(!JSON.stringify(list).includes(a.mobile.slice(3)));
+  assert.equal(list.items[0].mobile, a.mobile.slice(3));
+  assert.ok(!JSON.stringify(list).includes(b.mobile.slice(3)));
   const overview = await ok(t.call('GET', '/admin/salesforce', central));
   assert.deepEqual([overview.counts.PENDING, overview.settings, overview.connection, overview.lastRun], [1, null, null, null]);
   assert.equal((await t.call('GET', `/admin/salesforce/leads?dealerId=${dealerB}`, central)).status, 404);

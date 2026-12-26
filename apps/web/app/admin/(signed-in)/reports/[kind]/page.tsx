@@ -46,7 +46,7 @@ function Report({ kind }: { kind: ReportKind }) {
       <Link href="/admin/reports">All reports</Link>
       <div className="title-row"><h1>{info.label}</h1>
         <button type="button" className="button quiet" disabled={busy || !list.result?.total} onClick={() => void download()}>{busy ? 'Preparing…' : 'Download for Excel'}</button></div>
-      <p className="muted">{info.about}{info.mobiles && ' The download has full mobile numbers, so share it with care.'}</p>
+      <p className="muted">{info.about}{info.mobiles && ' It has customers’ full mobile numbers, so share the download with care.'}</p>
       <div className="filters">
         <Search list={list} placeholder={info.search} />
         {info.scope && <ScopeFilters list={list} />}

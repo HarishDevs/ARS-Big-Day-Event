@@ -192,7 +192,7 @@ export const AUDIT_AREAS = {
   auth: 'Sign-in', user: 'Users', dealer: 'Dealers', campaign: 'Campaigns', gift: 'Gifts and collection', inventory: 'Stock', branding: 'Branding', file: 'Pictures', salesforce: 'Salesforce', report: 'Report downloads',
 } as const;
 interface ReportInfo { label: string; about: string; permission: PermissionCode; search: string; dates?: string; scope?: true; mobiles?: true; choice?: { label: string; all?: string; options: Record<string, string> } }
-/** mobiles: masked on screen, full in the download. choice.all is the label for no choice. Without it the first option is the default. */
+/** mobiles: the report has customers' full mobile numbers. choice.all is the label for no choice. Without it the first option is the default. */
 export const REPORTS = {
   performance: { label: 'Campaigns and dealers', about: 'How many customers took part, and what happened to their gifts.', permission: 'reports.view', search: 'Campaign or dealer', dates: 'Registered', scope: true, choice: { label: 'One line for each', options: { both: 'Campaign and dealer', campaign: 'Campaign', dealer: 'Dealer' } } },
   customers: { label: 'Customers and gifts', about: 'Every registration, with the gift won and its collection.', permission: 'reports.view', search: 'Name or reference', dates: 'Registered', scope: true, mobiles: true, choice: { label: 'Gift', all: 'All', options: { NONE: 'Has not spun', RESERVED: 'Waiting', ISSUED: 'Given', CANCELLED: 'Cancelled', EXPIRED: 'Not collected in time' } } },

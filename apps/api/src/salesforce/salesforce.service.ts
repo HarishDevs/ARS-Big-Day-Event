@@ -1,21 +1,21 @@
 import { Inject, Injectable } from '@nestjs/common';
 import type { Page, SalesforceOverview, SalesforceSettings, SyncLead, SyncStatus } from '@bigday/shared-types';
 import type { Prisma } from '@bigday/database';
-import { maskMobile } from '@bigday/validation';
 import type { Request } from 'express';
 import { dealerFilter, requireDealer, type AdminAccess } from '../access/access.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AppError } from '../common/app-error.js';
 import { CONFIG, type AppConfig } from '../common/config.js';
+import { CryptoService } from '../common/crypto.service.js';
 import { pageOf, slice } from '../common/list.js';
 import { DatabaseService } from '../database/database.module.js';
 import { SalesforceClient, SalesforceError } from './client.js';
 import { checkFields } from './lead.js';
 import { readLastRun, readSettings, SETTINGS_KEY } from './settings.js';
 
-const include = { lead: { include: { participation: { include: { customer: { select: { mobileLast4: true } }, campaignDealer: { select: { campaign: { select: { name: true } }, dealer: { select: { name: true } } } } } } } } } satisfies Prisma.SalesforceSyncOutboxInclude;
-const view = ({ lead: { customerName, participation: p }, ...o }: Prisma.SalesforceSyncOutboxGetPayload<{ include: typeof include }>): SyncLead => ({
-  id: o.id, status: o.status, customer: customerName, mobile: maskMobile(p.customer.mobileLast4), reference: p.reference, campaign: p.campaignDealer.campaign.name, dealer: p.campaignDealer.dealer.name,
+const include = { lead: { include: { participation: { include: { customer: { select: { mobileEncrypted: true, mobileLast4: true } }, campaignDealer: { select: { campaign: { select: { name: true } }, dealer: { select: { name: true } } } } } } } } } satisfies Prisma.SalesforceSyncOutboxInclude;
+const view = (crypto: CryptoService) => ({ lead: { customerName, participation: p }, ...o }: Prisma.SalesforceSyncOutboxGetPayload<{ include: typeof include }>): SyncLead => ({
+  id: o.id, status: o.status, customer: customerName, mobile: crypto.showMobile(p.customer), reference: p.reference, campaign: p.campaignDealer.campaign.name, dealer: p.campaignDealer.dealer.name,
   registeredAt: p.createdAt.toISOString(), salesforceLeadId: o.salesforceLeadId, attempts: o.attempts, error: o.lastError, syncedAt: o.syncedAt?.toISOString() ?? null,
   nextAttemptAt: o.status === 'PENDING' || o.status === 'RETRY_SCHEDULED' ? o.nextAttemptAt.toISOString() : null,
 });
@@ -23,7 +23,7 @@ export interface LeadQuery { page: number; pageSize: number; search: string; sta
 
 @Injectable()
 export class SalesforceService {
-  constructor(private readonly database: DatabaseService, private readonly client: SalesforceClient, private readonly audit: AuditService, @Inject(CONFIG) private readonly config: AppConfig) {}
+  constructor(private readonly database: DatabaseService, private readonly client: SalesforceClient, private readonly audit: AuditService, private readonly crypto: CryptoService, @Inject(CONFIG) private readonly config: AppConfig) {}
 
   async overview(admin: AdminAccess): Promise<SalesforceOverview> {
     const db = this.database.client;
@@ -49,7 +49,7 @@ export class SalesforceService {
       lead: { participation: { ...(dealerId && { dealerId }), ...(q.campaignId && { campaignId: q.campaignId }), ...(q.created && { createdAt: q.created }) }, ...(q.search && { OR: [{ customerName: { contains: q.search } }, { participation: { reference: { contains: q.search } } }] }) },
     };
     const { salesforceSyncOutbox } = this.database.client;
-    return pageOf(q, salesforceSyncOutbox.findMany({ where, include, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...slice(q) }).then(rows => rows.map(view)), salesforceSyncOutbox.count({ where }));
+    return pageOf(q, salesforceSyncOutbox.findMany({ where, include, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...slice(q) }).then(rows => rows.map(view(this.crypto))), salesforceSyncOutbox.count({ where }));
   }
 
   /** Signs in and compares the settings with the real Lead fields. Sends no lead. */

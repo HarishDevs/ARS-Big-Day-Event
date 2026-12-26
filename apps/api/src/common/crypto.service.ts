@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
+import { maskMobile } from '@bigday/validation';
 import { CONFIG, type AppConfig } from './config.js';
 
 @Injectable()
@@ -16,6 +17,11 @@ export class CryptoService {
     const cipher = createCipheriv('aes-256-gcm', this.config.MOBILE_ENCRYPTION_KEY, iv);
     const body = Buffer.concat([cipher.update(plain, 'utf8'), cipher.final()]);
     return ['v1', iv, cipher.getAuthTag(), body].map(p => (typeof p === 'string' ? p : p.toString('base64url'))).join('.');
+  }
+
+  /** For staff: all ten digits, without +91, which Excel would read as a formula. A damaged record shows its last four and does not stop the list. */
+  showMobile({ mobileEncrypted, mobileLast4 }: { mobileEncrypted: string; mobileLast4: string }): string {
+    try { return this.decrypt(mobileEncrypted).slice(-10); } catch { return maskMobile(mobileLast4); }
   }
 
   decrypt(stored: string): string {

@@ -23,7 +23,7 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D14 | 2026-12-25 | Super Admins look after configuration, and keep full access to everything. |
 | D15 | 2026-12-25 | Branding Admins may set how the winner is chosen and each gift's chance. Replaces the spec's rule that they must not change winning logic. |
 | D16 | 2026-12-25 | Coordinators manage their own dealers. Central and Dealer Coordinators both add and count stock; only Central moves stock between dealers. |
-| D17 | 2026-12-25 | Downloaded reports show full mobile numbers. Replaces P27. Lists on screen stay masked, as the spec asks. |
+| D17 | 2026-12-25 | Downloaded reports show full mobile numbers. Replaces P27. Changed by D29: lists on screen show them too. |
 | D18 | 2026-12-25 | The code is kept in the public GitHub repository `HarishDevs/ARS-Big-Day-Event`. |
 | D19 | 2026-12-26 | Admin sign-in uses the Firebase project of ARS CMS, with a web app of its own. The project the user gave is also used by the Power BI website and the Approval System. Everything else stays separate (D2). |
 | D20 | 2026-12-26 | Host on GoDaddy's Node.js Hosting, which is part of the Deluxe plan, with its managed MySQL. Not cPanel. |
@@ -35,6 +35,7 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D26 | 2026-12-26 | Admins can also sign in with a Firebase phone code or with Google. They choose one way; they do not need several. |
 | D27 | 2026-12-26 | Admins can also get their code on WhatsApp, through CEOITBox, as in the other ARS systems. |
 | D28 | 2026-12-26 | SMS codes go to SmartPing through a small relay file on the user's cPanel, because SmartPing does not answer the hosting server. Remove it if SmartPing allows that server. |
+| D29 | 2026-12-26 | Staff see full mobile numbers on screen, not only in downloads. Replaces the spec's masking rule and the last sentence of D17. In the database numbers stay encrypted, with a hash to find repeats; the user considered removing both and chose to keep them. |
 
 ## Defaults awaiting confirmation
 

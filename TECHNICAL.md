@@ -93,7 +93,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - Registration is checked by `registrationSchema` in both the browser and the API.
 - To add a report: an entry in `REPORTS` (shared types), its columns and its query in `reports.service.ts`. The screen, filters and download follow from these. Order the rows fully, or a download can repeat or miss lines.
 - In hand-written SQL, limit dealers with `sqlScope` and pass dates with `utc`. Days start at midnight in `BUSINESS_TIMEZONE` (`common/days.ts`).
-- Mobile numbers are masked in every reply except downloads of reports marked `mobiles` in `REPORTS`.
+- Staff see full mobile numbers (D29): use `CryptoService.showMobile`. The audit log, the logs and replies to customers stay masked. The privacy text on the customer page says that dealer staff see the number; keep the two in step.
 - Only create CSV through `toCsv`. It stops names from running as Excel formulas.
 - After changing `PERMISSIONS`, run `npm run db:seed`: the API reads them from the database.
 - `dealerFilter` and `requireDealer` take a permission that lifts the dealer limit. Use it for set-up data only, never for stock, customers or collection.

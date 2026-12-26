@@ -3,7 +3,7 @@
 The model is `packages/database/prisma/schema.prisma`. MySQL 8.0.16 or later, or MariaDB 10.2.1 or later, is required: older versions ignore CHECK constraints.
 
 - Times are UTC. Quantities are whole numbers.
-- Mobile numbers are stored as a keyed hash for lookup, an encrypted copy, and the last four digits for lists.
+- Mobile numbers are stored as a keyed hash for lookup, an encrypted copy, and the last four digits, for the audit log.
 - `inventory_transactions` is the stock ledger. Rows are only ever added.
 - Change stock totals only in the same transaction as a ledger row.
 - Transactional records are never deleted; foreign keys refuse it.

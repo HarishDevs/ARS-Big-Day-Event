@@ -14,7 +14,7 @@
 | Choosing or repeating a win from the browser | The API picks the gift from live stock with a secure random number; the request carries no gift, and one participation has one result |
 | The next person on a shared tablet seeing a customer's result | Finish ends the session and clears the page. Without it the session ends after 30 minutes |
 | Leaking the Salesforce secret or customer details | The secret is only in `.env` and is sent only to an address ending in `.my.salesforce.com`; redirects are refused; names and numbers are removed from saved error messages |
-| Reports or downloads showing too much | The dealer limit and permission are checked in the API for each report; numbers are masked on screen and full only in downloads (D17); each download is in the audit log, without the search text. Downloaded files are outside our control, so staff must keep them safe |
+| Reports or downloads showing too much | The dealer limit and permission are checked in the API for each report; staff see full numbers, but only of their own dealers' customers (D17, D29); each download is in the audit log, without the search text. Downloaded files are outside our control, so staff must keep them safe |
 | A customer name that runs as a formula in Excel | Text that starts like a formula is marked as text in downloads |
 | Forgetting to protect a route | A route without an access rule refuses everybody |
 | A role reaching a route it should not | A test tries every route as every role, and fails if a route is missing from its table |

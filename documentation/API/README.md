@@ -36,7 +36,7 @@ Base path: `/api/v1`
 | POST | `/admin/inventory/add`, `/admin/inventory/count` | Add stock; correct it to a count. Needs `inventory.manage` |
 | POST | `/admin/inventory/transfers` | Move stock between dealers of a campaign. Needs `inventory.transfer` |
 | GET | `/admin/inventory/check` | Compare totals with the history. Needs `inventory.manage` |
-| GET | `/admin/collections` | Won gifts, numbers masked. Needs `collections.issue` |
+| GET | `/admin/collections` | Won gifts, with full mobile numbers. Needs `collections.issue` |
 | POST | `/admin/collections/:id/issue`, `/admin/collections/:id/cancel` | Give a gift; cancel with `remarks`. Needs `collections.issue`, `collections.cancel` |
 | GET | `/admin/salesforce`, `/admin/salesforce/leads` | Totals and leads, own dealers only. Needs `salesforce.view` |
 | PUT, POST | `/admin/salesforce/settings`, `/admin/salesforce/check` | Save the settings; compare them with the real Lead fields. Needs `salesforce.manage` |

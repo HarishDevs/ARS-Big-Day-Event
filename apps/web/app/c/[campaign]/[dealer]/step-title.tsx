@@ -13,7 +13,7 @@ export function Terms({ text }: { text: string | null }) {
 export function Privacy() {
   return (
     <details><summary>How your details are used</summary>
-      <p className="long">ARS Green Steel uses your name, mobile number and answers to run this campaign, to hold your gift, and to contact you about your enquiry. The dealer&apos;s staff see your name and only the last four digits of your number.</p>
+      <p className="long">ARS Green Steel uses your name, mobile number and answers to run this campaign, to hold your gift, and to contact you about your enquiry. The dealer&apos;s staff can see your name, mobile number and some of your answers.</p>
     </details>
   );
 }

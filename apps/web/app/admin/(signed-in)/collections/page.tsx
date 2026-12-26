@@ -68,7 +68,7 @@ function CloseDialog({ item, action, onClose, onSaved }: { item: Collection; act
         <div><dt>Customer</dt><dd>{item.customer}, {item.mobile}</dd></div>
         <div><dt>Reference</dt><dd>{item.reference}</dd></div>
       </dl>
-      <p>{give ? 'Check the reference and the last four digits of the mobile number first. This cannot be undone.' : 'The customer loses this gift and it returns to stock. They cannot spin again in this campaign. This cannot be undone.'}</p>
+      <p>{give ? 'Check the reference and the mobile number first. This cannot be undone.' : 'The customer loses this gift and it returns to stock. They cannot spin again in this campaign. This cannot be undone.'}</p>
       <Input form={form} name="remarks" label={give ? 'Note (optional)' : 'Reason'} maxLength={500} />
     </Dialog>
   );
