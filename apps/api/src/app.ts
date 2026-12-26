@@ -6,6 +6,7 @@ import helmet from 'helmet';
 import type { JWTVerifyGetKey } from 'jose';
 import { AccessGuard } from './access/access.guard.js';
 import { AdminAuthController } from './admin-auth/admin-auth.controller.js';
+import { AdminCodeService } from './admin-auth/admin-code.service.js';
 import { FIREBASE_KEYS, FirebaseService, googleKeys } from './admin-auth/firebase.service.js';
 import { AuditService } from './audit/audit.service.js';
 import { BrandingController } from './branding/branding.controller.js';
@@ -22,7 +23,7 @@ import { RateLimitService } from './common/rate-limit.service.js';
 import { requireOwnOrigin, warnIfAddressHidden } from './common/web.js';
 import { CustomerAuthController } from './customer-auth/customer-auth.controller.js';
 import { CustomerAuthService } from './customer-auth/customer-auth.service.js';
-import { createSmsSender, SMS_SENDER, type SmsSender } from './customer-auth/sms.js';
+import { createSmsSender, createWhatsAppSender, SMS_SENDER, WHATSAPP_SENDER, type SmsSender } from './customer-auth/sms.js';
 import { DatabaseModule } from './database/database.module.js';
 import { DealersController } from './dealers/dealers.controller.js';
 import { FilesController } from './files/files.controller.js';
@@ -46,13 +47,13 @@ import { UsersService } from './users/users.service.js';
 import { websiteOn, type Pages } from './website.js';
 
 /** Tests replace the outside services with these. quiet leaves out start-up messages, for commands. */
-export interface Outside { quiet?: boolean; pages?: Pages | undefined; firebaseKeys?: JWTVerifyGetKey; sms?: SmsSender }
+export interface Outside { quiet?: boolean; pages?: Pages | undefined; firebaseKeys?: JWTVerifyGetKey; sms?: SmsSender; whatsapp?: SmsSender }
 
 @Global()
 @Module({})
 class CommonModule {
-  static with(config: AppConfig): DynamicModule {
-    const providers = [{ provide: CONFIG, useValue: config }, CryptoService, RateLimitService, AuditService, CampaignClock, StockService];
+  static with(config: AppConfig, sms: SmsSender, whatsapp: SmsSender): DynamicModule {
+    const providers = [{ provide: CONFIG, useValue: config }, { provide: SMS_SENDER, useValue: sms }, { provide: WHATSAPP_SENDER, useValue: whatsapp }, CryptoService, RateLimitService, AuditService, CampaignClock, StockService];
     return { module: CommonModule, providers, exports: providers };
   }
 }
@@ -61,13 +62,9 @@ class CommonModule {
   controllers: [CustomerAuthController],
   providers: [CustomerAuthService],
 })
-class CustomerAuthModule {
-  static with(sms: SmsSender): DynamicModule {
-    return { module: CustomerAuthModule, providers: [{ provide: SMS_SENDER, useValue: sms }] };
-  }
-}
+class CustomerAuthModule {}
 
-@Module({ controllers: [AdminAuthController], providers: [FirebaseService] })
+@Module({ controllers: [AdminAuthController], providers: [FirebaseService, AdminCodeService] })
 class AdminAuthModule {
   static with(keys: JWTVerifyGetKey): DynamicModule {
     return { module: AdminAuthModule, providers: [{ provide: FIREBASE_KEYS, useValue: keys }] };
@@ -86,8 +83,8 @@ class AppModule {
     return {
       module: AppModule,
       imports: [
-        CommonModule.with(config), DatabaseModule, MainModule,
-        CustomerAuthModule.with(outside.sms ?? createSmsSender(config.SMS_PROVIDER)),
+        CommonModule.with(config, outside.sms ?? createSmsSender(config), outside.whatsapp ?? createWhatsAppSender(config)), DatabaseModule, MainModule,
+        CustomerAuthModule,
         AdminAuthModule.with(outside.firebaseKeys ?? googleKeys()),
         ...extra,
       ],

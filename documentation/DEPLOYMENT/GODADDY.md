@@ -26,7 +26,7 @@ Everything is included. The host has nothing to download.
 
 1. In Node.js Hosting, make an app, choose Connect GitHub, the repository `HarishDevs/ARS-Big-Day-Event` and the branch **`live`**. Choose the region nearest to India.
 2. Add the managed **MySQL** database to it. The host gives the app its name and password by itself. The app makes its tables, and the database too if the server does not have it. **Do not enter `DB_` settings or `DATABASE_URL` by hand.**
-3. Enter the settings from `bigday.env`, or upload that file if the page allows it. For the first start, also `FIRST_ADMIN_NAME` and `FIRST_ADMIN_MOBILE`. **Keep a copy of the two keys somewhere safe.**
+3. Enter the settings from `bigday.env`, or upload that file if the page allows it. For the first start, also `FIRST_ADMIN_NAME`, `FIRST_ADMIN_MOBILE` and, to sign in with Google, `FIRST_ADMIN_EMAIL`. The email address is also added to a Super Admin who exists already and has none. Add `SMARTPING_PASSWORD` and `CEOITBOX_API_KEY` by hand: they are not in the file. **Keep a copy of the two keys somewhere safe.**
 4. Deploy it. If it was deployed before the database and settings were there, deploy it again.
 5. Read the log. It should say `Database ... Applied: ...`, `Super Admin created` and `ARS Big Day is running`. If a setting is wrong it is named there, without its value.
 6. Remove `FIRST_ADMIN_NAME` and `FIRST_ADMIN_MOBILE`. They do nothing once there is a Super Admin.
@@ -85,5 +85,9 @@ Each commit on `live` is one version. Its `VERSION` file names the commit on `ma
 | `listen EACCES` | The app tried to open a second port, which the host forbids. Fixed in 0.10.3 |
 | Admin sign-in: `operation-not-allowed` | Phone sign-in is off in Firebase, or India is not allowed under Settings, SMS region policy. **Before turning it on**, read Q2 in `MEMORY.md` |
 | Admin sign-in: `billing-not-enabled` | Firebase sends SMS only on its Blaze plan, whatever the console says about 10 a day. Also allow India under Authentication, Settings, SMS region policy: new projects allow no country |
+| Log: `code-failed` or `sms-failed`, `http 401` | SmartPing or CEOITBox refuses the user name, password or key |
+| The same, `code 2051`, `2054`, `6001`, `7001` or `2070` | SmartPing: sender ID unknown, wrong number, no credit, wrong user or template. Its document does not pair the numbers clearly; ask SmartPing |
+| SmartPing accepts the message but nothing arrives | The text differs from the approved DLT template. Correct `SMARTPING_TEXT` |
+| Google sign-in: does not have admin access | The email address is not in that person's user record |
 | Admin sign-in fails after the code | The number is not that of an active admin, or `FIREBASE_PROJECT_ID` is wrong |
 | Leads stay on Waiting | The Salesforce page in the admin site. The API sends them every 5 minutes |

@@ -14,7 +14,10 @@ Base path: `/api/v1`
 | GET | `/play/me` | The verified customer's step (`REGISTER`, `SPIN`, `DONE`) and result. Customer cookie |
 | POST | `/play/register` | `name`, `consent` and one value per extra question. Customer cookie |
 | POST | `/play/spin` | No input. Returns the wheel, the winning part and the result. Customer cookie |
-| POST | `/admin/auth/firebase/verify` | Exchange a Firebase `idToken` for an admin session cookie |
+| POST | `/admin/auth/firebase/verify` | Exchange a Firebase `idToken` (phone code or Google) for an admin session cookie |
+| GET | `/admin/auth/ways` | Whether codes by SMS and WhatsApp are set up |
+| POST | `/admin/auth/otp/send` | Send an admin a code: `mobile`, `by` (`sms` or `whatsapp`). The reply is the same for numbers without access |
+| POST | `/admin/auth/otp/verify` | Exchange `verificationId` and `code` for an admin session cookie |
 | GET | `/admin/auth/me` | Name, roles, permissions and dealers |
 | POST | `/admin/auth/logout` | End the admin session |
 | GET | `/admin/dealers`, `/admin/dealers/:id` | Own dealers only, or all with `dealers.manage`. Needs `dealers.view` |

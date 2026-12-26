@@ -86,8 +86,9 @@ export default function AdminHome() {
           {d.system && (
             <section className="panel" aria-labelledby="system"><h2 id="system">Connections</h2>
               <dl className="facts plain">
-                <div><dt>Admin sign-in (Firebase)</dt><dd>{d.system.adminSignIn ? 'Set up' : 'Not set up'}</dd></div>
-                <div><dt>Customer codes (SMS)</dt><dd>{CODES[d.system.customerCodes]}</dd></div>
+                <div><dt>Admin sign-in with Google and Firebase</dt><dd>{d.system.adminSignIn ? 'Set up' : 'Not set up'}</dd></div>
+                <div><dt>Admin codes on WhatsApp</dt><dd>{d.system.whatsapp ? 'On' : 'Off'}</dd></div>
+                <div><dt>Codes by SMS, for customers and admins</dt><dd>{CODES[d.system.customerCodes]}</dd></div>
                 <div><dt>Salesforce sending</dt><dd>{d.system.salesforce ? 'On' : 'Off'}</dd></div>
               </dl>
             </section>

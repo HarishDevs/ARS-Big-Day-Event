@@ -20,7 +20,7 @@ Needs Node.js 22.18+ (or 24.11+) and Docker.
 3. Run `npm run dev:firebase`, `npm run dev:api` and `npm run dev:web`, each in its own terminal.
 4. Open http://localhost:3000/admin. No SMS is sent: the code appears in the `dev:firebase` terminal.
 
-For customer codes set `SMS_PROVIDER=file`; they are written to `.dev/sms-outbox.txt`.
+For SMS codes, for customers and admins, set `SMS_PROVIDER=file`; they are written to `.dev/sms-outbox.txt`.
 
 Customer pages are at `/c/<campaign code>/<dealer code>`. Open or print them from Campaigns > the campaign > QR codes.
 

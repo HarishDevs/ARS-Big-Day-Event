@@ -7,7 +7,7 @@ export class CryptoService {
   constructor(@Inject(CONFIG) private readonly config: AppConfig) {}
 
   /** Finds the same value again without storing it. The purpose keeps hashes of different things apart. */
-  lookupHash(purpose: 'mobile' | 'ip' | 'otp', value: string): string {
+  lookupHash(purpose: 'mobile' | 'ip' | 'otp' | 'admin-otp', value: string): string {
     return createHmac('sha256', this.config.MOBILE_HASH_KEY).update(`${purpose}:${value}`).digest('hex');
   }
 

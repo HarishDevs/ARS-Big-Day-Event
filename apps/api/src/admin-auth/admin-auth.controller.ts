@@ -1,5 +1,7 @@
 import { Body, Controller, Get, HttpCode, Inject, Post, Req, Res } from '@nestjs/common';
-import type { AdminProfile } from '@bigday/shared-types';
+import type { Prisma } from '@bigday/database';
+import type { AdminProfile, AdminSignInWays } from '@bigday/shared-types';
+import { adminOtpSendSchema, otpVerifySchema } from '@bigday/validation';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { ADMIN_IDLE_MS, ADMIN_SESSION_MS } from '../access/access.guard.js';
@@ -12,15 +14,19 @@ import { RateLimitService } from '../common/rate-limit.service.js';
 import { clearCookie, hashToken, newToken, setCookie } from '../common/web.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { DatabaseService } from '../database/database.module.js';
+import { AdminCodeService } from './admin-code.service.js';
 import { FirebaseService } from './firebase.service.js';
 
 const verifySchema = z.object({ idToken: z.string().min(20).max(5000) });
+type Found = Prisma.UserGetPayload<{ include: { roles: true } }>;
+const mayEnter = (user: Found | null): user is Found => user?.status === 'ACTIVE' && user.roles.length > 0;
 
 @Controller('admin/auth')
 export class AdminAuthController {
   constructor(
     private readonly database: DatabaseService,
     private readonly firebase: FirebaseService,
+    private readonly codes: AdminCodeService,
     private readonly crypto: CryptoService,
     private readonly limits: RateLimitService,
     private readonly audit: AuditService,
@@ -28,29 +34,64 @@ export class AdminAuthController {
   ) {}
 
   @Public() @Post('firebase/verify') @HttpCode(200)
-  async signIn(@Body(new ZodPipe(verifySchema)) { idToken }: z.output<typeof verifySchema>, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
-    const db = this.database.client;
-    const ipHash = this.crypto.lookupHash('ip', req.ip ?? '');
-    await this.limits.hit(`admin-sign-in:${ipHash}`, 30, 900);
-    const { uid, mobile } = await this.firebase.verify(idToken);
-    const user = await db.user.findUnique({ where: { mobileLookupHash: this.crypto.lookupHash('mobile', mobile) }, include: { roles: true } });
-    if (!user || user.status !== 'ACTIVE' || !user.roles.length) {
-      await this.audit.record(db, req, { action: 'auth.sign_in_refused', entityType: 'user', ...(user && { entityId: user.id }) });
-      throw new AppError('FORBIDDEN', 403, 'This number does not have admin access. Please ask a Super Admin.');
+  async firebaseSignIn(@Body(new ZodPipe(verifySchema)) { idToken }: z.output<typeof verifySchema>, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    await this.limit(req);
+    const proven = await this.firebase.verify(idToken);
+    if ('mobile' in proven) return this.open(await this.find({ mobileLookupHash: this.crypto.lookupHash('mobile', proven.mobile) }), 'firebase', req, res, proven.uid);
+    // MySQL treats letters with and without accents as equal, so compare the address again.
+    const user = await this.find({ email: proven.email });
+    return this.open(user?.email?.toLowerCase() === proven.email ? user : null, 'google', req, res);
+  }
+
+  @Public() @Get('ways')
+  ways(): AdminSignInWays { return this.codes.ways(); }
+
+  @Public() @Post('otp/send') @HttpCode(200)
+  async sendCode(@Body(new ZodPipe(adminOtpSendSchema)) { mobile, by }: z.output<typeof adminOtpSendSchema>, @Req() req: Request) {
+    await this.limit(req);
+    const user = await this.find({ mobileLookupHash: this.crypto.lookupHash('mobile', mobile) });
+    const allowed = mayEnter(user);
+    const reply = await this.codes.send(by, mobile, allowed ? user.id : null);
+    if (!allowed) await this.refused(req, user);
+    return reply;
+  }
+
+  @Public() @Post('otp/verify') @HttpCode(200)
+  async codeSignIn(@Body(new ZodPipe(otpVerifySchema)) { verificationId, code }: z.output<typeof otpVerifySchema>, @Req() req: Request, @Res({ passthrough: true }) res: Response) {
+    await this.limit(req);
+    const { userId, provider } = await this.codes.verify(verificationId, code);
+    return this.open(await this.find({ id: userId }), provider, req, res);
+  }
+
+  private limit(req: Request) {
+    return this.limits.hit(`admin-sign-in:${this.crypto.lookupHash('ip', req.ip ?? '')}`, 30, 900);
+  }
+  private find(where: { id: string } | { mobileLookupHash: string } | { email: string }): Promise<Found | null> {
+    return this.database.client.user.findUnique({ where, include: { roles: true } });
+  }
+  private refused(req: Request, user: Found | null) {
+    return this.audit.record(this.database.client, req, { action: 'auth.sign_in_refused', entityType: 'user', ...(user && { entityId: user.id }) });
+  }
+
+  /** Starts the session of someone who has just proven a number or address. uid: only when Firebase proved the number. */
+  private async open(user: Found | null, by: string, req: Request, res: Response, uid?: string) {
+    if (!mayEnter(user)) {
+      await this.refused(req, user);
+      throw new AppError('FORBIDDEN', 403, 'This number or account does not have admin access. Please ask a Super Admin.');
     }
     const token = newToken();
     const now = new Date();
     const expiresAt = new Date(now.getTime() + ADMIN_SESSION_MS);
-    await db.$transaction(async tx => {
+    await this.database.client.$transaction(async tx => {
       // The verified mobile number decides who this is; keep the Firebase ID in step with it.
-      if (user.firebaseUid !== uid) {
+      if (uid && user.firebaseUid !== uid) {
         await tx.user.updateMany({ where: { firebaseUid: uid }, data: { firebaseUid: null } });
         await tx.user.update({ where: { id: user.id }, data: { firebaseUid: uid } });
       }
       await tx.user.update({ where: { id: user.id }, data: { lastLoginAt: now } });
       await tx.adminSession.deleteMany({ where: { userId: user.id, OR: [{ expiresAt: { lt: now } }, { lastSeenAt: { lt: new Date(now.getTime() - ADMIN_IDLE_MS) } }] } });
-      await tx.adminSession.create({ data: { userId: user.id, tokenHash: hashToken(token), expiresAt, lastSeenAt: now, ipHash, userAgent: req.headers['user-agent']?.slice(0, 255) ?? null } });
-      await this.audit.record(tx, req, { action: 'auth.sign_in', entityType: 'user', entityId: user.id, actorUserId: user.id });
+      await tx.adminSession.create({ data: { userId: user.id, tokenHash: hashToken(token), expiresAt, lastSeenAt: now, ipHash: this.crypto.lookupHash('ip', req.ip ?? ''), userAgent: req.headers['user-agent']?.slice(0, 255) ?? null } });
+      await this.audit.record(tx, req, { action: 'auth.sign_in', entityType: 'user', entityId: user.id, actorUserId: user.id, after: { by } });
     });
     setCookie(res, this.config, 'admin', token, expiresAt);
     return { signedIn: true };

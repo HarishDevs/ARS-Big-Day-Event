@@ -8,7 +8,7 @@ import { CryptoService } from '../common/crypto.service.js';
 import { RateLimitService, retryDeadlock } from '../common/rate-limit.service.js';
 import { hashToken, newToken } from '../common/web.js';
 import { DatabaseService } from '../database/database.module.js';
-import { SMS_SENDER, type SmsSender } from './sms.js';
+import { SMS_SENDER, smsFailure, type SmsSender } from './sms.js';
 
 const HOUR = 3600;
 const SESSION_MS = 30 * 60_000;
@@ -58,9 +58,9 @@ export class CustomerAuthService {
       const { providerMessageId } = await this.sms.send({ mobile: input.mobile, code, expiresInMinutes: Math.floor(this.config.OTP_EXPIRY_SECONDS / 60) });
       await db.smsDeliveryLog.update({ where: { id: delivery.id }, data: { status: 'SENT', providerMessageId: providerMessageId ?? null } });
     } catch (error) {
-      // The message may hold the number or code, so log only the type.
-      this.logger.error({ event: 'sms-failed', provider: this.sms.name, name: (error as Error).name });
-      await db.smsDeliveryLog.update({ where: { id: delivery.id }, data: { status: 'FAILED' } });
+      const reason = smsFailure(error);
+      this.logger.error({ event: 'sms-failed', provider: this.sms.name, reason });
+      await db.smsDeliveryLog.update({ where: { id: delivery.id }, data: { status: 'FAILED', errorCode: reason } });
       await db.otpVerification.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'SUPERSEDED' } });
       throw new AppError('SERVICE_UNAVAILABLE', 503, 'The code could not be sent. Please try again shortly.');
     }

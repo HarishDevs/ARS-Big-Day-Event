@@ -13,7 +13,7 @@ Stack, environment and code map. Never put passwords, keys or visitor details in
 | Prisma | 7.10.1 with the MariaDB driver, which also serves MySQL |
 | Database | MySQL 8.0.16+ or MariaDB 10.2.1+ (CHECK constraints are needed) |
 | Validation | Zod 4 |
-| Sign-in | Firebase web library 13.5 in the browser; `jose` 6.3 checks tokens in the API, with no private key |
+| Sign-in | SMS: SmartPing's JSON request. WhatsApp: CEOITBox `sendMessage` with an approved template. Google and phone codes: Firebase web library 13.5 in the browser; `jose` 6.3 checks tokens in the API, with no private key |
 | Salesforce | REST API v68.0, the version the ARS org reported; client credentials sign-in. No library |
 | QR codes | `uqr` 0.1.3, drawn in the browser |
 | Tests | Node's built-in test runner, on the compiled code. `playwright-core` 1.66 drives the installed Chrome or Edge |
@@ -45,7 +45,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `apps/api/src/common/` | Settings, encryption, error types, validation pipe, logging |
 | `apps/api/src/database/` | Database connection |
 | `apps/api/src/access/` | Who may use each route, and dealer isolation |
-| `apps/api/src/admin-auth/`, `customer-auth/` | Admin sign-in; customer codes and SMS senders (`sms.ts`) |
+| `apps/api/src/admin-auth/`, `customer-auth/` | Admin sign-in: `admin-code.service.ts` (SMS, WhatsApp), `firebase.service.ts` (Google, phone). Customer codes. All gateways: `sms.ts` |
 | `apps/api/src/users/`, `dealers/`, `audit/` | User management, dealer list, audit records |
 | `apps/api/src/files/`, `gifts/`, `campaigns/`, `branding/` | Images, gift master, campaigns with wheel set-up, branding |
 | `apps/api/src/inventory/` | `stock.service.ts`: the only code that changes stock, reserves and closes gifts. `inventory.service.ts`: adding, counting, transfers, history, check |
@@ -79,6 +79,9 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - Give every route `@Public()`, `@CustomerOnly()`, `@AnyAdmin()` or `@RequirePermission()`. Without one it refuses everybody.
 - Limit dealer data with `dealerFilter` and `requireDealer`. Never trust a dealer ID from a request.
 - Record admin changes with `AuditService` in the same transaction.
+- Admin and customer codes share the gateway only. Never mix their tables (`admin_codes`, `otp_verifications`), limits or sessions, and never let a reply show whether a number is an admin's.
+- Log a gateway failure only through `smsFailure`: replies may hold the number or the code.
+- From Firebase, accept only `phone` and `google.com` with a verified address. Email with a password is also on in that project, and anyone can make such an account.
 - To add an SMS gateway: a class in `sms.ts` and its name in `SMS_PROVIDER` in `config.ts`.
 - Change stock only through `StockService`, which writes the ledger row too. Call `expireDue()` before showing stock or drawing a winner.
 - For a spin: `StockService.reserve` inside `StockService.transaction`. If it returns null the gift has run out; draw again.

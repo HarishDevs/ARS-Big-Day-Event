@@ -118,6 +118,21 @@ test('customer: with no stock the wheel is grey and there is no way to start', a
   assert.equal(await page.getByRole('button', { name: 'Start', exact: true }).count(), 0);
 });
 
+test('admin: signs in with a code by SMS, and WhatsApp is not offered while it is off', async () => {
+  const user = await t.db.user.findFirstOrThrow({ where: { roles: { some: { role: { code: 'SUPER_ADMIN' } } } } });
+  const mobile = t.crypto.decrypt(user.mobileEncrypted);
+  const page = await open();
+  await page.goto(`${WEB}/admin/login`);
+  await page.getByLabel('Mobile number').fill(mobile.slice(3));
+  await page.getByRole('button', { name: 'Send code by SMS' }).click();
+  await page.getByLabel('Verification code').waitFor();
+  await page.getByLabel('Verification code').fill(codes.get(mobile));
+  assert.equal(await page.getByRole('button', { name: 'Send code on WhatsApp' }).count(), 0);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.waitForURL('**/admin');
+  await page.getByRole('heading', { level: 1 }).waitFor();
+});
+
 test('admin: every page opens, and signed-out visitors are sent to sign in', async () => {
   const page = await open({ viewport: { width: 1280, height: 800 } });
   await page.goto(`${WEB}/admin/collections`);

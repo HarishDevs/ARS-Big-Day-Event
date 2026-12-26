@@ -12,6 +12,7 @@ type Who = 'anyone' | 'customer' | RoleCode[];
 const TABLE: Record<string, Who> = {
   'GET /health': 'anyone', 'GET /health/ready': 'anyone', 'GET /files/:id': 'anyone', 'GET /play/campaigns/:campaign/:dealer': 'anyone',
   'POST /auth/otp/send': 'anyone', 'POST /auth/otp/verify': 'anyone', 'POST /admin/auth/firebase/verify': 'anyone',
+  'GET /admin/auth/ways': 'anyone', 'POST /admin/auth/otp/send': 'anyone', 'POST /admin/auth/otp/verify': 'anyone',
   'GET /auth/session': 'customer', 'POST /auth/logout': 'customer', 'GET /play/me': 'customer', 'POST /play/register': 'customer', 'POST /play/spin': 'customer',
   'GET /admin/auth/me': ROLES, 'POST /admin/auth/logout': ROLES, 'GET /admin/dashboard': ROLES,
   'GET /admin/users': [S], 'GET /admin/users/:id': [S], 'POST /admin/users': [S], 'PUT /admin/users/:id': [S], 'POST /admin/users/:id/revoke-sessions': [S],

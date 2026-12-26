@@ -1,3 +1,4 @@
+import type { AppConfig } from '../common/config.js';
 import { appendFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +10,8 @@ export interface SmsSender {
   send(message: OtpMessage): Promise<{ providerMessageId?: string }>;
 }
 export const SMS_SENDER = Symbol('SMS_SENDER');
+/** Only for admins: customers get their codes by SMS. */
+export const WHATSAPP_SENDER = Symbol('WHATSAPP_SENDER');
 
 /** Local testing. Nothing is sent; the code goes to a file that Git ignores. */
 class FileSender implements SmsSender {
@@ -24,5 +27,54 @@ class NoSender implements SmsSender {
   readonly name = 'none';
   send(): Promise<never> { return Promise.reject(new Error('No SMS provider is set up')); }
 }
+/** Holds only the gateway's own number for the problem, so it is safe to log. */
+export class SmsRefused extends Error {
+  constructor(readonly reason: string) { super(`Message refused: ${reason}`); this.name = 'SmsRefused'; }
+}
+/** What may be logged about a failure. Other errors may hold the number or the code. */
+export const smsFailure = (error: unknown): string => (error instanceof SmsRefused ? error.reason : (error as Error).name).slice(0, 100);
+
+const SMARTPING = 'https://pgapi.smartping.ai/fe/api/v1/message';
+/** SmartPing's JSON request. It takes the password in a header, so it is never part of an address that servers write down. */
+export class SmartPingSender implements SmsSender {
+  readonly name = 'smartping';
+  constructor(private readonly config: Pick<AppConfig, 'SMARTPING_USERNAME' | 'SMARTPING_PASSWORD' | 'SMARTPING_SENDER_ID' | 'SMARTPING_TEMPLATE_ID' | 'SMARTPING_ENTITY_ID' | 'SMARTPING_TEXT'>, private readonly address = SMARTPING) {}
+  async send({ mobile, code }: OtpMessage) {
+    const c = this.config;
+    const res = await fetch(this.address, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: `Basic ${Buffer.from(`${c.SMARTPING_USERNAME}:${c.SMARTPING_PASSWORD}`).toString('base64')}` },
+      body: JSON.stringify({
+        extra: { dltContentId: c.SMARTPING_TEMPLATE_ID, ...(c.SMARTPING_ENTITY_ID && { dltPrincipalEntityId: c.SMARTPING_ENTITY_ID }) },
+        message: { recipient: mobile.slice(1), text: c.SMARTPING_TEXT.replace('{code}', code) }, sender: c.SMARTPING_SENDER_ID, unicode: false,
+      }),
+    });
+    // It can answer 200 and still refuse, so only its own word for "accepted" counts.
+    const reply = await res.json().catch(() => null) as { state?: unknown; statusCode?: unknown; transactionId?: unknown } | null;
+    if (!res.ok || reply?.state !== 'SUBMIT_ACCEPTED') throw new SmsRefused(`http ${res.status}${Number.isInteger(reply?.statusCode) ? `, code ${reply!.statusCode as number}` : ''}`);
+    return reply.transactionId ? { providerMessageId: String(reply.transactionId).slice(0, 120) } : {};
+  }
+}
+const CEOITBOX = 'https://official.ceoitbox.com/api/v1/whatsapp/sendMessage';
+/** WhatsApp through CEOITBox, in the same way as the Power BI website and the Approval System. The template takes the code only. */
+export class CeoitboxSender implements SmsSender {
+  readonly name = 'ceoitbox';
+  constructor(private readonly config: Pick<AppConfig, 'CEOITBOX_API_KEY' | 'CEOITBOX_PHONE_ID' | 'CEOITBOX_TEMPLATE' | 'CEOITBOX_LANGUAGE'>, private readonly address = CEOITBOX) {}
+  async send({ mobile, code }: OtpMessage) {
+    const c = this.config;
+    const res = await fetch(this.address, {
+      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'x-api-key': c.CEOITBOX_API_KEY!, ...(c.CEOITBOX_PHONE_ID && { 'x-phone-id': c.CEOITBOX_PHONE_ID }) },
+      body: JSON.stringify({ templateName: c.CEOITBOX_TEMPLATE, language: c.CEOITBOX_LANGUAGE, to: mobile.slice(1), templateVariables: [code] }),
+    });
+    const reply = await res.json().catch(() => null) as { waMessageId?: unknown } | null;
+    if (!res.ok || !reply?.waMessageId) throw new SmsRefused(`http ${res.status}`);
+    return { providerMessageId: String(reply.waMessageId).slice(0, 120) };
+  }
+}
+export const createWhatsAppSender = (config: AppConfig): SmsSender => (config.CEOITBOX_API_KEY ? new CeoitboxSender(config) : new NoSender());
 /** Add a gateway here, and its name to SMS_PROVIDER in config.ts. */
-export const createSmsSender = (provider: 'none' | 'file'): SmsSender => (provider === 'file' ? new FileSender() : new NoSender());
+export function createSmsSender(config: AppConfig): SmsSender {
+  if (config.SMS_PROVIDER === 'smartping') return new SmartPingSender(config);
+  return config.SMS_PROVIDER === 'file' ? new FileSender() : new NoSender();
+}

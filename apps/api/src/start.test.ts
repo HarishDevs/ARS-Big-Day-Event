@@ -36,8 +36,18 @@ test('start: two copies prepare one empty database, with one Super Admin', async
 test('start: later starts change nothing, and the first-admin settings cannot add another', async () => {
   const said = await run({ FIRST_ADMIN_NAME: 'Someone Else', FIRST_ADMIN_MOBILE: '9000000002' });
   assert.match(said, /up to date/);
-  assert.match(said, /Remove FIRST_ADMIN_NAME/);
+  assert.match(said, /Remove the FIRST_ADMIN settings/);
   assert.equal(await db.user.count(), 1);
+});
+
+test('start: an email address is added once, only to that Super Admin', async () => {
+  const email = async () => (await db.user.findFirstOrThrow()).email;
+  await run({ FIRST_ADMIN_MOBILE: '9000000002', FIRST_ADMIN_EMAIL: 'other@example.com' });
+  assert.equal(await email(), null);
+  assert.match(await run({ FIRST_ADMIN_MOBILE: '9000000001', FIRST_ADMIN_EMAIL: 'first@example.com' }), /email address was added/);
+  assert.equal(await email(), 'first@example.com');
+  await run({ FIRST_ADMIN_MOBILE: '9000000001', FIRST_ADMIN_EMAIL: 'other@example.com' });
+  assert.equal(await email(), 'first@example.com');
 });
 
 test('start: a wrong first-admin number does not stop the API', async () => {

@@ -21,7 +21,7 @@ export async function ok(work: Promise<Reply>, status = 200): Promise<any> {
 
 export async function startTestApi(database: string, sms?: SmsSender, env: NodeJS.ProcessEnv = {}, pages?: Pages) {
   const config = {
-    ...loadConfig({ ...process.env, NODE_ENV: 'test', FIREBASE_PROJECT_ID: 'bigday-test', FIREBASE_AUTH_EMULATOR: 'false', SALESFORCE_LOGIN_URL: '', SALESFORCE_CLIENT_ID: '', SALESFORCE_CLIENT_SECRET: '', ...env }),
+    ...loadConfig({ ...process.env, NODE_ENV: 'test', FIREBASE_PROJECT_ID: 'bigday-test', FIREBASE_AUTH_EMULATOR: 'false', SMS_PROVIDER: 'none', CEOITBOX_API_KEY: '', SALESFORCE_LOGIN_URL: '', SALESFORCE_CLIENT_ID: '', SALESFORCE_CLIENT_SECRET: '', ...env }),
     DATABASE_URL: await createTestDatabase(database),
   };
   const crypto = new CryptoService(config);

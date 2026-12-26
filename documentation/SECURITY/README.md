@@ -4,7 +4,9 @@
 |---|---|
 | Guessing a customer code | 5 tries per code, counted before checking, plus hourly limits per number and connection |
 | Reusing a code | Marked used in the transaction that opens the session |
-| Forged admin sign-in | Firebase signature, project, expiry, phone method and sign-in within 10 minutes are all checked |
+| Forged admin sign-in | Firebase signature, project, expiry, method (phone, or Google with a verified address) and sign-in within 10 minutes are all checked. Accounts with an email and password are refused |
+| Finding out who is an admin | Asking for a code gives the same reply and the same limits for every number. A slower reply can still be a hint, because only real admins are sent a message |
+| Guessing admin codes | 6 digits, 5 minutes, 5 tries, 5 codes an hour per number; stored as a keyed hash; a customer's code never works for an admin |
 | Stolen database | Session tokens and codes are stored as hashes; mobile numbers are encrypted |
 | Requests forged by other websites | HttpOnly, SameSite cookies and a required matching `Origin` |
 | Seeing another dealer's data | Dealers come from the signed-in user on every request; others answer "not found" |
@@ -26,9 +28,11 @@
 - Set `NODE_ENV=production`. The protections in the last row, and secure cookies, depend on it.
 - Set `TRUST_PROXY_HOPS` to match the host, or per-connection limits will count everyone as one.
 - The Firebase project is shared with ARS CMS, the Power BI website and the Approval System (D19). Signing in here adds the person to that project, so each of them must check its own user list, as our API does. Settings such as the SMS regions affect them all.
-- In Firebase: allow only our domains, turn on phone sign-in, and limit SMS to India.
+- In Firebase: allow only our domains, and limit SMS to India if phone codes are used.
+- Whoever controls an admin's phone, WhatsApp or Google account can sign in as them. Admins should use two-step verification on Google.
+- Send SmartPing's password and the CEOITBox key only to the hosting page.
 - Decide how long to keep used codes and ended customer sessions (Q12 in `MEMORY.md`).
 - The public campaign page has no request limit of its own. Use the host's protection against floods.
-- Check admin sign-in with the real Firebase project: its reCAPTCHA has not been tried with the security policy.
+- Check admin sign-in with the real Firebase project: Google's window and real codes have not been completed.
 - Backups hold names and encrypted numbers but not the keys. Keep both private, and apart from each other.
 - Back up `MOBILE_HASH_KEY` and `MOBILE_ENCRYPTION_KEY` somewhere other than the server.

@@ -14,14 +14,14 @@ Last updated: 2026-12-26
 ## Current state
 
 - Phase 1 (Foundation) is complete locally.
-- Phase 2 (Authentication) is built and tested locally with test services. To complete it: a real Firebase project (Q2) and an SMS gateway (Q3).
+- Phase 2 (Authentication) is built and tested locally with stand-ins: customer codes by SMS (SmartPing); admin sign-in by SMS, WhatsApp (CEOITBox), Google or a Firebase phone code (D25 to D27). To complete it: the gateway settings on GoDaddy and a real test of each way (Q2, Q3, Q15).
 - Phase 3 (Master data) is complete locally: dealers, gifts, pictures, campaigns, wheel set-up and branding.
 - Phase 4 (Inventory) is complete locally: stock, history, transfers, reservation and gift collection.
-- Phase 5 (Customer application) is complete locally: campaign page, code, registration, spin, result and QR posters. Real customers need the SMS gateway (Q3).
+- Phase 5 (Customer application) is complete locally: campaign page, code, registration, spin, result and QR posters. Real customers need SmartPing switched on (Q3).
 - Phase 6 (Salesforce) is built and tested locally against a stand-in. Nothing has been sent to the real Salesforce. To complete it: Q6.
 - Phase 7 (Dashboards and reports) is complete locally: a home page per role, six reports with Excel downloads, and the audit log.
 - Phase 8 (Testing and hardening) is complete locally: automated tests, a browser test and a load test. See the [testing guide](documentation/TESTING/README.md). Speed on GoDaddy is not measured.
-- Phase 9 (Production deployment): version 0.10.4 is live at `https://bigday.arssteels.net` since 2026-12-26, on GoDaddy Node.js Hosting (D20), pulled from the branch `live` (D23, D24). The smoke test passes. Not confirmed there yet: a Super Admin, admin sign-in, `TRUST_PROXY_HOPS`, and a test campaign. Steps: [guide](documentation/DEPLOYMENT/GODADDY.md), section 3. There is no staging (D22).
+- Phase 9 (Production deployment): version 0.10.4 is live (0.11.0 is on the branch `live`, waiting to be pulled) at `https://bigday.arssteels.net` since 2026-12-26, on GoDaddy Node.js Hosting (D20), pulled from the branch `live` (D23, D24). The smoke test passes. Not confirmed there yet: a Super Admin, admin sign-in, `TRUST_PROXY_HOPS`, and a test campaign. Steps: [guide](documentation/DEPLOYMENT/GODADDY.md), section 3. There is no staging (D22).
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -30,8 +30,9 @@ Last updated: 2026-12-26
 | ID | Question | Needed for |
 |---|---|---|
 | Q1 | On Node.js Hosting: memory and processor limits, database size, and how many proxies are in front (replies come through Cloudflare; the log names the number) | Confirming the design |
-| Q2 | Firebase is chosen (D19) and its web settings are in `.env.production`, which is not in Git. The user turned Phone sign-in on there on 2026-12-26 and our address is allowed. Still needed: the Blaze plan (Firebase answers `BILLING_NOT_ENABLED`) and India allowed for SMS. With Phone on and billing added, anyone with a phone can make a user in that shared project, so: do the CMS, Power BI website and Approval System let in only people on their own user lists? | Phase 2, live admin sign-in |
-| Q3 | When to connect SmartPing. Skipped for now (D12). Its password was shared in chat, so it must be changed first and kept only in `.env`. | Phase 2, live customer OTP |
+| Q2 | Firebase (D19): Google is on and free. Phone codes still need the Blaze plan (`BILLING_NOT_ENABLED`) and India allowed for SMS; does the user want that, now that SMS and WhatsApp exist? Anyone can make a user in that shared project, so: do the CMS, Power BI website and Approval System let in only people on their own user lists? | Firebase phone codes; safety of the other systems |
+| Q3 | SmartPing is built in (D25) and off until its settings are on GoDaddy. Its password was shared in chat, so it must be changed first. Unknown: whether it accepts only fixed IP addresses, and whether its JSON request takes the DLT entity ID. No real SMS has been sent. | Live customer and admin codes |
+| Q15 | The CEOITBox API key for WhatsApp codes: enter it on GoDaddy. Is `wa_login_otp_v1` fine for Big Day too (P33)? Its daily limit is shared with the other systems. | Admin codes on WhatsApp |
 | Q4 | Confirm or change defaults P1 to P12, P14 to P26 and P28 to P30 in `DECISIONS.md` | P2, P4, P7, P8, P11, P12 and P14 to P22 affect Phases 2 to 5 |
 | Q5 | Keep the v3 form's influencer, influencer type, site address and immediate requirement fields? The spec does not list them. They can be added to a campaign as extra questions, without new code. | Phase 5 content |
 | Q6 | In Salesforce: a new unique external ID text field on Lead, and a connected app (steps in [SALESFORCE.md](documentation/DEPLOYMENT/SALESFORCE.md)). Lead field names were read on 2026-12-25. | Phase 6, live leads |
@@ -80,3 +81,4 @@ Last updated: 2026-12-26
 - 2026-12-26: The user published 0.10.4. From outside: the address points to the new host, the certificate is valid, http leads to https, the database answers, and the whole smoke test passes.
 - 2026-12-26: Admin sign-in on the live site fails because Phone sign-in is off in Firebase. The page now names Firebase's reason (not released yet).
 - 2026-12-26: The user turned on Phone sign-in in Firebase. Codes are still refused: the project is on the free Spark plan, and Firebase sends SMS only on Blaze.
+- 2026-12-26: The user asked for SmartPing for customers and admins, and Firebase, Google and WhatsApp as further ways for admins (D25 to D27). Built them, version 0.11.0. The CEOITBox request was taken from the Power BI website and Approval System; the CMS code is not on this computer.

@@ -19,9 +19,11 @@ class UndeclaredModule {}
 
 type Key = Awaited<ReturnType<typeof generateKeyPair>>['privateKey'];
 const PROJECT = 'bigday-test';
-const sent: OtpMessage[] = [];
+const sent: OtpMessage[] = [], chats: OtpMessage[] = [];
 let smsFails = false;
 const sms = { name: 'test', send: async (m: OtpMessage) => { if (smsFails) throw new Error(`gateway said no to ${m.mobile}`); sent.push(m); return { providerMessageId: 'id-1' }; } };
+
+const whatsapp = { name: 'test-chat', send: async (m: OtpMessage) => { chats.push(m); return {}; } };
 
 let config: AppConfig, db: PrismaClient, crypto: CryptoService, base: string, keys: JWTVerifyGetKey;
 let signer: Key, stranger: Key;
@@ -30,7 +32,7 @@ const dealer: Record<string, string> = {};
 let campaignId: string;
 
 async function start(change: Partial<AppConfig> = {}): Promise<string> {
-  const app = await createApp({ ...config, ...change }, [UndeclaredModule], { sms, firebaseKeys: keys });
+  const app = await createApp({ ...config, ...change }, [UndeclaredModule], { sms, whatsapp, firebaseKeys: keys });
   apps.push(app);
   await app.listen(0, '127.0.0.1');
   return `${await app.getUrl()}/api/v1`;
@@ -93,7 +95,7 @@ before(async () => {
   base = await start();
 });
 // Every test signs in from the same address.
-beforeEach(() => db.rateLimitBucket.deleteMany({ where: { bucketKey: { startsWith: 'admin-sign-in:' } } }));
+beforeEach(() => db.rateLimitBucket.deleteMany({ where: { bucketKey: { startsWith: 'admin-' } } }));
 after(async () => { await Promise.all(apps.map(a => a.close())); await db?.$disconnect(); });
 
 // ---------- Customer OTP ----------
@@ -251,6 +253,92 @@ test('admin: unknown, inactive and role-less numbers are refused', async () => {
   await refusedSignIn(await idToken(freshMobile()), 403);
   await refusedSignIn(await idToken((await addUser(['SUPER_ADMIN'], [], 'INACTIVE')).mobile), 403);
   await refusedSignIn(await idToken((await addUser([])).mobile), 403);
+});
+
+// Codes by SMS and WhatsApp
+const askCode = (mobile: string, by = 'sms') => call('POST', '/admin/auth/otp/send', { body: { mobile, by } });
+const useCode = (verificationId: string, code: string) => call('POST', '/admin/auth/otp/verify', { body: { verificationId, code } });
+
+test('admin: a code by SMS or WhatsApp signs in once, and is not stored readably', async () => {
+  const user = await addUser(['SUPER_ADMIN']);
+  for (const [by, box, provider] of [['sms', sent, 'test'], ['whatsapp', chats, 'test-chat']] as const) {
+    const id = (await askCode(user.mobile, by)).data.verificationId;
+    const message = box.at(-1)!;
+    assert.equal(message.mobile, user.mobile);
+    assert.ok(!JSON.stringify(await db.adminCode.findUnique({ where: { id } })).includes(`"${message.code}"`));
+    const results = await Promise.all(Array.from({ length: 4 }, () => useCode(id, message.code)));
+    assert.equal(results.filter(r => r.status === 200).length, 1);
+    const { cookie } = results.find(r => r.status === 200)!;
+    assert.equal((await call('GET', '/admin/auth/me', { cookie })).data.id, user.id);
+    const entry = await db.auditLog.findFirstOrThrow({ where: { entityId: user.id, action: 'auth.sign_in' }, orderBy: { createdAt: 'desc' } });
+    assert.deepEqual(entry.after, { by: provider });
+  }
+});
+
+test('admin: numbers without access get no message and the same replies', async () => {
+  const real = await askCode((await addUser(['SUPER_ADMIN'])).mobile);
+  const before = sent.length;
+  for (const mobile of [freshMobile(), (await addUser(['SUPER_ADMIN'], [], 'INACTIVE')).mobile, (await addUser([])).mobile]) {
+    const reply = await askCode(mobile);
+    assert.deepEqual([reply.status, Object.keys(reply.data)], [real.status, Object.keys(real.data)]);
+    assert.equal((await askCode(mobile)).status, 429, 'waiting is the same for everyone');
+    const [a, b] = [await useCode(reply.data.verificationId, '123456'), await useCode(real.data.verificationId, wrong(sent[before - 1]!.code))];
+    assert.deepEqual([a.status, a.error], [b.status, b.error]);
+  }
+  assert.equal(sent.length, before);
+});
+
+test('admin: wrong guesses lock a code, a new code ends the old one, and an old one expires', async () => {
+  const { mobile } = await addUser(['SUPER_ADMIN']);
+  const get = async (by: string) => ({ id: (await askCode(mobile, by)).data.verificationId as string, code: (by === 'sms' ? sent : chats).at(-1)!.code });
+  const first = await get('sms'), second = await get('whatsapp');
+  assert.equal((await useCode(first.id, first.code)).status, 422);
+  await Promise.all(Array.from({ length: 12 }, () => useCode(second.id, wrong(second.code))));
+  assert.equal((await db.adminCode.findUniqueOrThrow({ where: { id: second.id } })).attempts, config.OTP_MAX_ATTEMPTS);
+  assert.equal((await useCode(second.id, second.code)).status, 422);
+  await db.rateLimitBucket.deleteMany({ where: { bucketKey: { startsWith: 'admin-' } } });
+  const third = await get('sms');
+  await db.adminCode.update({ where: { id: third.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+  assert.equal((await useCode(third.id, third.code)).status, 422);
+});
+
+test('admin: customer codes and admin codes do not work for each other', async () => {
+  const { mobile } = await addUser(['SUPER_ADMIN']);
+  const customer = await getCode(mobile);
+  assert.equal((await useCode(customer.id, customer.code)).status, 422);
+  const id = (await askCode(mobile)).data.verificationId;
+  assert.equal((await verify(id, sent.at(-1)!.code)).status, 400);
+});
+
+test('admin: someone switched off between code and sign-in stays out', async () => {
+  const user = await addUser(['SUPER_ADMIN']);
+  const id = (await askCode(user.mobile)).data.verificationId;
+  await db.user.update({ where: { id: user.id }, data: { status: 'INACTIVE' } });
+  assert.equal((await useCode(id, sent.at(-1)!.code)).status, 403);
+});
+
+test('admin: a gateway failure is reported without details, and ways that are not set up are refused', async t => {
+  const { mobile } = await addUser(['SUPER_ADMIN']);
+  smsFails = true;
+  t.after(() => { smsFails = false; });
+  const failed = await askCode(mobile);
+  assert.equal(failed.status, 503);
+  assert.ok(!JSON.stringify(failed.error).includes(mobile.slice(3)));
+  assert.equal((await db.adminCode.findFirstOrThrow({ where: { user: { mobileLast4: mobile.slice(-4) } } })).delivery, 'FAILED');
+  assert.deepEqual((await call('GET', '/admin/auth/ways')).data, { sms: true, whatsapp: true });
+});
+
+test('admin: Google signs in the user with that address, and only a proven address counts', async () => {
+  const user = await addUser(['SUPER_ADMIN']);
+  await db.user.update({ where: { id: user.id }, data: { email: 'Jose@Example.com' } });
+  const google = (email: string, claims = {}) => idToken('', { uid: 'g', claims: { phone_number: undefined, email, email_verified: true, firebase: { sign_in_provider: 'google.com' }, ...claims } });
+  const res = await call('POST', '/admin/auth/firebase/verify', { body: { idToken: await google('jose@example.com') } });
+  assert.equal((await call('GET', '/admin/auth/me', { cookie: res.cookie })).data.id, user.id);
+  await refusedSignIn(await google('stranger@example.com'), 403);
+  await refusedSignIn(await google('josé@example.com'), 403);
+  await refusedSignIn(await google('jose@example.com', { email_verified: false }));
+  await refusedSignIn(await google('jose@example.com', { firebase: { sign_in_provider: 'password' } }));
+  await refusedSignIn(await google('jose@example.com', { phone_number: user.mobile, firebase: { sign_in_provider: 'password' } }));
 });
 
 test('admin: too many sign-in attempts from one address are refused', async () => {

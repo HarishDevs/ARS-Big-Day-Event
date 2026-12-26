@@ -27,7 +27,19 @@ const schema = z.object({
   // Local testing with the Firebase emulator, whose tokens are not signed.
   FIREBASE_AUTH_EMULATOR: z.stringbool().default(false),
   // none: sending is switched off. file: codes go to .dev/sms-outbox.txt on this computer.
-  SMS_PROVIDER: z.enum(['none', 'file']).default('none'),
+  SMS_PROVIDER: z.enum(['none', 'file', 'smartping']).default('none'),
+  SMARTPING_USERNAME: z.string().optional(),
+  SMARTPING_PASSWORD: z.string().optional(),
+  SMARTPING_SENDER_ID: z.string().regex(/^[A-Za-z0-9]{6}$/, 'must be 6 letters or numbers').optional(),
+  SMARTPING_TEMPLATE_ID: z.string().regex(/^\d{4,19}$/, 'must be 4 to 19 digits').optional(),
+  SMARTPING_ENTITY_ID: z.string().regex(/^\d{12,19}$/, 'must be 12 to 19 digits').optional(),
+  // Must match the approved DLT template letter for letter, or the message is not delivered.
+  SMARTPING_TEXT: z.string().refine(v => v.split('{code}').length === 2, 'must contain {code} once').default("{code} is your sign-in OTP. For your security, don't share it. ARS will never contact you to ask for this OTP.-ARS STEELS"),
+  // WhatsApp codes for admins, sent when the key is there. The template is the approved one that the other ARS systems use.
+  CEOITBOX_API_KEY: z.string().optional(),
+  CEOITBOX_PHONE_ID: z.string().optional(),
+  CEOITBOX_TEMPLATE: z.string().default('wa_login_otp_v1'),
+  CEOITBOX_LANGUAGE: z.string().default('en'),
   OTP_EXPIRY_SECONDS: z.coerce.number().int().min(60).max(1800).default(300),
   OTP_RESEND_SECONDS: z.coerce.number().int().min(15).max(600).default(30),
   OTP_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(5),
@@ -41,6 +53,8 @@ const schema = z.object({
   // Only used when there is no Super Admin yet.
   FIRST_ADMIN_NAME: z.string().optional(),
   FIRST_ADMIN_MOBILE: z.string().optional(),
+  // For signing in with Google. Also added to a first Super Admin who has no email address yet.
+  FIRST_ADMIN_EMAIL: z.email().optional(),
   // Salesforce My Domain address and the client credentials of a connected app. The other Salesforce settings are in the admin site.
   SALESFORCE_LOGIN_URL: z.string().refine(isOrigin, 'must be an address without a path, such as https://yourcompany.my.salesforce.com').optional(),
   SALESFORCE_CLIENT_ID: z.string().optional(),
@@ -54,6 +68,9 @@ const schema = z.object({
     ctx.addIssue({ code: 'custom', path: ['WEB_ORIGIN'], message: 'must use https in production' });
   if (c.NODE_ENV === 'production' && c.SMS_PROVIDER === 'file')
     ctx.addIssue({ code: 'custom', path: ['SMS_PROVIDER'], message: 'file is for local testing only' });
+  if (c.SMS_PROVIDER === 'smartping')
+    for (const name of ['SMARTPING_USERNAME', 'SMARTPING_PASSWORD', 'SMARTPING_SENDER_ID', 'SMARTPING_TEMPLATE_ID'] as const)
+      if (!c[name]) ctx.addIssue({ code: 'custom', path: [name], message: 'is needed when SMS_PROVIDER is smartping' });
   const salesforce = [c.SALESFORCE_LOGIN_URL, c.SALESFORCE_CLIENT_ID, c.SALESFORCE_CLIENT_SECRET].filter(Boolean).length;
   if (salesforce > 0 && salesforce < 3)
     ctx.addIssue({ code: 'custom', path: ['SALESFORCE_LOGIN_URL'], message: 'fill in the address, client ID and client secret together, or none of them' });

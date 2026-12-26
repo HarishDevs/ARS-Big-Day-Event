@@ -1,0 +1,66 @@
+// The SMS and WhatsApp gateways, against a stand-in. No real message is ever sent.
+import assert from 'node:assert/strict';
+import { createServer, type IncomingHttpHeaders } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { after, before, test } from 'node:test';
+import { loadConfig } from './common/config.js';
+import { CeoitboxSender, SmartPingSender, smsFailure } from './customer-auth/sms.js';
+
+const got: { url: string; headers: IncomingHttpHeaders; body: any }[] = [];
+let reply: { status: number; body: string } = { status: 200, body: '' };
+const server = createServer((req, res) => {
+  let text = '';
+  req.on('data', d => { text += d; }).on('end', () => { got.push({ url: req.url!, headers: req.headers, body: JSON.parse(text) }); res.writeHead(reply.status, { location: '/elsewhere' }).end(reply.body); });
+});
+let address: string;
+before(() => new Promise<void>(done => server.listen(0, '127.0.0.1', () => { address = `http://127.0.0.1:${(server.address() as AddressInfo).port}/send`; done(); })));
+after(() => server.close());
+
+const env = {
+  ...process.env, NODE_ENV: 'test', SMS_PROVIDER: 'smartping', SMARTPING_USERNAME: 'user.trans', SMARTPING_PASSWORD: 'p@ss:w', SMARTPING_SENDER_ID: 'ABCDEF', SMARTPING_TEMPLATE_ID: '1234567890',
+  SMARTPING_ENTITY_ID: '123456789012', SMARTPING_TEXT: '', CEOITBOX_API_KEY: 'k-1', CEOITBOX_PHONE_ID: '',
+};
+const message = { mobile: '+919876543210', code: '012345', expiresInMinutes: 5 };
+const accepted = { status: 200, body: '{"transactionId":205538399,"state":"SUBMIT_ACCEPTED","statusCode":200}' };
+
+test('SmartPing: sends the approved text, with the password only in the header', async () => {
+  reply = accepted;
+  assert.deepEqual(await new SmartPingSender(loadConfig(env), address).send(message), { providerMessageId: '205538399' });
+  const { url, headers, body } = got.at(-1)!;
+  assert.equal(url, '/send');
+  assert.equal(Buffer.from(headers.authorization!.slice(6), 'base64').toString(), 'user.trans:p@ss:w');
+  assert.deepEqual(body, {
+    extra: { dltContentId: '1234567890', dltPrincipalEntityId: '123456789012' }, sender: 'ABCDEF', unicode: false,
+    message: { recipient: '919876543210', text: "012345 is your sign-in OTP. For your security, don't share it. ARS will never contact you to ask for this OTP.-ARS STEELS" },
+  });
+});
+
+test('SmartPing: anything but a clear yes is a failure, named without number or code', async () => {
+  const sender = new SmartPingSender(loadConfig(env), address);
+  for (const [answer, reason] of [
+    [{ status: 200, body: '{"statusCode":7001,"description":"Insufficient Balance! 919876543210"}' }, 'http 200, code 7001'],
+    [{ status: 401, body: '{"status":401,"error":"Unauthorized"}' }, 'http 401'],
+    [{ status: 200, body: '<html>busy</html>' }, 'http 200'], [{ status: 302, body: '' }, 'TypeError'],
+  ] as const) {
+    reply = answer;
+    await assert.rejects(sender.send(message), e => { assert.equal(smsFailure(e), reason); return true; });
+  }
+});
+
+test('CEOITBox: sends the approved template with the code as its only value', async () => {
+  reply = { status: 200, body: '{"id":"1","waMessageId":"wamid.9"}' };
+  const sender = new CeoitboxSender(loadConfig(env), address);
+  assert.deepEqual(await sender.send(message), { providerMessageId: 'wamid.9' });
+  const { headers, body } = got.at(-1)!;
+  assert.equal(headers['x-api-key'], 'k-1');
+  assert.equal(headers['x-phone-id'], undefined);
+  assert.deepEqual(body, { templateName: 'wa_login_otp_v1', language: 'en', to: '919876543210', templateVariables: ['012345'] });
+  reply = { status: 400, body: '{"error":{"message":"template for 919876543210"}}' };
+  await assert.rejects(sender.send(message), e => { assert.equal(smsFailure(e), 'http 400'); return true; });
+});
+
+test('settings: SmartPing needs all its settings, and the message says which is missing, never its value', () => {
+  assert.throws(() => loadConfig({ ...env, SMARTPING_PASSWORD: '' }), /SMARTPING_PASSWORD: is needed/);
+  assert.throws(() => loadConfig({ ...env, SMARTPING_SENDER_ID: 'SECRET-LIKE' }), e => !(e as Error).message.includes('SECRET-LIKE'));
+  assert.throws(() => loadConfig({ ...env, SMARTPING_TEXT: 'No place for it' }), /SMARTPING_TEXT/);
+});

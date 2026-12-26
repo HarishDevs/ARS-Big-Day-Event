@@ -1,16 +1,45 @@
 'use client';
+import type { AdminSignInWays, OtpSent } from '@bigday/shared-types';
 import { normalizeMobile } from '@bigday/validation';
 import { useRouter } from 'next/navigation';
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { api, messageOf } from '@/lib/api';
 import type { ConfirmationResult } from '@/lib/firebase';
 
-export function LoginForm() {
+type Sent = { mobile: string } & ({ by: 'sms' | 'whatsapp'; verificationId: string } | { by: 'firebase'; confirmation: ConfirmationResult });
+
+const loadFirebase = () => import('@/lib/firebase');
+
+/** firebase: whether this build has the settings for signing in with Google or a Firebase code. */
+export function LoginForm({ firebase: hasFirebase }: { firebase: boolean }) {
   const router = useRouter();
   const captcha = useRef<HTMLDivElement>(null);
-  const [sent, setSent] = useState<{ mobile: string; confirmation: ConfirmationResult } | null>(null);
+  const [sent, setSent] = useState<Sent | null>(null);
+  const [ways, setWays] = useState<AdminSignInWays | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    // If the server cannot say, offer SMS: pressing it then shows what is wrong.
+    api<AdminSignInWays>('/admin/auth/ways').then(setWays, () => setWays({ sms: true, whatsapp: false }));
+    // Ready before the click, because a browser only allows Google's window straight after one.
+    if (hasFirebase) loadFirebase().catch(() => {});
+  }, [hasFirebase]);
+
+  async function withGoogle() {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    let firebase: Awaited<ReturnType<typeof loadFirebase>> | undefined;
+    try {
+      firebase = await loadFirebase();
+      await api('/admin/auth/firebase/verify', { method: 'POST', body: { idToken: await firebase.google() } });
+      router.replace('/admin');
+    } catch (failure) {
+      setError(firebase?.firebaseMessage(failure) ?? messageOf(failure));
+      setBusy(false);
+    }
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -19,16 +48,20 @@ export function LoginForm() {
     const mobile = sent ? sent.mobile : normalizeMobile(value);
     if (!mobile) { setError('Enter a valid 10-digit mobile number.'); return; }
     if (sent && !/^\d{6}$/.test(value)) { setError('Enter the 6-digit code.'); return; }
+    // Which button was pressed. Pressing Enter uses the first one.
+    const by = sent?.by ?? ((event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ?? 'sms') as Sent['by'];
     setBusy(true);
     setError('');
-    let firebase: typeof import('@/lib/firebase') | undefined;
+    let firebase: Awaited<ReturnType<typeof loadFirebase>> | undefined;
     try {
-      firebase = await import('@/lib/firebase');
+      if (by === 'firebase') firebase = await loadFirebase();
       if (!sent) {
-        setSent({ mobile, confirmation: await firebase.sendCode(mobile, captcha.current!) });
+        setSent(by === 'firebase'
+          ? { mobile, by: 'firebase', confirmation: await firebase!.sendCode(mobile, captcha.current!) }
+          : { mobile, by, verificationId: (await api<OtpSent>('/admin/auth/otp/send', { method: 'POST', body: { mobile, by } })).verificationId });
       } else {
-        const idToken = await firebase.confirmCode(sent.confirmation, value);
-        await api('/admin/auth/firebase/verify', { method: 'POST', body: { idToken } });
+        if (sent.by === 'firebase') await api('/admin/auth/firebase/verify', { method: 'POST', body: { idToken: await firebase!.confirmCode(sent.confirmation, value) } });
+        else await api('/admin/auth/otp/verify', { method: 'POST', body: { verificationId: sent.verificationId, code: value } });
         router.replace('/admin');
         return;
       }
@@ -44,7 +77,7 @@ export function LoginForm() {
       {sent ? (
         <div className="field">
           <label htmlFor="code">Verification code</label>
-          <small id="code-hint">Enter the 6-digit code sent to the number ending {sent.mobile.slice(-4)}.</small>
+          <small id="code-hint">{sent.by === 'firebase' ? 'A code was sent by SMS.' : `If this number has admin access, a code was sent to it ${sent.by === 'sms' ? 'by SMS' : 'on WhatsApp'}.`} The number ends in {sent.mobile.slice(-4)}.</small>
           <input id="code" name="code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} autoFocus aria-invalid={!!error} aria-describedby={described} />
         </div>
       ) : (
@@ -55,8 +88,22 @@ export function LoginForm() {
         </div>
       )}
       <p id="login-error" className="error" role="alert">{error}</p>
-      <button className="button" type="submit" disabled={busy}>{busy ? 'Please wait…' : sent ? 'Sign in' : 'Send code'}</button>
-      {sent && <button className="link" type="button" disabled={busy} onClick={() => { setSent(null); setError(''); }}>Change number or send a new code</button>}
+      {sent ? (
+        <>
+          <button className="button" type="submit" disabled={busy}>{busy ? 'Please wait…' : 'Sign in'}</button>
+          <button className="link" type="button" disabled={busy} onClick={() => { setSent(null); setError(''); }}>Change number or send a new code</button>
+        </>
+      ) : (
+        <>
+          {ways?.sms !== false && <button className="button" type="submit" value="sms" disabled={busy || !ways}>{busy ? 'Please wait…' : 'Send code by SMS'}</button>}
+          {ways?.whatsapp && <button className={`button${ways.sms ? ' quiet' : ''}`} type="submit" value="whatsapp" disabled={busy}>Send code on WhatsApp</button>}
+          {hasFirebase && <>
+            <button className="link" type="submit" value="firebase" disabled={busy}>Send code with Firebase</button>
+            <p className="or">or</p>
+            <button className="button quiet" type="button" disabled={busy} onClick={withGoogle}>Sign in with Google</button>
+          </>}
+        </>
+      )}
       <div ref={captcha} />
     </form>
   );

@@ -71,7 +71,9 @@ export class UsersService {
       });
       if (!(await tx.user.count({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'SUPER_ADMIN' } } } } })))
         throw new AppError('CONFLICT', 409, 'At least one active Super Admin is needed.');
-      if (newNumber || user.status !== 'ACTIVE') await this.revoke(tx, id);
+      // Whoever signed in with the old number or address may be someone else.
+      if (newNumber) await tx.adminCode.updateMany({ where: { userId: id, status: 'PENDING' }, data: { status: 'SUPERSEDED' } });
+      if (newNumber || (before.email && user.email !== before.email) || user.status !== 'ACTIVE') await this.revoke(tx, id);
       await this.audit.record(tx, req, { action: 'user.update', entityType: 'user', entityId: id, actorUserId: actor.userId, before: auditView(before), after: auditView(user) });
       return view(user);
     });

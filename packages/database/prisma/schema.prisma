@@ -36,6 +36,7 @@ model User {
   roles         UserRole[]
   dealers       DealerUser[]
   sessions      AdminSession[]
+  codes         AdminCode[]
   auditLogs     AuditLog[]
   ledgerEntries InventoryTransaction[]
   issuances     GiftIssuance[]
@@ -149,6 +150,28 @@ model OtpVerification {
   @@index([mobileLookupHash, campaignId, createdAt])
   @@index([expiresAt])
   @@map("otp_verifications")
+}
+
+/// Sign-in codes sent to admins by SMS. Kept apart from the customers' codes.
+model AdminCode {
+  id                String    @id @default(uuid(7)) @db.Char(36)
+  userId            String    @map("user_id") @db.Char(36)
+  codeHash          String    @map("code_hash") @db.Char(64)
+  status            OtpStatus @default(PENDING)
+  attempts          Int       @default(0) @db.UnsignedInt
+  maxAttempts       Int       @map("max_attempts") @db.UnsignedInt
+  provider          String    @db.VarChar(50)
+  delivery          SmsStatus @default(QUEUED)
+  providerMessageId String?   @map("provider_message_id") @db.VarChar(120)
+  errorCode         String?   @map("error_code") @db.VarChar(100)
+  expiresAt         DateTime  @map("expires_at") @db.DateTime(3)
+  verifiedAt        DateTime? @map("verified_at") @db.DateTime(3)
+  createdAt         DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, status])
+  @@map("admin_codes")
 }
 
 /// Proof that a mobile number was verified. The browser holds the token; only its hash is stored.

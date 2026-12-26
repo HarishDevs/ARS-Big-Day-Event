@@ -14,11 +14,11 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D5 | 2026-12-25 | One participation per mobile number per campaign, across all dealers. |
 | D6 | 2026-12-25 | The backend picks the winner. Zero-stock gifts stay on the wheel, greyed out, and never win. Segments are equal in size. |
 | D7 | 2026-12-25 | Reservation is atomic, stock is never negative, and collection does not deduct twice. |
-| D8 | 2026-12-25 | Customers use SMS OTP run by our backend, through a replaceable provider. Admins use Firebase Phone OTP. |
+| D8 | 2026-12-25 | Changed by D25 to D27 for admins. Customers use SMS OTP run by our backend, through a replaceable provider. Admins use Firebase Phone OTP. |
 | D9 | 2026-12-25 | Dealer data is isolated in the backend. |
 | D10 | 2026-12-25 | Salesforce sync is asynchronous, through a database outbox, and never blocks a customer. |
 | D11 | 2026-12-25 | Work one phase at a time. A phase is complete only when its critical checks pass. |
-| D12 | 2026-12-25 | Skip the SMS gateway (SmartPing) for now and build the rest of Phase 2. |
+| D12 | 2026-12-25 | Replaced by D25. Was: skip the SMS gateway (SmartPing) for now and build the rest of Phase 2. |
 | D13 | 2026-12-25 | Branding Admins manage dealers, gifts and campaigns, as well as the look, gift pictures and terms. |
 | D14 | 2026-12-25 | Super Admins look after configuration, and keep full access to everything. |
 | D15 | 2026-12-25 | Branding Admins may set how the winner is chosen and each gift's chance. Replaces the spec's rule that they must not change winning logic. |
@@ -31,6 +31,9 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D22 | 2026-12-26 | There is no staging. Testing is done directly on the live site. Replaces the staging addresses in the spec. |
 | D23 | 2026-12-26 | GoDaddy pulls the apps from GitHub instead of uploaded zips. |
 | D24 | 2026-12-26 | The website and the API run as one app, at `bigday.arssteels.net`. Replaces the separate API address in the spec. |
+| D25 | 2026-12-26 | SMS codes go through SmartPing, for customers and for admins. Customers have SMS only. Replaces the spec's rule that admins only use Firebase; admin codes still have their own records, limits and sessions. |
+| D26 | 2026-12-26 | Admins can also sign in with a Firebase phone code or with Google. They choose one way; they do not need several. |
+| D27 | 2026-12-26 | Admins can also get their code on WhatsApp, through CEOITBox, as in the other ARS systems. |
 
 ## Defaults awaiting confirmation
 
@@ -68,6 +71,8 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | P30 | "Customers" counts registrations, so a person in two campaigns counts twice. There is one home page that changes with the role, instead of three addresses. | The spec asks for totals without defining them, and only suggests the addresses |
 | P31 | Pictures are kept in the database | The host does not promise to keep files |
 | P32 | The API makes its tables at start, creates the first Super Admin from two settings, and sends leads every 5 minutes by itself | The host has no command line and no cron |
+| P33 | WhatsApp codes use the approved template `wa_login_otp_v1` in English, and go to the admin's own mobile number | The Approval System and Power BI website use it; the CMS code was not on this computer |
+| P34 | With Google, an admin is recognised by the email address in their user record. No record, no entry | The spec has no Google sign-in; the address is already optional there |
 
 ## Old v3 page
 

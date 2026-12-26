@@ -56,6 +56,8 @@ export interface AdminUser {
   id: string; name: string; email: string | null; mobile: string; status: 'ACTIVE' | 'INACTIVE';
   roles: RoleCode[]; dealers: Pick<DealerSummary, 'id' | 'code' | 'name'>[]; lastLoginAt: string | null;
 }
+/** Ways to get an admin sign-in code that are set up on the server. */
+export interface AdminSignInWays { sms: boolean; whatsapp: boolean }
 export interface OtpSent { verificationId: string; expiresInSeconds: number; resendInSeconds: number }
 
 export type RecordStatus = 'ACTIVE' | 'INACTIVE';
@@ -183,7 +185,7 @@ export interface Dashboard {
   stock: { available: number; reserved: number; outOfStock: number } | null;
   salesforce: { waiting: number; failed: number } | null;
   setup: { dealers: number; gifts: number; giftsWithoutPicture: number; attention: { id: string; name: string; problems: string[] }[] } | null;
-  system: { users: number; adminSignIn: boolean; customerCodes: 'OFF' | 'TEST' | 'ON'; salesforce: boolean } | null;
+  system: { users: number; adminSignIn: boolean; whatsapp: boolean; customerCodes: 'OFF' | 'TEST' | 'ON'; salesforce: boolean } | null;
 }
 
 export const AUDIT_AREAS = {

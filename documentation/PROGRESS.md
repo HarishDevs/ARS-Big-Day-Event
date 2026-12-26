@@ -3,7 +3,7 @@
 | Phase | Status |
 |---|---|
 | 1 Foundation | Complete locally, 2026-12-25 |
-| 2 Authentication | Built and tested locally, 2026-12-25. Not complete: no live SMS, no real Firebase project |
+| 2 Authentication | Built and tested locally, 2026-12-25. More ways for admins added 2026-12-26. Not complete: nothing sent through the real gateways |
 | 3 Master data | Complete locally, 2026-12-25 |
 | 4 Inventory | Complete locally, 2026-12-25 |
 | 5 Customer application | Complete locally with test codes, 2026-12-25. Real customers need the SMS gateway |
@@ -178,7 +178,7 @@ Done:
 - Guides: [GoDaddy](DEPLOYMENT/GODADDY.md), [backup](DEPLOYMENT/BACKUP.md), [handover](DEPLOYMENT/HANDOVER.md).
 
 Verified:
-- 158 automated tests with MySQL 8.0.
+- 171 automated tests with MySQL 8.0.
 - A rehearsal of version 0.9.0 in Linux containers: install, build and `npm start`, Node.js 22, 1 processor, 512 MB, a read-only disk, an ordinary user and a separate MySQL 8.0 server. Two API copies started together on an empty database: one set it up, the other waited. 226 MB for the API and 64 MB for the website.
 - A rehearsal of version 0.10.0 (one app) from the branch `live`, the same way and behind https: smoke test passed, 277 MB, a clean restart, and the app ends when its website part is killed, so that the host can start it again.
 
@@ -187,4 +187,6 @@ Not done or not verified:
 - Speed with pictures in the database under load.
 - Backups (Q13).
 - MariaDB since the pictures moved.
-- Real SMS, Firebase and Salesforce.
+- Real SMS, WhatsApp, Google sign-in and Salesforce.
+
+Version 0.11.0 added SmartPing, CEOITBox and Google sign-in, tested against stand-ins only.

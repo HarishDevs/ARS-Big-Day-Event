@@ -57,6 +57,7 @@ export type UserCreate = z.output<typeof userCreateSchema>;
 export type UserUpdate = z.output<typeof userUpdateSchema>;
 
 export const otpSendSchema = z.object({ campaignCode: codeSchema, dealerCode: codeSchema, mobile: mobileSchema });
+export const adminOtpSendSchema = z.object({ mobile: mobileSchema, by: z.enum(['sms', 'whatsapp']).default('sms') });
 export const otpVerifySchema = z.object({ verificationId: z.uuid(), code: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit code.') });
 
 const optionalText = (max: number) => z.string().trim().max(max, `Use at most ${max} characters.`).nullable().default(null).transform(v => v || null);

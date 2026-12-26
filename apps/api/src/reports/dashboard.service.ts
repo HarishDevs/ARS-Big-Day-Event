@@ -97,8 +97,8 @@ export class DashboardService {
   private async system(): Promise<Dashboard['system']> {
     const db = this.database.client;
     return {
-      users: await db.user.count({ where: { status: 'ACTIVE' } }), adminSignIn: !!this.config.FIREBASE_PROJECT_ID,
-      customerCodes: ({ none: 'OFF', file: 'TEST' } as const)[this.config.SMS_PROVIDER], salesforce: (await readSettings(db)).settings.enabled,
+      users: await db.user.count({ where: { status: 'ACTIVE' } }), adminSignIn: !!this.config.FIREBASE_PROJECT_ID, whatsapp: !!this.config.CEOITBOX_API_KEY,
+      customerCodes: ({ none: 'OFF', file: 'TEST', smartping: 'ON' } as const)[this.config.SMS_PROVIDER], salesforce: (await readSettings(db)).settings.enabled,
     };
   }
 }

@@ -6,7 +6,7 @@ import { createDatabase, databaseIsSupported, migrate, seedRoles } from '@bigday
 import type { AppConfig } from './common/config.js';
 import { CryptoService } from './common/crypto.service.js';
 import { SalesforceSync } from './salesforce/sync.service.js';
-import { createSuperAdmin } from './users/first-admin.js';
+import { addFirstEmail, createSuperAdmin } from './users/first-admin.js';
 
 /** In a release the migrations are next to the code; in the project they belong to the database package. */
 const MIGRATIONS = ['../../../migrations', '../../../packages/database/prisma/migrations'].map(p => fileURLToPath(new URL(p, import.meta.url))).find(existsSync)!;
@@ -25,15 +25,21 @@ export async function prepareDatabase(config: AppConfig, say: (line: string) => 
       if (!await db.user.count({ where: { status: 'ACTIVE', roles: { some: { role: { code: 'SUPER_ADMIN' } } } } })) {
         if (config.FIRST_ADMIN_MOBILE) {
           try {
-            await createSuperAdmin(db, new CryptoService(config), { name: config.FIRST_ADMIN_NAME, mobile: config.FIRST_ADMIN_MOBILE }, 'first start');
-            say('Super Admin created. Remove FIRST_ADMIN_NAME and FIRST_ADMIN_MOBILE from the settings.');
+            await createSuperAdmin(db, new CryptoService(config), { name: config.FIRST_ADMIN_NAME, mobile: config.FIRST_ADMIN_MOBILE, email: config.FIRST_ADMIN_EMAIL }, 'first start');
+            say('Super Admin created. Remove the FIRST_ADMIN settings.');
           } catch (error) { say(`The Super Admin was not created. ${(error as Error).message}`); }
         } else say('There is no Super Admin yet. Set FIRST_ADMIN_NAME and FIRST_ADMIN_MOBILE, then start again.');
-      } else if (config.FIRST_ADMIN_MOBILE) say('There is a Super Admin. Remove FIRST_ADMIN_NAME and FIRST_ADMIN_MOBILE from the settings.');
+      } else if (config.FIRST_ADMIN_MOBILE) {
+        try {
+          if (config.FIRST_ADMIN_EMAIL && await addFirstEmail(db, new CryptoService(config), { mobile: config.FIRST_ADMIN_MOBILE, email: config.FIRST_ADMIN_EMAIL })) say('The email address was added to the Super Admin.');
+        } catch { say('The email address was not added to the Super Admin. Another user may have it.'); }
+        say('There is a Super Admin. Remove the FIRST_ADMIN settings.');
+      }
     } });
   } finally { await db.$disconnect(); }
-  if (!config.FIREBASE_PROJECT_ID) say('Firebase is not set up: nobody can sign in to the admin site.');
   if (config.SMS_PROVIDER === 'none') say('No SMS gateway: customers cannot get a code.');
+  const ways = [config.SMS_PROVIDER !== 'none' && 'SMS', config.CEOITBOX_API_KEY && 'WhatsApp', config.FIREBASE_PROJECT_ID && 'Google and Firebase'].filter(Boolean);
+  say(`Admins can sign in with: ${ways.join(', ') || 'nothing is set up'}.`);
   if (!config.SALESFORCE_LOGIN_URL) say('Salesforce is not set up: leads wait in the queue.');
 }
 

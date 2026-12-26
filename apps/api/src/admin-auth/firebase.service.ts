@@ -15,7 +15,7 @@ export class FirebaseService {
   constructor(@Inject(CONFIG) private readonly config: AppConfig, @Inject(FIREBASE_KEYS) private readonly keys: JWTVerifyGetKey) {}
 
   /** Proves who someone is, not what they may do. */
-  async verify(idToken: string): Promise<{ uid: string; mobile: string }> {
+  async verify(idToken: string): Promise<{ uid: string; mobile: string } | { email: string }> {
     const projectId = this.config.FIREBASE_PROJECT_ID;
     if (!projectId) throw new AppError('SERVICE_UNAVAILABLE', 503, 'Admin sign-in is not set up yet.');
     const expected = { issuer: `https://securetoken.google.com/${projectId}`, audience: projectId, requiredClaims: ['sub', 'iat', 'exp', 'auth_time'], clockTolerance: 30 };
@@ -32,14 +32,17 @@ export class FirebaseService {
       }
       throw this.refused();
     }
-    const { sub, phone_number: mobile, auth_time: signedInAt } = claims as JWTPayload & { phone_number?: unknown; auth_time?: unknown };
+    const { sub, phone_number: mobile, email, email_verified: verified, auth_time: signedInAt } = claims as JWTPayload & Record<'phone_number' | 'email' | 'email_verified' | 'auth_time', unknown>;
     const provider = (claims.firebase as { sign_in_provider?: unknown } | undefined)?.sign_in_provider;
     const age = typeof signedInAt === 'number' ? Date.now() / 1000 - signedInAt : NaN;
-    if (!sub || typeof mobile !== 'string' || provider !== 'phone' || !(age > -30 && age < MAX_SIGN_IN_AGE_SECONDS)) throw this.refused();
-    return { uid: sub, mobile };
+    if (!sub || !(age > -30 && age < MAX_SIGN_IN_AGE_SECONDS)) throw this.refused();
+    if (provider === 'phone' && typeof mobile === 'string') return { uid: sub, mobile };
+    // Email with a password is also on in this Firebase project, and anyone can make such an account. Only Google proves an address.
+    if (provider === 'google.com' && typeof email === 'string' && verified === true) return { email: email.toLowerCase() };
+    throw this.refused();
   }
 
   private refused() {
-    return new AppError('UNAUTHENTICATED', 401, 'Sign-in failed. Please ask for a new code.');
+    return new AppError('UNAUTHENTICATED', 401, 'Sign-in failed. Please try again.');
   }
 }
