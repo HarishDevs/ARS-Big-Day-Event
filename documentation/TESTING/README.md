@@ -6,7 +6,7 @@ Every suite uses databases of its own, ending in `_test`, and removes and rebuil
 |---|---|---|
 | `npm run build` | Always first: the tests run the built code | |
 | `npm test` | 144 tests: validation, database rules, API | The database (`npm run db:up`) |
-| `npm run test:e2e` | 5 tests in a real browser, with the built website and the real API | Chrome or Edge; ports 3000 and 4000 free |
+| `npm run test:e2e` | 5 tests in a real browser, with the built website and the real API | Chrome or Edge; port 4000 free |
 | `npm run test:load` | Speed and stock with 30,000 past customers and 100 new ones in a second. About 2 minutes | |
 
 The load test takes `PAST`, `AT_ONCE` and `POOL` (database connections) from the environment.
