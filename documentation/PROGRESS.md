@@ -169,15 +169,16 @@ Not done or not verified:
 The first plan was cPanel (commit `a9a58f2`). On 2026-12-26 the hosting turned out to be GoDaddy's Node.js Hosting, so this was changed.
 
 Done:
-- `npm run release`: two zips of about 5 MB that follow GoDaddy's published rules.
+- `npm run release` and `npm run release:github`: one finished app on the branch `live`, following GoDaddy's published rules.
 - The API makes its tables and the first Super Admin when it starts, and sends leads every 5 minutes.
 - Pictures are kept in the database.
 - `npm run smoke`: checks a live site from outside.
 - A log message when the host hides visitors' addresses, which would make everyone share one limit.
+- One app at one address since version 0.10.0: the API starts the website and passes pages to it.
 - Guides: [GoDaddy](DEPLOYMENT/GODADDY.md), [backup](DEPLOYMENT/BACKUP.md), [handover](DEPLOYMENT/HANDOVER.md).
 
 Verified:
-- 143 automated tests with MySQL 8.0.
+- 149 automated tests with MySQL 8.0.
 - A rehearsal of version 0.9.0 in Linux containers: install, build and `npm start`, Node.js 22, 1 processor, 512 MB, a read-only disk, an ordinary user and a separate MySQL 8.0 server. Two API copies started together on an empty database: one set it up, the other waited. 226 MB for the API and 64 MB for the website.
 
 Not done or not verified:

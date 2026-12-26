@@ -20,8 +20,8 @@ Last updated: 2026-12-26
 - Phase 5 (Customer application) is complete locally: campaign page, code, registration, spin, result and QR posters. Real customers need the SMS gateway (Q3).
 - Phase 6 (Salesforce) is built and tested locally against a stand-in. Nothing has been sent to the real Salesforce. To complete it: Q6.
 - Phase 7 (Dashboards and reports) is complete locally: a home page per role, six reports with Excel downloads, and the audit log.
-- Phase 8 (Testing and hardening) is complete locally: 134 tests, a browser test and a load test. See the [testing guide](documentation/TESTING/README.md). Speed on GoDaddy is not measured.
-- Phase 9 (Production deployment) is prepared, not done: zips for GoDaddy Node.js Hosting (D20), smoke test and [guide](documentation/DEPLOYMENT/GODADDY.md) are ready and were rehearsed in a Linux container. Nothing runs on GoDaddy yet. Next: connect GoDaddy to the branches `live-api` and `live-web` (D23), deploy version 0.9.2 and test there; there is no staging (D22).
+- Phase 8 (Testing and hardening) is complete locally: automated tests, a browser test and a load test. See the [testing guide](documentation/TESTING/README.md). Speed on GoDaddy is not measured.
+- Phase 9 (Production deployment) is prepared, not done: zips for GoDaddy Node.js Hosting (D20), smoke test and [guide](documentation/DEPLOYMENT/GODADDY.md) are ready and were rehearsed in a Linux container. Nothing runs on GoDaddy yet. Next: connect GoDaddy to the branch `live` (D23, D24), deploy version 0.10.0 and test there; there is no staging (D22).
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - Nothing is deployed. The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -72,3 +72,4 @@ Last updated: 2026-12-26
 - 2026-12-26: An upload failed with `Missing script: "start"`. It went to GoDaddy's Node.js Hosting, not cPanel. The user chose that hosting (D20) and version control with GitHub (D21). Moved pictures into the database, made the API set itself up and send leads without cron, and made new zips, version 0.9.0.
 - 2026-12-26: The user decided against staging (D22). Moved the settings to `.env.production` and `.env.production.server`, with the same keys, and made version 0.9.1 for the live addresses.
 - 2026-12-26: The user will deploy from GitHub (D23). Added the branches `live-api` and `live-web` with the finished apps, version 0.9.2.
+- 2026-12-26: The GoDaddy log still said `Missing script: "start"`: it was running `main` or an old upload. The user asked for one app (D24). Joined the website and API, version 0.10.0, on the branch `live`; `main` now says which branch to choose.

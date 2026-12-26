@@ -43,9 +43,10 @@ import { SalesforceService } from './salesforce/salesforce.service.js';
 import { SalesforceSync } from './salesforce/sync.service.js';
 import { UsersController } from './users/users.controller.js';
 import { UsersService } from './users/users.service.js';
+import { websiteOn } from './website.js';
 
 /** Tests replace the outside services with these. quiet leaves out start-up messages, for commands. */
-export interface Outside { quiet?: boolean; firebaseKeys?: JWTVerifyGetKey; sms?: SmsSender }
+export interface Outside { quiet?: boolean; websitePort?: number | undefined; firebaseKeys?: JWTVerifyGetKey; sms?: SmsSender }
 
 @Global()
 @Module({})
@@ -101,6 +102,9 @@ export async function createApp(config: AppConfig, extra: Type[] = [], outside: 
     logger: new ConsoleLogger({ json: config.NODE_ENV === 'production', logLevels: config.NODE_ENV === 'test' ? ['fatal'] : outside.quiet ? ['fatal', 'error'] : ['fatal', 'error', 'warn', 'log'] }),
   });
   app.set('trust proxy', config.TRUST_PROXY_HOPS);
+  app.disable('x-powered-by');
+  // First, because pages have security headers of their own and none of the API's rules apply to them.
+  if (outside.websitePort) app.use(websiteOn(outside.websitePort));
   app.use(requestContext);
   if (config.NODE_ENV === 'production') app.use(warnIfAddressHidden());
   app.use(helmet());

@@ -1,15 +1,17 @@
 // Checks a live site from outside. Changes nothing there.
-//   npm run smoke -- https://bigday.arssteels.net https://api-bigday.arssteels.net
+//   npm run smoke -- https://bigday.arssteels.net
 // Before the addresses point to the server, add its address: --at 203.0.113.5:443 (certificates are then not checked).
 import http from 'node:http';
 import https from 'node:https';
 import { parseArgs } from 'node:util';
 
-const { positionals: [web, api], values: { at } } = parseArgs({ allowPositionals: true, options: { at: { type: 'string' } } });
-if (![web, api].every(u => URL.canParse(u ?? '') && new URL(u).origin === u && u.startsWith('https://'))) {
-  console.error('Give both addresses: npm run smoke -- https://<website> https://<api>');
+const { positionals: [web], values: { at } } = parseArgs({ allowPositionals: true, options: { at: { type: 'string' } } });
+if (!URL.canParse(web ?? '') || new URL(web).origin !== web || !web.startsWith('https://')) {
+  console.error('Give the address: npm run smoke -- https://<address>');
   process.exit(1);
 }
+// The website and the API are one app at one address.
+const api = web;
 let failed = 0;
 function get(url, { method = 'GET', headers = {} } = {}) {
   const u = new URL(url);
@@ -44,7 +46,7 @@ await check('Website opens', async () => {
   const r = await get(`${web}/admin/login`);
   expect(r.status === 200, `status ${r.status}`);
   const policy = r.headers['content-security-policy'] ?? '';
-  expect(policy.includes(api), 'the website was built for another API address');
+  expect(/connect-src 'self' https:\/\/identitytoolkit/.test(policy), 'the website was built for an API at another address');
   expect(!policy.includes('127.0.0.1') && !policy.includes('unsafe-eval'), 'this is a development build');
   for (const name of ['strict-transport-security', 'x-frame-options', 'x-content-type-options']) expect(r.headers[name], `${name} is missing`);
   const script = r.text.match(/\/_next\/static\/[^"]+\.js/)?.[0];
@@ -52,9 +54,9 @@ await check('Website opens', async () => {
 });
 await check('Customer page opens', async () => { const r = await get(`${web}/c/TEST/TEST`); expect(r.status === 200, `status ${r.status}`); });
 await check('Settings and code cannot be downloaded', async () => {
-  for (const site of [web, api]) for (const file of ['/.env', '/app.cjs', '/unpack.cjs', '/package.json', '/VERSION']) { const r = await get(site + file); expect(r.status !== 200, `${site}${file} can be opened`); }
+  for (const site of [web]) for (const file of ['/.env', '/app.cjs', '/unpack.cjs', '/package.json', '/VERSION', '/app/site/apps/web/server.js', '/..%2f..%2fapp.cjs']) { const r = await get(site + file); expect(r.status !== 200, `${site}${file} can be opened`); }
 });
-if (!at) for (const site of [web, api]) {
+if (!at) for (const site of [web]) {
   await check(`Certificate of ${new URL(site).host}`, async () => { const { days } = await get(site); expect(!(days < 14), `ends in ${days} days`); return Number.isFinite(days) ? `valid for ${days} days` : 'valid'; });
   await check(`http leads to https on ${new URL(site).host}`, async () => { const r = await get(site.replace('https:', 'http:')); expect(r.status >= 300 && r.status < 400 && r.headers.location?.startsWith('https://'), `status ${r.status}. Turn on the redirect to https on the hosting page`); });
 }

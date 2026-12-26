@@ -22,7 +22,7 @@ Stack, environment and code map. Never put passwords, keys or visitor details in
 
 ## Host
 
-GoDaddy Node.js Hosting (D20): a container with Node.js 22 that runs install, build and `npm start`. Two apps, the API and the website. No staging (D22). No command line, no cron, no lasting disk. See [GODADDY.md](documentation/DEPLOYMENT/GODADDY.md).
+GoDaddy Node.js Hosting (D20): a container with Node.js 22 that runs install, build and `npm start`. One app (D24): the API starts the website next to it and hands it every page outside `/api`. No staging (D22). No command line, no cron, no lasting disk. See [GODADDY.md](documentation/DEPLOYMENT/GODADDY.md).
 
 ## Development environment
 
@@ -30,7 +30,7 @@ GoDaddy Node.js Hosting (D20): a container with Node.js 22 that runs install, bu
 |---|---|
 | Machine | Windows 11, Node.js 24.22.1, npm 11.17.0, Docker |
 | Database | Container `ars-big-day-mysql-dev`, MySQL 8.0, port 3310, database `bigday_dev` |
-| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_browser_test`, `bigday_migrate_test`, `bigday_start_test` and `bigday_load_test`, dropped and rebuilt by the tests |
+| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_browser_test`, `bigday_migrate_test`, `bigday_start_test`, `bigday_website_test` and `bigday_load_test`, dropped and rebuilt by the tests |
 | Other projects | Containers on ports 3306 and 3307 belong to other systems. Never touch them. |
 | Git | Branch `main`, remote `https://github.com/HarishDevs/ARS-Big-Day-Event.git` |
 | Ports | Web 3000, API 4000, Firebase emulator 9099 |
@@ -56,13 +56,14 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `apps/api/src/testing.ts` | Starts the API for tests |
 | `apps/api/src/cli/` | For this computer: create a Super Admin; `run-jobs.ts` sends waiting leads once |
 | `apps/api/src/start.ts` | On the host: makes the tables and first Super Admin before the API answers, and sends leads every 5 minutes. On when `SELF_SERVICE` is true, which the package sets |
+| `apps/api/src/website.ts` | On the host: starts the website and passes pages to it. On when `WEBSITE_SERVER` is set, which the package does |
 | `apps/api/src/health/` | Health checks |
 | `apps/web/app/` | Pages, fonts and design tokens (`globals.css`) |
 | `apps/web/app/c/[campaign]/[dealer]/` | Customer page, one file per step, and `play.css` |
 | `apps/web/app/admin/` | Admin screens and `admin.css` |
 | `apps/web/components/` | Shared form, list, dealer picker, daily chart and the wheel (`wheel-preview.tsx`), used by customers and admins |
 | `apps/web/lib/` | API calls, Firebase sign-in, India-time dates, picture shrinking, wheel sounds |
-| `scripts/` | `release.mjs` builds the packages, `live-branches.mjs` puts them on the branches `live-api` and `live-web` that GoDaddy pulls, `smoke.mjs` checks a live site |
+| `scripts/` | `release.mjs` builds the package, `live-branches.mjs` puts it on the branch `live` that GoDaddy pulls, `smoke.mjs` checks a live site |
 | `infrastructure/deployment/` | Start-up files and settings examples for the server |
 | `tests/` | Browser test and load test |
 | `documentation/gift-pictures/` | Gift pictures from the v3 page, to upload in the gift master |
@@ -98,8 +99,9 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - Rebuild before running tests. `npm run release` leaves a build with the live addresses, so run `npm run build` after it.
 - The host gives `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD`; `config.ts` makes `DATABASE_URL` from them. Only ports 80, 443 and that database can be reached from there.
 - A release may only add to the tables: preview and live share one database, and an earlier version must still run on it.
-- `npm run release` makes the zips. Folders named `node_modules` and `.next` travel under another name (`unpack.cjs`).
-- Never edit the `live-` branches by hand; they are made from `main`.
+- `npm run release` makes the zip. Folders named `node_modules` and `.next` travel under another name (`unpack.cjs`).
+- Never edit the branch `live` by hand; it is made from `main`.
+- Website paths must not start with `/api`: those go to the API. The website gets no settings and no cookies on the host.
 - The version is in the root `package.json`. Tag it in Git.
 - Never edit an applied migration, not even its line endings: `.gitattributes` keeps them the same.
 - Add every new route to the table in `access.test.ts`.

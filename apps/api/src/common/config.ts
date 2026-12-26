@@ -36,6 +36,8 @@ const schema = z.object({
   OTP_HOURLY_PER_IP: z.coerce.number().int().min(1).max(10_000).default(300),
   // The API prepares its database when it starts and sends waiting leads by itself. For hosts without a command line or cron.
   SELF_SERVICE: z.stringbool().default(false),
+  // The website's server.js, when this app also serves the website. The package sets it.
+  WEBSITE_SERVER: z.string().optional(),
   // Only used when there is no Super Admin yet.
   FIRST_ADMIN_NAME: z.string().optional(),
   FIRST_ADMIN_MOBILE: z.string().optional(),

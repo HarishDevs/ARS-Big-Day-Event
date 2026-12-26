@@ -7,4 +7,5 @@ if (!((major === 22 && minor >= 18) || (major === 24 && minor >= 11) || major > 
 }
 process.env.NODE_ENV ||= 'production';
 process.env.SELF_SERVICE ||= 'true';
+process.env.WEBSITE_SERVER = require('node:path').join(__dirname, 'app/site/apps/web/server.js');
 import('./app/apps/api/dist/main.js').catch(error => { console.error(error); process.exit(1); });

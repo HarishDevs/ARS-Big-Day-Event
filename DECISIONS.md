@@ -30,6 +30,7 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D21 | 2026-12-26 | Changes are committed, given a version number and pushed to GitHub. |
 | D22 | 2026-12-26 | There is no staging. Testing is done directly on the live site. Replaces the staging addresses in the spec. |
 | D23 | 2026-12-26 | GoDaddy pulls the apps from GitHub instead of uploaded zips. |
+| D24 | 2026-12-26 | The website and the API run as one app, at `bigday.arssteels.net`. Replaces the separate API address in the spec. |
 
 ## Defaults awaiting confirmation
 

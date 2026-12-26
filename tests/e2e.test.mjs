@@ -1,17 +1,17 @@
 // The main scenario of the spec, in a real browser with the built website, the real API and MySQL.
-// Needs Chrome or Edge, a finished build, and free ports 3000 and 4000. Uses a database of its own.
+// Needs Chrome or Edge, a finished build, and a free port 4000. Uses a database of its own.
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { cpSync, existsSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright-core';
 import { startTestApi } from '../apps/api/dist/testing.js';
+import { startWebsite } from '../apps/api/dist/website.js';
 import { campaign } from './setup.mjs';
 
 const web = fileURLToPath(new URL('../apps/web/', import.meta.url));
 const site = `${web}.next/standalone/apps/web/`;
-const WEB = 'http://localhost:3000';
+const WEB = 'http://localhost:4000';
 const codes = new Map(), problems = [];
 let t, server, browser, a, b, main, empty, boss;
 
@@ -20,21 +20,16 @@ before(async () => {
   // The same steps as a deployment: the standalone folder needs these two next to it.
   cpSync(`${web}.next/static`, `${site}.next/static`, { recursive: true });
   cpSync(`${web}public`, `${site}public`, { recursive: true });
-  t = await startTestApi('bigday_browser_test', { name: 'test', send: async m => { codes.set(m.mobile, m.code); return {}; } }, { TEST_API_PORT: '4000', WEB_ORIGIN: WEB });
-  server = spawn(process.execPath, ['server.js'], { cwd: site, env: { ...process.env, NODE_ENV: 'production', PORT: '3000', HOSTNAME: 'localhost' }, stdio: 'ignore' });
-  for (let i = 0; ; i++) {
-    if (server.exitCode !== null) throw new Error('The website could not start. Is port 3000 free?');
-    if (await fetch(`${WEB}/admin/login`).then(r => r.ok, () => false)) break;
-    if (i > 100) throw new Error('The website did not start.');
-    await new Promise(r => setTimeout(r, 200));
-  }
+  // One app, as on the host: the API hands the pages to the website.
+  server = await startWebsite(`${site}server.js`, reason => problems.push(reason));
+  t = await startTestApi('bigday_browser_test', { name: 'test', send: async m => { codes.set(m.mobile, m.code); return {}; } }, { TEST_API_PORT: '4000', WEB_ORIGIN: WEB }, server.port);
   [a, b] = await Promise.all(['A', 'B'].map(c => t.db.dealer.create({ data: { code: `DEALER-${c}`, name: `Dealer ${c}` } })));
   boss = await t.sessionFor('SUPER_ADMIN');
   main = await campaign(t, boss, [a, b], [[2, 0, 3, 1, 4], [9, 9, 9, 9, 9]], ['Mug', 'Umbrella', 'Cap', 'Toolbox', 'Bottle']);
   empty = await campaign(t, boss, [a], [[0, 0]], ['Mug', 'Cap']);
   browser = await chromium.launch({ channel: 'chrome' }).catch(() => chromium.launch({ channel: 'msedge' }));
 });
-after(async () => { await browser?.close(); server?.kill(); await t?.stop(); });
+after(async () => { await browser?.close(); server?.stop(); await t?.stop(); });
 
 async function open(options = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, ...options });
