@@ -30,7 +30,7 @@ GoDaddy Node.js Hosting (D20): a container with Node.js 22 that runs install, bu
 |---|---|
 | Machine | Windows 11, Node.js 24.22.1, npm 11.17.0, Docker |
 | Database | Container `ars-big-day-mysql-dev`, MySQL 8.0, port 3310, database `bigday_dev` |
-| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_browser_test`, `bigday_migrate_test`, `bigday_start_test`, `bigday_website_test` and `bigday_load_test`, dropped and rebuilt by the tests |
+| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_browser_test`, `bigday_migrate_test`, `bigday_start_test`, `bigday_website_test`, `bigday_reach_test` and `bigday_load_test`, dropped and rebuilt by the tests |
 | Other projects | Containers on ports 3306 and 3307 belong to other systems. Never touch them. |
 | Git | Branch `main`, remote `https://github.com/HarishDevs/ARS-Big-Day-Event.git` |
 | Ports | Web 3000, API 4000, Firebase emulator 9099 |
@@ -68,7 +68,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `tests/` | Browser test and load test |
 | `documentation/gift-pictures/` | Gift pictures from the v3 page, to upload in the gift master |
 | `packages/database/prisma/` | Schema and migrations |
-| `packages/database/src/` | Client, seed and database rule tests |
+| `packages/database/src/` | Client, seed and database rule tests. `reach.ts`: the first connection on the host, which names the reason if it fails, waits, uses encryption if needed and creates a missing database |
 | `packages/shared-types/src/` | API reply shapes, roles, permissions |
 | `packages/validation/src/` | Mobile number, code and paging rules |
 

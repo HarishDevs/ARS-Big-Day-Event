@@ -25,7 +25,7 @@ Everything is included. The host has nothing to download.
 ## 2. Set it up on GoDaddy
 
 1. In Node.js Hosting, make an app, choose Connect GitHub, the repository `HarishDevs/ARS-Big-Day-Event` and the branch **`live`**. Choose the region nearest to India.
-2. Add the managed **MySQL** database to it. The host gives the app its name and password by itself.
+2. Add the managed **MySQL** database to it. The host gives the app its name and password by itself. The app makes its tables, and the database too if the server does not have it. **Do not enter `DB_` settings or `DATABASE_URL` by hand.**
 3. Enter the settings from `bigday.env`, or upload that file if the page allows it. For the first start, also `FIRST_ADMIN_NAME` and `FIRST_ADMIN_MOBILE`. **Keep a copy of the two keys somewhere safe.**
 4. Deploy it. If it was deployed before the database and settings were there, deploy it again.
 5. Read the log. It should say `Database ... Applied: ...`, `Super Admin created` and `ARS Big Day is running`. If a setting is wrong it is named there, without its value.
@@ -77,6 +77,7 @@ Each commit on `live` is one version. Its `VERSION` file names the commit on `ma
 | `Missing script: "start"`, `This branch (main) holds the source code`, or the build fails on `prisma` or `tsc` | The app is connected to `main`, or still has an old upload. Choose the branch `live` and deploy again |
 | `Invalid settings` | The names below it are missing or wrong on the hosting page |
 | `DATABASE_URL: Invalid input` | The app has no MySQL database yet |
+| `Cannot reach the database` | The lines below it give the reason. `refuses the user name or password`: remove any `DB_` or `DATABASE_URL` settings entered by hand, so that the host's own are used. `Nothing answers` or `ETIMEDOUT`: the MySQL database is not ready or not connected to this app |
 | `Another set-up is running` | Two copies started together and one waited too long. Start it again |
 | Signing in or registering is refused | `WEB_ORIGIN` must be exactly the address that is open |
 | `The website stopped` | The website part ended and took the app with it, so that the host starts it again. If it repeats, look at the memory limit |

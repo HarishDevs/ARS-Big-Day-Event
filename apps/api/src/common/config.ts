@@ -69,7 +69,7 @@ export type AppConfig = z.output<typeof schema>;
 function databaseUrl(env: NodeJS.ProcessEnv): string | undefined {
   const { DATABASE_URL, DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD } = env;
   if (DATABASE_URL || !DB_HOST || !DB_NAME || !DB_USER) return DATABASE_URL;
-  return `mysql://${encodeURIComponent(DB_USER)}:${encodeURIComponent(DB_PASSWORD ?? '')}@${DB_HOST}:${DB_PORT || 3306}/${DB_NAME}?allowPublicKeyRetrieval=true`;
+  return `mysql://${encodeURIComponent(DB_USER)}:${encodeURIComponent(DB_PASSWORD ?? '')}@${DB_HOST}:${DB_PORT || 3306}/${encodeURIComponent(DB_NAME)}?allowPublicKeyRetrieval=true`;
 }
 
 /** Stops the app at start-up if a setting is wrong. Names the setting but never prints its value. */

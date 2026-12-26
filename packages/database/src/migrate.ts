@@ -29,7 +29,7 @@ function compare(directory: string, rows: Done[], allowNewer: boolean): Plan {
 
 /** Without apply, only reports what is waiting. afterwards runs before another copy may begin. */
 export async function migrate(databaseUrl: string, directory: string, apply: boolean, { allowNewer = false, afterwards }: { allowNewer?: boolean; afterwards?: (plan: Plan) => Promise<void> } = {}): Promise<Plan> {
-  const db = await createConnection({ ...connectionOptions(databaseUrl), multipleStatements: true });
+  const db = await createConnection({ ...connectionOptions(databaseUrl), multipleStatements: true, connectTimeout: 10_000 });
   try {
     const [lock] = await db.query("SELECT GET_LOCK('bigday_migrate', 300) AS ok") as { ok: unknown }[];
     if (Number(lock?.ok) !== 1) throw new Error('Another set-up is running.');

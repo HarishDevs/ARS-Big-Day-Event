@@ -178,7 +178,7 @@ Done:
 - Guides: [GoDaddy](DEPLOYMENT/GODADDY.md), [backup](DEPLOYMENT/BACKUP.md), [handover](DEPLOYMENT/HANDOVER.md).
 
 Verified:
-- 149 automated tests with MySQL 8.0.
+- 154 automated tests with MySQL 8.0.
 - A rehearsal of version 0.9.0 in Linux containers: install, build and `npm start`, Node.js 22, 1 processor, 512 MB, a read-only disk, an ordinary user and a separate MySQL 8.0 server. Two API copies started together on an empty database: one set it up, the other waited. 226 MB for the API and 64 MB for the website.
 - A rehearsal of version 0.10.0 (one app) from the branch `live`, the same way and behind https: smoke test passed, 277 MB, a clean restart, and the app ends when its website part is killed, so that the host can start it again.
 
