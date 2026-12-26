@@ -1,6 +1,6 @@
 {
   "name": "ars-big-day",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "private": true,
   "type": "module",
   "engines": {
@@ -23,7 +23,7 @@
     "db:generate": "npm run generate -w @bigday/database",
     "db:migrate": "npm run migrate -w @bigday/database",
     "db:seed": "npm run seed -w @bigday/database",
-    "test": "npm run test -w @bigday/validation && npm run test -w @bigday/database && npm run test -w @bigday/api",
+    "test": "node --test tests/unpack.test.mjs && npm run test -w @bigday/validation && npm run test -w @bigday/database && npm run test -w @bigday/api",
     "test:e2e": "node --env-file=.env --test tests/e2e.test.mjs",
     "test:load": "node --env-file=.env tests/load.mjs",
     "jobs": "npm run jobs -w @bigday/api",

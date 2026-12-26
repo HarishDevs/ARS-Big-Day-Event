@@ -99,7 +99,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - Rebuild before running tests. `npm run release` leaves a build with the live addresses, so run `npm run build` after it.
 - The host gives `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER` and `DB_PASSWORD`; `config.ts` makes `DATABASE_URL` from them. Only ports 80, 443 and that database can be reached from there.
 - A release may only add to the tables: preview and live share one database, and an earlier version must still run on it.
-- `npm run release` makes the zip. Folders named `node_modules` and `.next` travel under another name (`unpack.cjs`).
+- `npm run release` makes the zip. Folders named `node_modules` and `.next` travel under another name. The host puts a new version on top of the old one, so `unpack.cjs` works from `files.json`, checks every file and removes old ones. Rehearse updates, not only first installs.
 - Never edit the branch `live` by hand; it is made from `main`.
 - Website paths must not start with `/api`: those go to the API. The website gets no settings and no cookies on the host.
 - The version is in the root `package.json`. Tag it in Git.

@@ -62,7 +62,7 @@ GoDaddy gives the preview and the published copy of an app **the same database**
 1. Change `version` in `package.json`, commit, and tag it (`git tag v0.9.1`).
 2. Run all tests on the development computer. There is no staging to catch mistakes.
 3. Build the app and make the branch as in section 1.
-4. Choose a quiet moment, not during a campaign. **A push may go live by itself**: GoDaddy's pages do not agree on whether it does or waits for "Pull from GitHub".
+4. Choose a quiet moment, not during a campaign. On 2026-12-26 a push did not go live by itself: press "Pull from GitHub". GoDaddy's pages do not agree on this, so do not count on it.
 5. Run the smoke test.
 
 Each commit on `live` is one version. Its `VERSION` file names the commit on `main` that it was made from. The same app is also in `release/production` as a zip; GoDaddy may refuse a zip while an app is connected to GitHub.
@@ -75,6 +75,8 @@ Each commit on `live` is one version. Its `VERSION` file names the commit on `ma
 |---|---|
 | `Could not read package.json` | A zip with a folder at the top. Use the branch, or the zip from `release/` as it is |
 | `Missing script: "start"`, `This branch (main) holds the source code`, or the build fails on `prisma` or `tsc` | The app is connected to `main`, or still has an old upload. Choose the branch `live` and deploy again |
+| `The package is not complete` | The host did not fetch every file. Disconnect the repository and connect it again |
+| The log still shows the old version number | Press "Pull from GitHub"; a restart uses the copy that is already there |
 | `Invalid settings` | The names below it are missing or wrong on the hosting page |
 | `DATABASE_URL: Invalid input` | The app has no MySQL database yet |
 | `Cannot reach the database` | The lines below it give the reason. `refuses the user name or password`: remove any `DB_` or `DATABASE_URL` settings entered by hand, so that the host's own are used. `Nothing answers` or `ETIMEDOUT`: the MySQL database is not ready or not connected to this app |

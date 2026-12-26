@@ -2,6 +2,7 @@
 // One app: the API, with the website next to it. Everything is included, so the host has nothing to install.
 //   npm run release        reads .env.production, which holds only the settings listed in infrastructure/deployment/release.env.example
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -82,6 +83,12 @@ writeFileSync(path.join(folder, 'package-lock.json'), JSON.stringify({ ...about,
 writeFileSync(path.join(folder, '.npmrc'), 'registry=https://registry.npmjs.org/\n');
 writeFileSync(path.join(folder, 'VERSION'), `${number} ${target} ${builtAt} ${commit}\n`);
 pack(path.join(folder, 'app'));
+// What unpack.cjs has to end up with.
+const inside = readdirSync(path.join(folder, 'app'), { recursive: true, withFileTypes: true }).filter(e => e.isFile()).map(e => path.join(e.parentPath, e.name));
+writeFileSync(path.join(folder, 'files.json'), JSON.stringify(Object.fromEntries(inside.map(file => [
+  path.relative(path.join(folder, 'app'), file).split(path.sep).join('/').replace(/(node_modules|\.next)\.packed(?=\/)/g, '$1'),
+  createHash('sha256').update(readFileSync(file)).digest('base64url').slice(0, 22),
+])), null, 0));
 const files = readdirSync(folder, { recursive: true, withFileTypes: true }).filter(e => e.isFile());
 const secret = files.find(e => /^\.env|sms-outbox/.test(e.name));
 if (secret) stop(`${secret.name} must not be in a release.`);

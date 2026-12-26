@@ -54,7 +54,7 @@ await check('Website opens', async () => {
 });
 await check('Customer page opens', async () => { const r = await get(`${web}/c/TEST/TEST`); expect(r.status === 200, `status ${r.status}`); });
 await check('Settings and code cannot be downloaded', async () => {
-  for (const site of [web]) for (const file of ['/.env', '/app.cjs', '/unpack.cjs', '/package.json', '/VERSION', '/app/site/apps/web/server.js', '/..%2f..%2fapp.cjs']) { const r = await get(site + file); expect(r.status !== 200, `${site}${file} can be opened`); }
+  for (const site of [web]) for (const file of ['/.env', '/app.cjs', '/unpack.cjs', '/package.json', '/VERSION', '/files.json', '/app/site/apps/web/server.js', '/..%2f..%2fapp.cjs']) { const r = await get(site + file); expect(r.status !== 200, `${site}${file} can be opened`); }
 });
 if (!at) for (const site of [web]) {
   await check(`Certificate of ${new URL(site).host}`, async () => { const { days } = await get(site); expect(!(days < 14), `ends in ${days} days`); return Number.isFinite(days) ? `valid for ${days} days` : 'valid'; });
