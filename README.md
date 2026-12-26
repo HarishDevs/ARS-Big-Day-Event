@@ -34,4 +34,6 @@ Customer pages are at `/c/<campaign code>/<dealer code>`. Open or print them fro
 | `npm run jobs` | Sends waiting leads to Salesforce once. On the server cron runs it every 5 minutes |
 | `npm test` | All tests, using the built code and the local database |
 | `npm run test:e2e` | The full journey in Chrome or Edge. Stop the website and API first |
+| `npm run release -- production` | Makes the packages to upload. See [putting it on GoDaddy](documentation/DEPLOYMENT/GODADDY.md) |
+| `npm run smoke -- https://<website> https://<api>` | Checks a live site from outside |
 | `npm run test:load` | Speed test with a full campaign of data. About 2 minutes |

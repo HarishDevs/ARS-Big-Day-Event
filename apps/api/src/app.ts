@@ -19,7 +19,7 @@ import { CONFIG, type AppConfig } from './common/config.js';
 import { CryptoService } from './common/crypto.service.js';
 import { EnvelopeInterceptor, ErrorFilter, requestContext } from './common/http.js';
 import { RateLimitService } from './common/rate-limit.service.js';
-import { requireOwnOrigin } from './common/web.js';
+import { requireOwnOrigin, warnIfAddressHidden } from './common/web.js';
 import { CustomerAuthController } from './customer-auth/customer-auth.controller.js';
 import { CustomerAuthService } from './customer-auth/customer-auth.service.js';
 import { createSmsSender, SMS_SENDER, type SmsSender } from './customer-auth/sms.js';
@@ -102,6 +102,7 @@ export async function createApp(config: AppConfig, extra: Type[] = [], outside: 
   });
   app.set('trust proxy', config.TRUST_PROXY_HOPS);
   app.use(requestContext);
+  if (config.NODE_ENV === 'production') app.use(warnIfAddressHidden());
   app.use(helmet());
   app.enableCors({ origin: [config.WEB_ORIGIN], credentials: true, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], maxAge: 600 });
   app.use(requireOwnOrigin(config.WEB_ORIGIN));

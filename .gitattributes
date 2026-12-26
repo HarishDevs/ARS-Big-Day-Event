@@ -1,0 +1,4 @@
+# The same line endings everywhere: migrations are recognised by a checksum of the file.
+* text=auto eol=lf
+*.webp binary
+*.png binary

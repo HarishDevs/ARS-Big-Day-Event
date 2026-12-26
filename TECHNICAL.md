@@ -26,7 +26,7 @@ Stack, environment and code map. Never put passwords, keys or visitor details in
 |---|---|
 | Machine | Windows 11, Node.js 24.22.1, npm 11.17.0, Docker |
 | Database | Container `ars-big-day-mysql-dev`, MySQL 8.0, port 3310, database `bigday_dev` |
-| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_browser_test` and `bigday_load_test`, dropped and rebuilt by the tests |
+| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_browser_test`, `bigday_migrate_test` and `bigday_load_test`, dropped and rebuilt by the tests |
 | Other projects | Containers on ports 3306 and 3307 belong to other systems. Never touch them. |
 | Git | Branch `main`, remote `https://github.com/HarishDevs/ARS-Big-Day-Event.git` |
 | Ports | Web 3000, API 4000, Firebase emulator 9099 |
@@ -50,13 +50,15 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `apps/api/src/salesforce/` | `client.ts` sign-in and requests, `lead.ts` mapping and field check, `sync.service.ts` queue, `queue.ts` marks a lead for sending |
 | `apps/api/src/reports/` | `dashboard.service.ts` home page totals, `reports.service.ts` the six reports and downloads, `csv.ts`, `sql.ts` limits for hand-written queries |
 | `apps/api/src/testing.ts` | Starts the API for tests |
-| `apps/api/src/cli/` | Create a Super Admin; `run-jobs.ts` sends waiting leads (`npm run jobs`, by cron) |
+| `apps/api/src/cli/` | Create a Super Admin; `run-jobs.ts` sends waiting leads (by cron); `setup.ts`, `check.ts`, `backup.ts` for the server |
 | `apps/api/src/health/` | Health checks |
 | `apps/web/app/` | Pages, fonts and design tokens (`globals.css`) |
 | `apps/web/app/c/[campaign]/[dealer]/` | Customer page, one file per step, and `play.css` |
 | `apps/web/app/admin/` | Admin screens and `admin.css` |
 | `apps/web/components/` | Shared form, list, dealer picker, daily chart and the wheel (`wheel-preview.tsx`), used by customers and admins |
 | `apps/web/lib/` | API calls, Firebase sign-in, India-time dates, picture shrinking, wheel sounds |
+| `scripts/` | `release.mjs` builds the upload packages, `smoke.mjs` checks a live site, `server-settings.ps1` fills in the private server settings on this computer |
+| `infrastructure/deployment/` | Start-up files and settings examples for the server |
 | `tests/` | Browser test and load test |
 | `documentation/gift-pictures/` | Gift pictures from the v3 page, to upload in the gift master |
 | `packages/database/prisma/` | Schema and migrations |
@@ -88,7 +90,10 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - Lock the campaign row before changing anything under it, as `CampaignsService.locked` does.
 - Uploaded images are in `UPLOAD_DIR`. Back it up with the database, and keep it outside the release folders.
 - Keep nothing important in memory between requests.
-- Rebuild before running tests.
+- Rebuild before running tests. `npm run release` leaves a build with the live addresses, so run `npm run build` after it.
+- In production `UPLOAD_DIR` is required, outside the release folders.
+- On the server, commands run through `run.cjs`. A new one needs a file in `cli/` and a line there.
+- Never edit an applied migration, not even its line endings: `.gitattributes` keeps them the same.
 - Add every new route to the table in `access.test.ts`.
 - The website's security policy is in `next.config.ts`. A page that loads anything from a new address needs it added there.
 - When no database connection comes free, the API answers 503 with `Retry-After` (`isBusy` in `common/http.ts`).

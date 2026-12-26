@@ -11,6 +11,7 @@ packages/database/src/generated/
 *.log
 uploads/
 backups/
+/release/
 .dev/
 *-debug.log
 firebase-debug.log

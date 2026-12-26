@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { test } from 'node:test';
+import { Logger } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import { loadConfig } from './config.js';
 import { CryptoService } from './crypto.service.js';
+import { warnIfAddressHidden } from './web.js';
 
 const valid = {
   WEB_ORIGIN: 'https://bigday.example', DATABASE_URL: 'mysql://u:p@localhost/db',
@@ -39,4 +42,17 @@ test('encryption round-trips, differs each time and detects tampering', () => {
   const parts = stored.split('.');
   parts[3] = (parts[3]!.startsWith('A') ? 'B' : 'A') + parts[3]!.slice(1);
   assert.throws(() => c.decrypt(parts.join('.')));
+});
+
+test('the log says once when visitors\' addresses are hidden behind a proxy', t => {
+  const warn = t.mock.method(Logger.prototype, 'warn', () => {});
+  let passed = 0;
+  const visit = (check: ReturnType<typeof warnIfAddressHidden>, ip: string | undefined, forwarded?: string) => check({ ip, headers: { 'x-forwarded-for': forwarded } } as unknown as Request, {} as Response, () => { passed++; });
+  const fine = warnIfAddressHidden();
+  for (const ip of ['203.0.113.9', '::ffff:203.0.113.9', '2001:db8::1', '172.32.0.1']) visit(fine, ip);
+  assert.equal(warn.mock.callCount(), 0);
+  for (const ip of [undefined, '127.0.0.1', '::1', '::ffff:10.0.0.3', '172.16.0.1']) { const hidden = warnIfAddressHidden(); visit(hidden, ip, '203.0.113.9, 10.0.0.2'); visit(hidden, ip); }
+  assert.equal(warn.mock.callCount(), 5);
+  assert.match(String(warn.mock.calls[0]!.arguments[0]), /passed 2 known proxies/);
+  assert.equal(passed, 14);
 });

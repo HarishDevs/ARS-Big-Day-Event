@@ -3,7 +3,7 @@
 What the project is, where it stands, and what is still open.
 Decisions go in [DECISIONS.md](DECISIONS.md). Stack, environment and API go in [TECHNICAL.md](TECHNICAL.md).
 
-Last updated: 2026-12-25
+Last updated: 2026-12-26
 
 ## Project
 
@@ -21,7 +21,7 @@ Last updated: 2026-12-25
 - Phase 6 (Salesforce) is built and tested locally against a stand-in. Nothing has been sent to the real Salesforce. To complete it: Q6.
 - Phase 7 (Dashboards and reports) is complete locally: a home page per role, six reports with Excel downloads, and the audit log.
 - Phase 8 (Testing and hardening) is complete locally: 134 tests, a browser test and a load test. See the [testing guide](documentation/TESTING/README.md). Speed on GoDaddy is not measured.
-- Next: Phase 9 (Production deployment). It needs Q1, Q2, Q3 and Q6.
+- Phase 9 (Production deployment) is prepared, not done: release packages, server commands, smoke test and [guides](documentation/DEPLOYMENT/GODADDY.md) are ready and were rehearsed in a Linux container. Nothing is on GoDaddy. It is waiting for Q1, then Q2, Q3 and Q6.
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - Nothing is deployed. The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -29,8 +29,8 @@ Last updated: 2026-12-25
 
 | ID | Question | Needed for |
 |---|---|---|
-| Q1 | Results of the [hosting check](documentation/DEPLOYMENT/HOSTING_CHECK.md) | Confirming the design |
-| Q2 | Firebase project details | Phase 2, live admin sign-in |
+| Q1 | Rest of the [hosting check](documentation/DEPLOYMENT/HOSTING_CHECK.md). "Setup Node.js App" is there and offers Node.js 22 or 24. The database is MySQL 8.0.16 or later. There is no Terminal or SSH, but Cron Jobs is there. Still open: the shortest cron interval, the exact Node.js release, whether two apps are allowed, and the limits. | Confirming the design |
+| Q2 | Firebase is chosen (D19) and its web settings are in `.env.staging`, which is not in Git. Still open: is Phone sign-in on there, and do the CMS, Power BI website and Approval System let in only people on their own user lists? | Phase 2, live admin sign-in |
 | Q3 | When to connect SmartPing. Skipped for now (D12). Its password was shared in chat, so it must be changed first and kept only in `.env`. | Phase 2, live customer OTP |
 | Q4 | Confirm or change defaults P1 to P12, P14 to P26 and P28 to P30 in `DECISIONS.md` | P2, P4, P7, P8, P11, P12 and P14 to P22 affect Phases 2 to 5 |
 | Q5 | Keep the v3 form's influencer, influencer type, site address and immediate requirement fields? The spec does not list them. They can be added to a campaign as extra questions, without new code. | Phase 5 content |
@@ -55,4 +55,15 @@ Last updated: 2026-12-25
 - 2026-12-25: The user chose full mobile numbers in downloads (D17).
 - 2026-12-25: Completed Phase 8 locally. Added a content security policy to the website and a "very busy" reply when the database cannot keep up.
 - 2026-12-25: The user asked to put the project on GitHub. Checked the files for secrets and committed them locally.
+- 2026-12-25: Prepared Phase 9. Tested on MariaDB 10.6 as well as MySQL 8.0. Backup and restore tested in a container.
 - 2026-12-25: The user chose to push to the public GitHub repository (D18).
+- 2026-12-25: The user confirmed that cPanel has "Setup Node.js App", with Node.js 22 or 24.
+- 2026-12-25: The user said GoDaddy's database is MySQL. Tested backup and restore with MySQL 8.0's own programs.
+- 2026-12-25: The user confirmed that GoDaddy's MySQL is 8.0.16 or later.
+- 2026-12-25: The user said cPanel has no Terminal or SSH. Changed the guides to use cron, and corrected them: the log folder must exist first.
+- 2026-12-25: The user confirmed that cPanel has Cron Jobs.
+- 2026-12-26: The user chose the CMS Firebase project for admin sign-in (D19). Its settings are still needed.
+- 2026-12-26: Received the Firebase web settings and built the staging packages. Prepared the staging server settings with new keys in `.env.staging.server` (not in Git). Nothing uploaded.
+- 2026-12-26: Checked the new addresses from outside. The staging website exists without a trusted certificate; the staging API address does not exist yet. Both websites sit inside `public_html` and pick up a wrong redirect.
+- 2026-12-26: Both staging addresses now exist with valid certificates. Their folders are still inside `public_html`, so the wrong redirect remains, and `.env.staging.server` is not filled in.
+- 2026-12-26: The staging folders were moved out of `public_html` and the wrong redirect is gone. `bigday` (production) still has it. Next: fill in `.env.staging.server`, Force HTTPS, upload.

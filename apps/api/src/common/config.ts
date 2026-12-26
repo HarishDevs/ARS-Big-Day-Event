@@ -12,6 +12,8 @@ const key = z.string().transform((value, ctx) => {
 });
 const isOrigin = (v: string) => URL.canParse(v) && new URL(v).origin === v;
 
+const DEFAULT_UPLOADS = fileURLToPath(new URL('../../../../uploads', import.meta.url));
+
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   // Shared hosting may pass a socket path in PORT instead of a number.
@@ -37,7 +39,9 @@ const schema = z.object({
   // Generous, because every visitor at a dealer may share one connection.
   OTP_HOURLY_PER_IP: z.coerce.number().int().min(1).max(10_000).default(300),
   // Uploaded images. Keep it outside the folders that a new release replaces.
-  UPLOAD_DIR: z.string().default(fileURLToPath(new URL('../../../../uploads', import.meta.url))).refine(path.isAbsolute, 'must be a full path'),
+  UPLOAD_DIR: z.string().default(DEFAULT_UPLOADS).refine(path.isAbsolute, 'must be a full path'),
+  // Where the backup command puts its files. Keep it outside public_html.
+  BACKUP_DIR: z.string().refine(path.isAbsolute, 'must be a full path').optional(),
   // Salesforce My Domain address and the client credentials of a connected app. The other Salesforce settings are in the admin site.
   SALESFORCE_LOGIN_URL: z.string().refine(isOrigin, 'must be an address without a path, such as https://yourcompany.my.salesforce.com').optional(),
   SALESFORCE_CLIENT_ID: z.string().optional(),
@@ -49,6 +53,8 @@ const schema = z.object({
     ctx.addIssue({ code: 'custom', path: ['MOBILE_ENCRYPTION_KEY'], message: 'must differ from MOBILE_HASH_KEY' });
   if (c.NODE_ENV === 'production' && !c.WEB_ORIGIN.startsWith('https://'))
     ctx.addIssue({ code: 'custom', path: ['WEB_ORIGIN'], message: 'must use https in production' });
+  if (c.NODE_ENV === 'production' && c.UPLOAD_DIR === DEFAULT_UPLOADS)
+    ctx.addIssue({ code: 'custom', path: ['UPLOAD_DIR'], message: 'must be set in production, outside the folder that a new release replaces' });
   if (c.NODE_ENV === 'production' && c.SMS_PROVIDER === 'file')
     ctx.addIssue({ code: 'custom', path: ['SMS_PROVIDER'], message: 'file is for local testing only' });
   const salesforce = [c.SALESFORCE_LOGIN_URL, c.SALESFORCE_CLIENT_ID, c.SALESFORCE_CLIENT_SECRET].filter(Boolean).length;

@@ -25,8 +25,10 @@
 
 - Set `NODE_ENV=production`. The protections in the last row, and secure cookies, depend on it.
 - Set `TRUST_PROXY_HOPS` to match the host, or per-connection limits will count everyone as one.
+- The Firebase project is shared with ARS CMS, the Power BI website and the Approval System (D19). Signing in here adds the person to that project, so each of them must check its own user list, as our API does. Settings such as the SMS regions affect them all.
 - In Firebase: allow only our domains, turn on phone sign-in, and limit SMS to India.
 - Decide how long to keep used codes and ended customer sessions (Q12 in `MEMORY.md`).
 - The public campaign page has no request limit of its own. Use the host's protection against floods.
 - Check admin sign-in with the real Firebase project: its reCAPTCHA has not been tried with the security policy.
+- Backups hold names and encrypted numbers but not the keys. Keep both private, and apart from each other.
 - Back up `MOBILE_HASH_KEY` and `MOBILE_ENCRYPTION_KEY` somewhere other than the server.

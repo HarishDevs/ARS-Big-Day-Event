@@ -4,21 +4,24 @@ import { PrismaClient } from './generated/prisma/client.js';
 export * from './generated/prisma/client.js';
 export { seedRoles } from './roles.js';
 
-export function createDatabase(databaseUrl: string, poolSize = 5): PrismaClient {
+export { databaseIsSupported, migrate } from './migrate.js';
+
+export function connectionOptions(databaseUrl: string) {
   const url = new URL(databaseUrl);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
-  const adapter = new PrismaMariaDb({
+  return {
     host: url.hostname,
     port: Number(url.port || 3306),
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
     database: url.pathname.slice(1),
-    connectionLimit: poolSize,
-    // Fail quickly in an outage: the host allows few requests at once.
-    connectTimeout: 2_000,
-    acquireTimeout: 5_000,
     // MySQL 8 logins without TLS need this. Only safe when the server is on the same machine.
     allowPublicKeyRetrieval: local,
-  });
+  };
+}
+
+export function createDatabase(databaseUrl: string, poolSize = 5): PrismaClient {
+  // Fail quickly in an outage: the host allows few requests at once.
+  const adapter = new PrismaMariaDb({ ...connectionOptions(databaseUrl), connectionLimit: poolSize, connectTimeout: 2_000, acquireTimeout: 5_000 });
   return new PrismaClient({ adapter });
 }

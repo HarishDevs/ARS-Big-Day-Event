@@ -161,3 +161,23 @@ Verified:
 Not done or not verified:
 - Anything on GoDaddy, real phones, Safari, real Firebase, SMS and Salesforce.
 - Backup and restore: Phase 9.
+
+## Phase 9
+
+**Prepared, not complete.** Nothing is deployed: the GoDaddy account has not been checked.
+
+Done:
+- `npm run release`: two packages of about 4 MB that need no installing on the server.
+- Server commands: `setup`, `check`, `admin:create`, `jobs`, `backup`, `restore`.
+- `npm run smoke`: checks a live site from outside.
+- A log message when the host hides visitors' addresses, which would make everyone share one limit.
+- Guides: [GoDaddy](DEPLOYMENT/GODADDY.md), [backup](DEPLOYMENT/BACKUP.md), [handover](DEPLOYMENT/HANDOVER.md).
+
+Verified:
+- 137 automated tests with MySQL 8.0. The 128 API and database tests also with MariaDB 10.6.
+- A rehearsal in a Linux container with Node.js 22, 1 processor, 1 GB of memory, an ordinary user, HTTPS and production settings: set-up, smoke test, registration, spin, giving the gift, restart with a lead waiting, backup, restore into an empty database. 100 page requests at a time: no errors, under 400 MB of memory. SMS and Firebase sign-in were left out by starting from a session made in the database.
+- Backup and restore with MySQL 8.0.46's own programs, as a limited database user: the copy was identical.
+
+Not done or not verified:
+- Anything on GoDaddy: its Node.js, its limits, cron, addresses and certificates.
+- Real SMS, Firebase and Salesforce.
