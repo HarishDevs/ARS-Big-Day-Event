@@ -90,7 +90,7 @@ Severity: P0 critical, P1 high, P2 medium, P3 low, P4 cosmetic. "How to see it" 
 - **What happens:** the words are the same for every number, but for a real admin the reply waits for the SMS gateway, so it is slower. If the gateway fails, only a real admin's number gives an error.
 - **Effect:** small. It does not let anyone in, and an address may ask only 30 times in 15 minutes.
 - **Why it is not fixed:** the sure way is to answer before the SMS is sent. Then an admin is no longer told when the SMS could not be sent. That is a choice for the owner.
-- **What is needed:** a yes or no to that change.
+- **Decision:** the owner chose to leave it, so that admins are still told when their code could not be sent.
 
 ## BUG-012: a stock form opened right after saving shows the old numbers
 
