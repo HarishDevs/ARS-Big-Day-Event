@@ -7,7 +7,8 @@ const body = localFont({ src: [{ path: './fonts/dm-sans-400.woff', weight: '400'
 const heading = localFont({ src: './fonts/montserrat-700.woff', weight: '700', variable: '--font-heading' });
 // Used only on the result.
 const script = localFont({ src: './fonts/script-400.woff', variable: '--font-script', preload: false, adjustFontFallback: false });
-const tamil = localFont({ src: './fonts/noto-tamil-400.woff', variable: '--font-tamil', preload: false, adjustFontFallback: false });
+// For headings. Text in Indian languages uses the fonts of the device.
+const tamil = localFont({ src: './fonts/noto-tamil-700.woff', weight: '700', variable: '--font-tamil', preload: false, adjustFontFallback: false });
 
 export const metadata: Metadata = {
   title: { default: 'ARS Big Day', template: '%s | ARS Big Day' },

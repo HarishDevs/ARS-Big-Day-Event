@@ -1,5 +1,5 @@
 import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query, Req } from '@nestjs/common';
-import type { Gift, Page } from '@bigday/shared-types';
+import type { Gift, Page, Translations } from '@bigday/shared-types';
 import type { GiftMaster } from '@bigday/database';
 import { giftCreateSchema, giftUpdateSchema } from '@bigday/validation';
 import type { Request } from 'express';
@@ -12,10 +12,10 @@ import { retryDeadlock } from '../common/rate-limit.service.js';
 import { DatabaseService } from '../database/database.module.js';
 import { imageRef } from '../files/files.controller.js';
 
-const view = ({ id, code, name, description, category, sku, externalReference, status, imageId }: GiftMaster): Gift =>
-  ({ id, code, name, description, category, sku, externalReference, status, image: imageRef(imageId) });
-const auditView = ({ code, name, description, category, sku, externalReference, status, imageId }: GiftMaster) =>
-  ({ code, name, description, category, sku, externalReference, status, imageId });
+const view = ({ id, code, name, description, category, sku, externalReference, status, imageId, translations }: GiftMaster): Gift =>
+  ({ id, code, name, description, category, sku, externalReference, status, image: imageRef(imageId), translations: (translations ?? {}) as Translations });
+const auditView = ({ code, name, description, category, sku, externalReference, status, imageId, translations }: GiftMaster) =>
+  ({ code, name, description, category, sku, externalReference, status, imageId, translations });
 
 @Controller('admin/gifts')
 export class GiftsController {

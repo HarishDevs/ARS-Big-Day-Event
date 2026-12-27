@@ -59,10 +59,10 @@ test('replies to customers hold no stock numbers, IDs or other customers', async
   const campaign = await bench.campaign([dealer], [[7, 0]], ['Mug', 'Cap']);
   const { text, data } = await call('GET', `/play/campaigns/${campaign.code}/${dealer.code}`);
   // The privacy text itself speaks of the mobile number. Everything else is checked.
-  expect(Object.keys(data.texts).sort()).toEqual(['consent', 'privacy']);
+  expect(Object.keys(data.texts).sort()).toEqual(['consent', 'privacy', 'translations']);
   expect(JSON.stringify({ ...data, texts: null })).not.toMatch(/inventoryId|available|weight|quantity|winningStrategy|mobile/i);
   expect(text).not.toContain(campaign.id);
-  expect(Object.keys(data.wheel[0]).sort()).toEqual(['image', 'inStock', 'name']);
+  expect(Object.keys(data.wheel[0]).sort()).toEqual(['image', 'inStock', 'name', 'names']);
   const mobile = newMobile();
   const customer = new CustomerJourney(page, campaign, dealer);
   await customer.toWheel(mobile, 'Private Person');

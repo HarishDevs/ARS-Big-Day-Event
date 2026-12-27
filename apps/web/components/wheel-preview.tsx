@@ -1,6 +1,7 @@
 import type { ImageRef, Theme } from '@bigday/shared-types';
 import { useId, type Ref } from 'react';
 import { imageUrl } from '@/lib/api';
+import { translate, type Phrase } from '@/lib/translate';
 
 /** Corners of buttons, as chosen under Branding. */
 export const BUTTON_RADIUS: Record<Theme['buttons'], string> = { pill: '99px', rounded: '12px', square: '0' };
@@ -11,27 +12,42 @@ export function readableOn(colour: string): string {
   return 1.05 / (light + 0.05) >= (light + 0.05) / 0.05 ? '#ffffff' : '#000000';
 }
 const point = (angle: number, radius: number) => `${(radius * Math.sin(angle)).toFixed(2)} ${(-radius * Math.cos(angle)).toFixed(2)}`;
-const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text);
+const LATIN = /^[\u0000-\u024f\u2000-\u206f]*$/;
+/** Letters as people see them. In Indian scripts one letter can be several characters, which must stay together. */
+const lettersOf = (text: string): string[] => (LATIN.test(text) ? [...text] : 'Segmenter' in Intl ? Array.from(new Intl.Segmenter().segment(text), s => s.segment) : [...text]);
+/** How wide a letter is, where a Latin one is 1. Letters of Indian scripts are wider, the more so with signs. */
+const widthOf = (letter: string) => (LATIN.test(letter) ? 1 : 1.5 + 0.4 * letter.length);
+/** How many letters fit from the start. */
+function fitting(letters: string[], max: number): number {
+  let width = 0;
+  const end = letters.findIndex(l => (width += widthOf(l)) > max);
+  return end < 0 ? letters.length : end;
+}
+const cut = (text: string, max: number) => { const letters = lettersOf(text); return fitting(letters, max) < letters.length ? `${letters.slice(0, fitting(letters, max - 1)).join('').trimEnd()}…` : text; };
 /** One line if it fits, otherwise two. */
 function linesOf(name: string, max: number): string[] {
-  if (name.length <= max) return [name];
-  const space = name.lastIndexOf(' ', max);
-  return space < 1 ? [cut(name, max)] : [name.slice(0, space), cut(name.slice(space + 1), max)];
+  const letters = lettersOf(name), fit = fitting(letters, max);
+  if (fit === letters.length) return [name];
+  const space = letters.lastIndexOf(' ', fit);
+  return space < 1 ? [cut(name, max)] : [letters.slice(0, space).join(''), cut(letters.slice(space + 1).join(''), max)];
 }
 
+type Words = (phrase: Phrase, values?: Record<string, string | number>) => string;
+const english: Words = (phrase, values) => translate('en', phrase, values);
 type Slice = { name: string; image: ImageRef | null; inStock?: boolean };
 /**
  * Every gift gets the same angle, whatever its stock or chance. Gifts out of stock stay, in grey.
  * The disc is a layer of its own, so spinning it does not redraw the picture.
  */
-export function WheelPreview({ gifts, theme, disc }: { gifts: Slice[]; theme: Theme; disc?: Ref<SVGSVGElement> }) {
+export function WheelPreview({ gifts, theme, disc, t = english }: { gifts: Slice[]; theme: Theme; disc?: Ref<SVGSVGElement>; t?: Words }) {
   const id = useId();
   const step = (2 * Math.PI) / gifts.length;
   const many = gifts.length > 8;
   // The fewer the gifts, the larger their pictures.
   const size = gifts.length <= 4 ? 44 : gifts.length <= 6 ? 37 : many ? 24 : 31;
   const middle = many ? -65 : gifts.length <= 4 ? -51 : -57;
-  const label = `Wheel with ${gifts.length} equal ${gifts.length === 1 ? 'part' : 'parts'}: ${gifts.map(g => g.name + (g.inStock === false ? ' (out of stock)' : '')).join(', ')}`;
+  const names = gifts.map(g => g.name + (g.inStock === false ? ` (${t('Out of stock')})` : '')).join(', ');
+  const label = gifts.length === 1 ? t('Wheel with one part: {gifts}', { gifts: names }) : t('Wheel with {n} equal parts: {gifts}', { n: gifts.length, gifts: names });
   return (
     <div className="wheel" role="img" aria-label={label}>
       <svg ref={disc} viewBox="-108 -108 216 216" aria-hidden="true">
@@ -44,9 +60,9 @@ export function WheelPreview({ gifts, theme, disc }: { gifts: Slice[]; theme: Th
             <g key={i} fill={out ? '#3f4b58' : readableOn(fill)}>
               {gifts.length === 1 ? <circle r="100" fill={fill} /> : <path d={`M0 0L${point(i * step, 100)}A100 100 0 ${step > Math.PI ? 1 : 0} 1 ${point((i + 1) * step, 100)}Z`} fill={fill} stroke="#fff" />}
               <g transform={`rotate(${((i + 0.5) * step * 180) / Math.PI})`} textAnchor="middle" fontWeight="700" fontSize={many ? 5.5 : 7.5}>
-                {lines.map((line, l) => <text key={l} y={-86 + l * (many ? 6 : 8)}>{line}</text>)}
+                {lines.map((line, l) => <text key={l} y={-86 + l * (many ? 6 : 8) * (LATIN.test(line) ? 1 : 1.12)}>{line}</text>)}
                 <image href={gift.image ? imageUrl(gift.image) : '/brand/gift.webp'} x={-size / 2} y={middle - size / 2} width={size} height={size} opacity={out ? 0.35 : 1} style={out ? { filter: 'grayscale(1)' } : undefined} />
-                {out && <text y={middle + size / 2 + 5} fontSize="5">Out of stock</text>}
+                {out && <text y={middle + size / 2 + 5} fontSize="5">{t('Out of stock')}</text>}
               </g>
             </g>
           );

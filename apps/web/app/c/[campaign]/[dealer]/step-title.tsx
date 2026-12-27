@@ -1,6 +1,7 @@
 'use client';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Icon, type IconName } from '@/components/icon';
+import { useWords } from '@/lib/language';
 
 /** Moves focus here when a step opens, so everyone starts at the top of it and screen readers announce it. */
 export function StepTitle({ icon, wordy, children }: { icon?: IconName; /** Smaller, for a name with a very long word. */ wordy?: boolean; children: ReactNode }) {
@@ -11,8 +12,10 @@ export function StepTitle({ icon, wordy, children }: { icon?: IconName; /** Smal
   return icon ? <div className="card-title"><Icon name={icon} />{heading}</div> : heading;
 }
 export function Terms({ text }: { text: string | null }) {
-  return <details><summary>Terms and conditions</summary><p className="long">{text ?? 'Please ask at the dealer.'}</p></details>;
+  const { t } = useWords();
+  return <details><summary>{t('Terms and conditions')}</summary><p className="long">{text ?? t('Please ask at the dealer.')}</p></details>;
 }
 export function Privacy({ text }: { text: string }) {
-  return <details><summary>How your details are used</summary><p className="long">{text}</p></details>;
+  const { t } = useWords();
+  return <details><summary>{t('How your details are used')}</summary><p className="long">{text}</p></details>;
 }

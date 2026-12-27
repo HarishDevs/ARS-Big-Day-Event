@@ -62,6 +62,21 @@ export interface AdminUser {
 export interface AdminSignInWays { sms: boolean; whatsapp: boolean; google: boolean; phone: boolean; firebase: { projectId: string; apiKey: string; authDomain: string } | null }
 export interface OtpSent { verificationId: string; expiresInSeconds: number; resendInSeconds: number }
 
+/** The languages of the customer pages, each with its own name. Staff type in English and can add the others. */
+export const LANGUAGES = {
+  en: { name: 'English', own: 'English' }, ta: { name: 'Tamil', own: 'தமிழ்' }, ml: { name: 'Malayalam', own: 'മലയാളം' }, kn: { name: 'Kannada', own: 'ಕನ್ನಡ' }, te: { name: 'Telugu', own: 'తెలుగు' },
+} as const;
+export type Language = keyof typeof LANGUAGES;
+export type OtherLanguage = Exclude<Language, 'en'>;
+export const OTHER_LANGUAGES = ['ta', 'ml', 'kn', 'te'] as const satisfies OtherLanguage[];
+/**
+ * What staff typed in other languages, by field. A missing text is shown in English.
+ * A campaign also has question.<key>, and choices.<key> with one choice per line in the order of the English ones.
+ */
+export type Translations = Partial<Record<OtherLanguage, Record<string, string>>>;
+/** One name in other languages. */
+export type Names = Partial<Record<OtherLanguage, string>>;
+
 export type RecordStatus = 'ACTIVE' | 'INACTIVE';
 /** An uploaded image. Its address is the API address followed by path. */
 export interface ImageRef { id: string; path: string }
@@ -72,7 +87,7 @@ export interface DealerDetail extends DealerSummary {
 }
 export interface Gift {
   id: string; code: string; name: string; description: string | null; category: string | null; sku: string | null;
-  externalReference: string | null; status: RecordStatus; image: ImageRef | null;
+  externalReference: string | null; status: RecordStatus; image: ImageRef | null; translations: Translations;
 }
 
 export type CampaignStatus = 'DRAFT' | 'SCHEDULED' | 'ACTIVE' | 'PAUSED' | 'COMPLETED' | 'ARCHIVED';
@@ -92,7 +107,7 @@ export interface CampaignSummary { id: string; code: string; name: string; statu
 export interface CampaignDealerView { id: string; code: string; name: string; status: RecordStatus; giftCount: number }
 export interface CampaignDetail extends Omit<CampaignSummary, 'dealerCount'> {
   description: string | null; termsAndConditions: string | null; registrationFields: RegistrationField[];
-  reservationDays: number | null; winningStrategy: WinningStrategy; dealers: CampaignDealerView[];
+  reservationDays: number | null; winningStrategy: WinningStrategy; dealers: CampaignDealerView[]; translations: Translations;
 }
 export interface WheelGift {
   giftId: string; code: string; name: string; image: ImageRef | null;
@@ -108,7 +123,7 @@ export const DEFAULT_THEME: Theme = {
 };
 export interface BrandingValues {
   companyLogo: ImageRef | null; campaignLogo: ImageRef | null; banner: ImageRef | null;
-  theme: Partial<Theme>; welcomeMessage: string | null; instructions: string | null;
+  theme: Partial<Theme>; welcomeMessage: string | null; instructions: string | null; translations: Translations;
 }
 export type FullBranding = BrandingValues & { theme: Theme };
 /** own is what was set here, fallback is what applies where it is empty, and effective is the two together. */
@@ -142,18 +157,19 @@ export interface Collection {
 }
 
 /** One part of the customer's wheel. Quantities are not shown to customers. */
-export interface WheelSlice { name: string; image: ImageRef | null; inStock: boolean }
+export interface WheelSlice { name: string; names: Names; image: ImageRef | null; inStock: boolean }
 /** What anyone may see at a campaign's address for one dealer. */
 export interface PlayPage {
   state: 'OPEN' | 'UPCOMING' | 'PAUSED' | 'ENDED';
-  campaign: { code: string; name: string; description: string | null; startsAt: string; endsAt: string; termsAndConditions: string | null; registrationFields: RegistrationField[] };
+  campaign: { code: string; name: string; description: string | null; startsAt: string; endsAt: string; termsAndConditions: string | null; registrationFields: RegistrationField[]; translations: Translations };
   dealer: { code: string; name: string; city: string | null };
   branding: FullBranding;
-  texts: { consent: string; privacy: string };
+  texts: { consent: string; privacy: string; translations: Record<OtherLanguage, { consent: string; privacy: string }> };
   wheel: WheelSlice[];
 }
 export interface WinResult {
-  gift: string; image: ImageRef | null; reference: string; campaign: string; dealer: string; wonAt: string; collectBy: string | null; status: CollectionStatus;
+  /** As recorded when it was won. names is empty if the gift has been renamed since. */
+  gift: string; names: Names; image: ImageRef | null; reference: string; campaign: string; dealer: string; wonAt: string; collectBy: string | null; status: CollectionStatus;
 }
 /** Where the customer with a verified number has got to. */
 export interface PlayState { campaignCode: string; dealerCode: string; step: 'REGISTER' | 'SPIN' | 'DONE'; name: string | null; result: WinResult | null }
@@ -225,7 +241,7 @@ export const SETTING_SECTIONS = {
   whatsapp: ['CEOITBOX_API_KEY', 'CEOITBOX_PHONE_ID', 'CEOITBOX_TEMPLATE', 'CEOITBOX_LANGUAGE'],
   google: ['FIREBASE_PROJECT_ID', 'FIREBASE_WEB_API_KEY', 'FIREBASE_AUTH_DOMAIN'],
   salesforce: ['SALESFORCE_LOGIN_URL', 'SALESFORCE_CLIENT_ID', 'SALESFORCE_CLIENT_SECRET', 'SALESFORCE_API_VERSION', 'LEAD_WAIT_MINUTES'],
-  texts: ['CONSENT_TEXT', 'PRIVACY_TEXT'],
+  texts: ['CONSENT_TEXT', 'PRIVACY_TEXT', 'CONSENT_TEXT_TA', 'PRIVACY_TEXT_TA', 'CONSENT_TEXT_ML', 'PRIVACY_TEXT_ML', 'CONSENT_TEXT_KN', 'PRIVACY_TEXT_KN', 'CONSENT_TEXT_TE', 'PRIVACY_TEXT_TE'],
 } as const;
 export type SettingSection = keyof typeof SETTING_SECTIONS;
 export type SettingName = (typeof SETTING_SECTIONS)[SettingSection][number];
@@ -247,3 +263,22 @@ export interface SettingsView {
 }
 export const DEFAULT_CONSENT = 'I accept the terms and conditions, and that ARS Green Steel may contact me about my enquiry.';
 export const DEFAULT_PRIVACY = "ARS Green Steel uses your name, mobile number and answers to run this campaign, to hold your gift, and to contact you about your enquiry. The dealer's staff can see your name, mobile number and some of your answers.";
+/** The two standard texts above. Used only while the English text is the standard one, so that nobody agrees to something else than it says. */
+export const STANDARD_TEXTS: Record<OtherLanguage, { consent: string; privacy: string }> = {
+  ta: {
+    consent: 'விதிமுறைகளையும் நிபந்தனைகளையும் ஏற்கிறேன். எனது விசாரணை தொடர்பாக ARS Green Steel என்னைத் தொடர்புகொள்ளலாம் என்பதற்கும் சம்மதிக்கிறேன்.',
+    privacy: 'இந்தத் திட்டத்தை நடத்தவும், உங்கள் பரிசை ஒதுக்கி வைக்கவும், உங்கள் விசாரணை தொடர்பாக உங்களைத் தொடர்புகொள்ளவும் உங்கள் பெயர், மொபைல் எண் மற்றும் பதில்களை ARS Green Steel பயன்படுத்துகிறது. டீலரின் பணியாளர்கள் உங்கள் பெயர், மொபைல் எண் மற்றும் உங்கள் பதில்களில் சிலவற்றைப் பார்க்க முடியும்.',
+  },
+  ml: {
+    consent: 'നിബന്ധനകളും വ്യവസ്ഥകളും ഞാൻ അംഗീകരിക്കുന്നു. എന്റെ അന്വേഷണവുമായി ബന്ധപ്പെട്ട് ARS Green Steel എന്നെ ബന്ധപ്പെടുന്നതിനും ഞാൻ സമ്മതിക്കുന്നു.',
+    privacy: 'ഈ ക്യാമ്പെയ്ൻ നടത്താനും നിങ്ങളുടെ സമ്മാനം മാറ്റിവയ്ക്കാനും നിങ്ങളുടെ അന്വേഷണവുമായി ബന്ധപ്പെട്ട് നിങ്ങളെ ബന്ധപ്പെടാനും ARS Green Steel നിങ്ങളുടെ പേര്, മൊബൈൽ നമ്പർ, ഉത്തരങ്ങൾ എന്നിവ ഉപയോഗിക്കുന്നു. ഡീലറുടെ ജീവനക്കാർക്ക് നിങ്ങളുടെ പേരും മൊബൈൽ നമ്പറും ചില ഉത്തരങ്ങളും കാണാൻ കഴിയും.',
+  },
+  kn: {
+    consent: 'ನಾನು ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳನ್ನು ಒಪ್ಪುತ್ತೇನೆ. ನನ್ನ ವಿಚಾರಣೆಗೆ ಸಂಬಂಧಿಸಿದಂತೆ ARS Green Steel ನನ್ನನ್ನು ಸಂಪರ್ಕಿಸಬಹುದು ಎಂಬುದಕ್ಕೂ ಒಪ್ಪುತ್ತೇನೆ.',
+    privacy: 'ಈ ಅಭಿಯಾನವನ್ನು ನಡೆಸಲು, ನಿಮ್ಮ ಬಹುಮಾನವನ್ನು ಕಾಯ್ದಿರಿಸಲು ಮತ್ತು ನಿಮ್ಮ ವಿಚಾರಣೆಗೆ ಸಂಬಂಧಿಸಿದಂತೆ ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಲು ARS Green Steel ನಿಮ್ಮ ಹೆಸರು, ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು ಉತ್ತರಗಳನ್ನು ಬಳಸುತ್ತದೆ. ಡೀಲರ್‌ನ ಸಿಬ್ಬಂದಿ ನಿಮ್ಮ ಹೆಸರು, ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು ನಿಮ್ಮ ಕೆಲವು ಉತ್ತರಗಳನ್ನು ನೋಡಬಹುದು.',
+  },
+  te: {
+    consent: 'నేను నిబంధనలు మరియు షరతులను అంగీకరిస్తున్నాను. నా విచారణ గురించి ARS Green Steel నన్ను సంప్రదించవచ్చని కూడా అంగీకరిస్తున్నాను.',
+    privacy: 'ఈ కార్యక్రమాన్ని నిర్వహించడానికి, మీ బహుమతిని మీ కోసం ఉంచడానికి మరియు మీ విచారణ గురించి మిమ్మల్ని సంప్రదించడానికి ARS Green Steel మీ పేరు, మొబైల్ నంబర్ మరియు సమాధానాలను ఉపయోగిస్తుంది. డీలర్ సిబ్బంది మీ పేరు, మొబైల్ నంబర్ మరియు మీ సమాధానాలలో కొన్నింటిని చూడగలరు.',
+  },
+};

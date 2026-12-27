@@ -70,10 +70,45 @@ test('winner: equal or weighted chances, and never a gift without stock', () => 
 
 // ---------- The public page ----------
 
+test('languages: the page, the wheel and the result carry the translations that staff typed', async () => {
+  const c = await setup([1], [{ key: 'kind', label: 'You are', type: 'choice', required: true, options: ['Builder', 'Owner'] }]);
+  const giftId = c.gifts[0]!;
+  const details = { name: 'Big Day', startsAt: new Date(Date.now() - DAY).toISOString(), endsAt: new Date(Date.now() + DAY).toISOString(), termsAndConditions: 'Terms', registrationFields: [{ key: 'kind', label: 'You are', type: 'choice', required: true, options: ['Builder', 'Owner'] }] };
+  const { startsAt } = await db.campaign.findUniqueOrThrow({ where: { id: c.id } });
+  const saveCampaign = (more: object) => t.call('PUT', `/admin/campaigns/${c.id}`, boss, { ...details, startsAt: startsAt.toISOString(), ...more });
+  const translations = { ta: { name: 'பெரிய நாள்', 'choices.kind': 'கட்டுநர்\nஉரிமையாளர்' } };
+  assert.deepEqual((await ok(saveCampaign({ translations }))).translations, translations);
+  // Left out, as by an older page: they stay.
+  assert.deepEqual((await ok(saveCampaign({}))).translations, translations);
+  assert.equal((await saveCampaign({ translations: { ta: { 'choices.kind': 'ஒன்று' } } })).status, 422);
+  await ok(t.call('PUT', `/admin/gifts/${giftId}`, boss, { name: 'Gift 0', translations: { ta: { name: 'பரிசு' }, te: { name: 'బహుమతి' } } }));
+  // Each translation comes from the same place as its English text.
+  await ok(t.call('PUT', '/admin/branding/default', boss, { welcomeMessage: 'Hello', instructions: 'Default way', translations: { ta: { welcomeMessage: 'வணக்கம்', instructions: 'வழி' } } }));
+  await ok(t.call('PUT', `/admin/branding/campaigns/${c.id}`, boss, { welcomeMessage: 'Own hello' }));
+  const page = await ok(t.call('GET', `/play/campaigns/${c.code}/D-A`));
+  assert.deepEqual(page.campaign.translations, translations);
+  assert.deepEqual([page.branding.welcomeMessage, page.branding.translations.ta], ['Own hello', { instructions: 'வழி' }]);
+  assert.deepEqual(page.wheel[0].names, { ta: 'பரிசு', te: 'బహుమతి' });
+  await ok(t.call('PUT', '/admin/branding/default', boss, {}));
+
+  const cookie = await verified(c);
+  // Only the English choices are accepted and stored.
+  assert.equal((await register(cookie, { kind: 'கட்டுநர்' })).status, 422);
+  await ok(register(cookie, { kind: 'Builder' }));
+  const { result } = await ok(spin(cookie));
+  assert.deepEqual([result.gift, result.names], ['Gift 0', { ta: 'பரிசு', te: 'బహుమతి' }]);
+  // Renamed since: the recorded name counts, and the new translations may mean something else.
+  await ok(t.call('PUT', `/admin/gifts/${giftId}`, boss, { name: 'Other gift' }));
+  const later = (await ok(me(cookie))).result;
+  assert.deepEqual([later.gift, later.names], ['Gift 0', {}]);
+  await db.campaignGift.updateMany({ where: { campaignId: c.id }, data: { displayName: 'Special' } });
+  assert.deepEqual((await ok(t.call('GET', `/play/campaigns/${c.code}/D-A`))).wheel[0].names, {});
+});
+
 test('page: every gift is shown, also without stock, but no quantities or stock IDs', async () => {
   const c = await setup([5, 0, 2]);
   const page = await ok(t.call('GET', `/play/campaigns/${c.code.toLowerCase()}/d-a`));
-  assert.deepEqual(page.wheel, [{ name: 'Gift 0', image: null, inStock: true }, { name: 'Gift 1', image: null, inStock: false }, { name: 'Gift 2', image: null, inStock: true }]);
+  assert.deepEqual(page.wheel, [{ name: 'Gift 0', names: {}, image: null, inStock: true }, { name: 'Gift 1', names: {}, image: null, inStock: false }, { name: 'Gift 2', names: {}, image: null, inStock: true }]);
   assert.equal(page.state, 'OPEN');
   assert.ok(!/inventory|available|weight/i.test(JSON.stringify(page)));
 });

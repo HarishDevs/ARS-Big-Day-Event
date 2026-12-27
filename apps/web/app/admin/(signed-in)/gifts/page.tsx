@@ -6,6 +6,7 @@ import { DeleteDialog, useMayDelete, type Doomed } from '@/components/delete-dia
 import { Dialog, ImagePicker, Input, StatusSelect, Toast, useForm } from '@/components/form';
 import { ACTIVE_OPTIONS, Badge, Filter, Results, Search, useList } from '@/components/list';
 import { Icon } from '@/components/icon';
+import { TranslationFields } from '@/components/translations';
 import { api, imageUrl } from '@/lib/api';
 import { useAdmin } from '../layout';
 
@@ -45,8 +46,9 @@ const PICTURES = Object.fromEntries(Object.entries({ Chocolate: 'gifts/chocolate
 function GiftDialog({ gift, onClose, onSaved }: { gift: Gift | null; onClose: () => void; onSaved: (message: string) => void }) {
   const form = useForm();
   const [image, setImage] = useState(gift?.image ?? null);
+  const [translations, setTranslations] = useState(gift?.translations ?? {});
   function submit(data: FormData) {
-    const body = form.check(gift ? giftUpdateSchema : giftCreateSchema, { ...Object.fromEntries(data), imageId: image?.id ?? null });
+    const body = form.check(gift ? giftUpdateSchema : giftCreateSchema, { ...Object.fromEntries(data), imageId: image?.id ?? null, translations });
     if (body) void form.run(async () => {
       await api(gift ? `/admin/gifts/${gift.id}` : '/admin/gifts', { method: gift ? 'PUT' : 'POST', body });
       onSaved(gift ? 'Gift updated.' : 'Gift added.');
@@ -63,6 +65,7 @@ function GiftDialog({ gift, onClose, onSaved }: { gift: Gift | null; onClose: ()
           <Input form={form} name="sku" label="SKU (optional)" defaultValue={gift?.sku ?? ''} maxLength={80} />
           <Input form={form} name="externalReference" label="Other reference (optional)" defaultValue={gift?.externalReference ?? ''} maxLength={120} />
         </div>
+        <TranslationFields form={form} value={translations} onChange={setTranslations} fields={[{ key: 'name', label: 'Gift name', max: 120 }]} />
         <StatusSelect value={gift?.status ?? 'ACTIVE'} />
     </Dialog>
   );

@@ -1,4 +1,4 @@
-import { ROLES, type RoleCode, SALESFORCE_SOURCES, type SalesforceSource } from '@bigday/shared-types';
+import { LANGUAGES, OTHER_LANGUAGES, ROLES, type RoleCode, SALESFORCE_SOURCES, type SalesforceSource } from '@bigday/shared-types';
 import { z } from 'zod';
 
 // Zod tries out eval to work faster. The website's security policy forbids it, and Firefox then reports an error on every page.
@@ -68,6 +68,22 @@ const statusSchema = z.enum(['ACTIVE', 'INACTIVE']).default('ACTIVE');
 const imageId = z.uuid().nullable().default(null);
 const nameSchema = (max: number) => z.string().trim().min(2, 'Enter a name.').max(max);
 
+/** Leave translations out of a request to keep those that are saved. */
+const translations = z.partialRecord(z.enum(OTHER_LANGUAGES), z.record(z.string().max(60), z.string().trim())).optional()
+  .transform(all => all && Object.fromEntries(Object.entries(all).map(([l, texts]) => [l, Object.fromEntries(Object.entries(texts ?? {}).filter(([, text]) => text))]).filter(([, texts]) => Object.keys(texts!).length)) as Partial<Record<(typeof OTHER_LANGUAGES)[number], Record<string, string>>>);
+type Translatable = Record<string, { label: string; english: string | null; max: number; /** The number of lines it must have. */ lines?: number }>;
+function checkTranslations(all: z.output<typeof translations>, fields: Translatable, ctx: z.RefinementCtx): void {
+  for (const language of OTHER_LANGUAGES) for (const [key, text] of Object.entries(all?.[language] ?? {})) {
+    const fail = (message: string) => ctx.addIssue({ code: 'custom', path: ['translations'], message: `${LANGUAGES[language].name}: ${message}` });
+    const field = Object.hasOwn(fields, key) ? fields[key]! : null;
+    if (!field) fail('one of these texts does not belong here.');
+    else if (!field.english) fail(`fill in the English text for "${field.label}" too, or leave the translation empty.`);
+    else if (text.length > field.max) fail(`use at most ${field.max} characters for "${field.label}".`);
+    else if (field.lines && linesOf(text).length !== field.lines) fail(`give "${field.label}" exactly ${field.lines} choices, one per line and in the same order.`);
+  }
+}
+export const linesOf = (text: string): string[] => text.split('\n').map(line => line.trim()).filter(Boolean);
+
 const dealerFields = {
   name: nameSchema(160), address: optionalText(500), city: optionalText(100), state: optionalText(100), contactPerson: optionalText(120),
   mobile: z.preprocess(v => v || null, mobileSchema.nullable()), email: userFields.email, status: statusSchema,
@@ -78,10 +94,11 @@ export const dealerCreateSchema = z.object({ code: codeSchema, ...dealerFields }
 
 const giftFields = {
   name: nameSchema(120), description: optionalText(500), category: optionalText(80), sku: optionalText(80), externalReference: optionalText(120),
-  imageId, status: statusSchema,
+  imageId, status: statusSchema, translations,
 };
-export const giftUpdateSchema = z.object(giftFields);
-export const giftCreateSchema = z.object({ code: codeSchema, ...giftFields });
+const checkGift = (g: { name: string; translations?: z.output<typeof translations> }, ctx: z.RefinementCtx) => checkTranslations(g.translations, { name: { label: 'Gift name', english: g.name, max: 120 } }, ctx);
+export const giftUpdateSchema = z.object(giftFields).superRefine(checkGift);
+export const giftCreateSchema = z.object({ code: codeSchema, ...giftFields }).superRefine(checkGift);
 
 export const registrationFieldsSchema = z.array(z.object({
   key: z.string().regex(/^[a-z][a-zA-Z0-9]{1,39}$/, 'This question needs a different name.'),
@@ -102,13 +119,21 @@ const campaignFields = z.object({
   name: nameSchema(160), description: optionalText(5000), startsAt: dateTime, endsAt: dateTime,
   termsAndConditions: optionalText(20_000), registrationFields: registrationFieldsSchema.default([]),
   reservationDays: z.number().int().min(1, 'Use at least 1 day.').max(365, 'Use at most 365 days.').nullable().default(null),
-  winningStrategy: z.enum(['UNIFORM_ELIGIBLE', 'WEIGHTED']).default('UNIFORM_ELIGIBLE'),
+  winningStrategy: z.enum(['UNIFORM_ELIGIBLE', 'WEIGHTED']).default('UNIFORM_ELIGIBLE'), translations,
 });
-const endsAfterStart = (c: { startsAt: Date; endsAt: Date }, ctx: z.RefinementCtx) => {
+const checkCampaign = (c: z.output<typeof campaignFields>, ctx: z.RefinementCtx) => {
   if (c.endsAt <= c.startsAt) ctx.addIssue({ code: 'custom', path: ['endsAt'], message: 'The end must be after the start.' });
+  checkTranslations(c.translations, {
+    name: { label: 'Campaign name', english: c.name, max: 160 }, description: { label: 'Description', english: c.description, max: 5000 },
+    termsAndConditions: { label: 'Terms and conditions', english: c.termsAndConditions, max: 20_000 },
+    ...Object.fromEntries(c.registrationFields.flatMap(f => [
+      [`question.${f.key}`, { label: f.label, english: f.label, max: 80 }],
+      ...(f.type === 'choice' ? [[`choices.${f.key}`, { label: f.label, english: f.label, max: 3000, lines: f.options.length }]] : []),
+    ])),
+  }, ctx);
 };
-export const campaignUpdateSchema = campaignFields.superRefine(endsAfterStart);
-export const campaignCreateSchema = campaignFields.extend({ code: codeSchema }).superRefine(endsAfterStart);
+export const campaignUpdateSchema = campaignFields.superRefine(checkCampaign);
+export const campaignCreateSchema = campaignFields.extend({ code: codeSchema }).superRefine(checkCampaign);
 export const campaignStatusSchema = z.object({ status: z.enum(['DRAFT', 'SCHEDULED', 'ACTIVE', 'PAUSED', 'COMPLETED', 'ARCHIVED']) });
 export const campaignDealersSchema = z.object({ dealerIds: z.array(z.uuid()).max(500).transform(v => [...new Set(v)]) });
 
@@ -131,10 +156,12 @@ export const themeSchema = z.object({
 });
 export const brandingSchema = z.object({
   companyLogoId: imageId, campaignLogoId: imageId, bannerId: imageId, theme: themeSchema.default({}),
-  welcomeMessage: optionalText(500), instructions: optionalText(5000), 
+  welcomeMessage: optionalText(500), instructions: optionalText(5000), translations,
   /** Left out: the campaign's terms stay as they are. */
   termsAndConditions: z.string().trim().max(20_000, 'Use at most 20000 characters.').nullable().transform(v => v || null).optional(),
-});
+}).superRefine((b, ctx) => checkTranslations(b.translations, {
+  welcomeMessage: { label: 'Welcome message', english: b.welcomeMessage, max: 500 }, instructions: { label: 'How to take part', english: b.instructions, max: 5000 },
+}, ctx));
 
 const quantity = z.number('Enter a whole number.').int('Enter a whole number.').max(100_000, 'Use at most 100000.');
 const stockTarget = {

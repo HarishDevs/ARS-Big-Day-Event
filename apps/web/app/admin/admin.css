@@ -245,6 +245,12 @@ details > summary { cursor: pointer; color: var(--blue); font-weight: 700; paddi
 }
 
 /* Posters */
+.translations details + details { border-top: 1px solid var(--edge); }
+.translations summary { padding-block: 10px; font-weight: 700; cursor: pointer; }
+.translations summary small { margin-left: 10px; font-weight: 400; color: var(--muted); }
+.translations .stack { padding: 4px 0 16px; }
+.poster:not(:lang(en)) :is(.call, h2) { letter-spacing: 0; line-height: 1.35; }
+.poster:not(:lang(en)) .call { font-size: 1.35rem; }
 .posters { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 20px; }
 .poster { background: #fff; border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--lift); overflow: hidden; display: grid; gap: 10px; justify-items: center; align-content: start; text-align: center; overflow-wrap: anywhere; padding-bottom: 18px; }
 .poster > :not(.poster-top) { margin-inline: 18px; }
@@ -268,6 +274,7 @@ details > summary { cursor: pointer; color: var(--blue); font-weight: 700; paddi
   .poster-top { gap: 4mm; padding: 0 14mm; }
   .poster .logo { width: 52mm; padding: 8mm 7mm 4mm; border-radius: 0 0 6mm 6mm; }
   .poster .call { font-size: 44pt; margin-top: 3mm; }
+  .poster:not(:lang(en)) .call { font-size: 30pt; }
   .poster h2 { font-size: 24pt; }
   .poster-gifts { width: 145mm; margin-bottom: -8mm; }
   .poster .qr { max-width: 96mm; margin-top: 2mm; }

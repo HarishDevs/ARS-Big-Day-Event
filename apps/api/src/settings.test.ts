@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
-import { DEFAULT_CONSENT, SETTING_SECTIONS } from '@bigday/shared-types';
+import { DEFAULT_CONSENT, SETTING_SECTIONS, STANDARD_TEXTS } from '@bigday/shared-types';
 import { loadConfig } from './common/config.js';
 import { CryptoService } from './common/crypto.service.js';
 import type { DatabaseService } from './database/database.module.js';
@@ -92,6 +92,13 @@ test('limits and texts apply to the next request', async () => {
   await ok(save('texts', { CONSENT_TEXT: 'நான் ஒப்புக்கொள்கிறேன்', PRIVACY_TEXT: '' }));
   const { texts } = await ok(t.call('GET', '/play/campaigns/TEXT/TD'));
   assert.equal(texts.consent, 'நான் ஒப்புக்கொள்கிறேன்'); assert.match(texts.privacy, /dealer's staff can see/);
+  // The English text says something else now, so the standard translations no longer belong to it.
+  assert.equal(texts.translations.ta.consent, 'நான் ஒப்புக்கொள்கிறேன்'); assert.equal(texts.translations.te.privacy, STANDARD_TEXTS.te.privacy);
+  await ok(save('texts', { CONSENT_TEXT: 'I agree', CONSENT_TEXT_KN: 'ಒಪ್ಪುತ್ತೇನೆ' }));
+  const other = (await ok(t.call('GET', '/play/campaigns/TEXT/TD'))).texts.translations;
+  assert.deepEqual([other.kn.consent, other.ml.consent], ['ಒಪ್ಪುತ್ತೇನೆ', 'I agree']);
+  await ok(save('texts', { CONSENT_TEXT: '', CONSENT_TEXT_KN: '' }));
+  assert.equal((await ok(t.call('GET', '/play/campaigns/TEXT/TD'))).texts.translations.kn.consent, STANDARD_TEXTS.kn.consent);
   // Emptied: the standard text is back.
   assert.equal((await ok(save('texts', { CONSENT_TEXT: '' }))).values.CONSENT_TEXT, DEFAULT_CONSENT);
 });

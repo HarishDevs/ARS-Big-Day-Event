@@ -64,6 +64,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `apps/web/app/c/[campaign]/[dealer]/` | Customer page, one file per step, `journey.tsx` the three steps, `honours.tsx` ribbon, laurels, crown and rays, and `play.css` |
 | `apps/web/app/admin/` | Admin screens and `admin.css` |
 | `apps/web/components/` | `icon.tsx` all icons, `phone-box.tsx` the +91 number box. Shared form, list, dealer picker, daily chart and the wheel (`wheel-preview.tsx`), used by customers and admins |
+| `apps/web/lib/words/`, `translate.ts`, `language.tsx` | The four translations of the customer pages, looking a text up, and the choice of language |
 | `apps/web/lib/` | API calls, Firebase sign-in, India-time dates, picture shrinking, wheel sounds |
 | `scripts/` | `release.mjs` builds the package, `live-branches.mjs` puts it on the branch `live` that GoDaddy pulls, `smoke.mjs` checks a live site |
 | `infrastructure/cpanel/` | `bigday-sms.php`, the SMS relay for cPanel, and an example of its settings. `release.mjs` fills them in |
@@ -101,6 +102,9 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - When an entry changes in a way Salesforce should know, call `sendAgain` in the same transaction. Never call Salesforce during a customer's request.
 - Salesforce field names are settings. Never write them into the sending code. The client secret is saved under Settings, encrypted, or comes from the hosting page (D33).
 - Design (D34): colours, corners and fonts are tokens in `globals.css`; use them, not new values. `.scene` is the plant with steel, `.plate` the white logo plate that hangs from the top edge, `.card` a white panel on the scene. On the customer page, text on a Branding colour uses its `--on-` colour, so any brand colour stays readable. Gold belongs to the result screen, `--electric` to text and light on navy. Kaushan Script is only for the congratulations line. Capitals only for the line "ARS Green Steel" above the campaign name.
+- Customer texts go through `t` (fixed text), `say` (a message from the server or a form) or `typed` and `nameOf` (typed by staff). Texts are found by their English words, so changing an English text means changing it in all four files of `lib/words/`; numbers in messages stand as `{n}`. `tests/words.test.mjs` fails if one is missing, also for a new message of the API to customers.
+- Translations typed by staff are in the column `translations` of `campaigns`, `gift_master` and `branding_settings`. Left out of a request, the saved ones stay. A translation must come from the same row as its English text. Never store or send to Salesforce what was shown in another language.
+- Letters of Indian scripts can be several characters: cut text with `Intl.Segmenter`, never by length, and use no letter-spacing on them.
 - Icons: add to `icon.tsx` as `[line, tone]`, drawn on 24 by 24. They are always decoration: the button has its own words or label. Never add an icon library or a picture from elsewhere.
 - The result screen shows only what the server returned. No celebration for a cancelled or expired gift.
 - The admin menu is one list: a popover below 860px, in place above it. Add a page to `GROUPS` in the signed-in layout.

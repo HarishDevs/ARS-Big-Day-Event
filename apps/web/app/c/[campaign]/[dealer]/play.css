@@ -30,6 +30,21 @@
 .badge-logo { height: 46px; width: auto; max-width: 34vw; object-fit: contain; margin-top: 14px; padding: 5px 9px; background: #fff; border-radius: 10px; }
 .play:not(.start) .mark { display: none; }
 
+/* The choice of language: above the campaign name at first, then below each step. */
+.languages { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
+.play > .languages { margin: 28px auto 0; }
+.languages button { min-height: 44px; min-width: 44px; padding: 4px 10px; border: 1px solid transparent; border-radius: 99px; background: none; color: #dbe9fb; font: inherit; font-size: .98rem; line-height: 1.5; cursor: pointer; text-shadow: 0 1px 8px #020c26; }
+.languages button:hover { border-color: #6f9fdc; }
+/* All five in one row on a phone. */
+@media (max-width: 480px) { .languages { gap: 0; margin-inline: -8px; } .languages button { padding-inline: 7px; font-size: .88rem; } }
+.languages [aria-pressed=true] { background: #04173fcc; border-color: var(--electric); color: #fff; font-weight: 700; }
+/* Indian scripts have signs above and below the line, and their letters must not be moved closer together. */
+.play:not(:lang(en)) :is(h1, h2, .gift, .ribbon, .button, .journey span) { letter-spacing: 0; line-height: 1.4; }
+.play:not(:lang(en)) .intro h1 { font-size: clamp(1.8rem, 8vw, 3.2rem); line-height: 1.3; }
+/* The handwriting has no such letters. */
+.play:not(:lang(en)) .cheer h1 { font: 700 clamp(1.5rem, 6.4vw, 2.8rem)/1.4 var(--heading); }
+.play:not(:lang(en)) .ribbon { font-size: 1.05rem; }
+
 /* 1. Campaign */
 .intro { display: grid; justify-items: center; gap: 8px; padding: 26px 0 30px; text-align: center; }
 .house { display: flex; align-items: center; gap: 14px; font-size: .92rem; letter-spacing: .28em; text-transform: uppercase; color: #dbe9fb; }

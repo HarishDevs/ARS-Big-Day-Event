@@ -1,8 +1,9 @@
 'use client';
-import type { CampaignDetail, RegistrationField } from '@bigday/shared-types';
+import type { CampaignDetail, RegistrationField, Translations } from '@bigday/shared-types';
 import { campaignCreateSchema, campaignUpdateSchema } from '@bigday/validation';
 import { useState, type FormEvent } from 'react';
 import { Input, useForm } from '@/components/form';
+import { TranslationFields, type Translatable } from '@/components/translations';
 import { api } from '@/lib/api';
 import { fromInput, toInput } from '@/lib/dates';
 
@@ -24,25 +25,48 @@ function withKeys(questions: Question[]): RegistrationField[] {
   });
 }
 
+/** On this page a question is known by its place in the list as #1, because a new one gets its key when it is saved. */
+const rename = (all: Translations, names: [from: string, to: string][]): Translations => Object.fromEntries(Object.entries(all).map(([l, texts]) => [l, Object.fromEntries(Object.entries(texts).flatMap(([field, text]) => {
+  const [kind, question] = field.split('.');
+  if (!question) return [[field, text]];
+  // The translations of a question that was removed go with it.
+  const to = names.find(([from]) => from === question)?.[1];
+  return to === undefined ? [] : [[`${kind}.${to}`, text]];
+}))]));
+const opened = (campaign: CampaignDetail | null) => rename(campaign?.translations ?? {}, (campaign?.registrationFields ?? []).map((q, id) => [q.key, `#${id}`]));
+
 export function CampaignForm({ campaign, disabled = false, onSaved }: { campaign: CampaignDetail | null; disabled?: boolean; onSaved: (campaign: CampaignDetail) => void }) {
   const form = useForm();
   const [questions, setQuestions] = useState<Question[]>(() => (campaign?.registrationFields ?? []).map((q, id) => ({ ...q, id, options: q.options.join('\n') })));
+  const [translations, setTranslations] = useState(() => opened(campaign));
   const change = (id: number, part: Partial<Question>) => setQuestions(all => all.map(q => (q.id === id ? { ...q, ...part } : q)));
   const started = campaign?.status === 'ACTIVE' || campaign?.status === 'PAUSED';
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
+    const fields = withKeys(questions);
+    // Lists that were changed to another kind of question have no choices any more.
+    const kept = rename(translations, questions.map((q, i) => [`#${q.id}`, fields[i]!.key]));
+    for (const texts of Object.values(kept)) for (const f of fields) if (f.type !== 'choice') delete texts[`choices.${f.key}`];
     const body = form.check(campaign ? campaignUpdateSchema : campaignCreateSchema, {
       ...data, startsAt: started ? campaign.startsAt : fromInput(data.startsAt ?? ''), endsAt: fromInput(data.endsAt ?? ''),
-      reservationDays: data.reservationDays ? Number(data.reservationDays) : null, registrationFields: withKeys(questions),
+      reservationDays: data.reservationDays ? Number(data.reservationDays) : null, registrationFields: fields, translations: kept,
     });
     if (body) void form.run(async () => {
       const saved = await api<CampaignDetail>(campaign ? `/admin/campaigns/${campaign.id}` : '/admin/campaigns', { method: campaign ? 'PUT' : 'POST', body });
       setQuestions(saved.registrationFields.map((q, id) => ({ ...q, id, options: q.options.join('\n') })));
+      setTranslations(opened(saved));
       onSaved(saved);
     });
   }
+  const translatable: Translatable[] = [
+    { key: 'name', label: 'Campaign name', max: 160 }, { key: 'description', label: 'Description', max: 5000, long: true }, { key: 'termsAndConditions', label: 'Terms and conditions', max: 20000, long: true },
+    ...questions.filter(q => q.label.trim()).flatMap(q => [
+      { key: `question.#${q.id}`, label: q.label, max: 80 },
+      ...(q.type === 'choice' ? [{ key: `choices.#${q.id}`, label: `Choices of "${q.label}"`, max: 3000, long: true, hint: `One per line, in this order: ${q.options.split('\n').map(o => o.trim()).filter(Boolean).join(', ')}` }] : []),
+    ]),
+  ];
   return (
     <form className="panel" onSubmit={submit} noValidate aria-label="Campaign details">
       <fieldset className="plain" disabled={disabled}>
@@ -81,6 +105,7 @@ export function CampaignForm({ campaign, disabled = false, onSaved }: { campaign
           {questions.length < 10 && <button type="button" className="link" onClick={() => setQuestions(all => [...all, { id: Math.max(-1, ...all.map(q => q.id)) + 1, key: '', label: '', type: 'text', required: false, options: '' }])}>Add a question</button>}
           <p className="error">{form.errors.registrationFields}</p>
         </fieldset>
+        <TranslationFields form={form} value={translations} onChange={setTranslations} fields={translatable} />
         <p className="error" role="alert">{form.failure}</p>
         {!disabled && <div className="dialog-actions"><button className="button" disabled={form.busy}>{form.busy ? 'Saving…' : campaign ? 'Save details' : 'Add campaign'}</button></div>}
       </fieldset>

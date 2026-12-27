@@ -10,7 +10,7 @@ Base path: `/api/v1`
 | POST | `/auth/otp/verify` | Check it: `verificationId`, `code`. Sets the customer cookie |
 | GET | `/auth/session` | The verified customer, number masked |
 | POST | `/auth/logout` | End the customer session |
-| GET | `/play/campaigns/:campaign/:dealer` | Campaign page by code: details, branding, wheel with in-stock flags, no quantities. Public |
+| GET | `/play/campaigns/:campaign/:dealer` | Campaign page by code: details, branding, wheel with in-stock flags, no quantities; the texts of staff in all languages. Public |
 | GET | `/play/me` | The verified customer's step (`REGISTER`, `SPIN`, `DONE`) and result. Customer cookie |
 | POST | `/play/register` | `name`, `consent` and one value per extra question. Customer cookie |
 | POST | `/play/spin` | No input. Returns the wheel, the winning part and the result. Customer cookie |
@@ -25,7 +25,7 @@ Base path: `/api/v1`
 | POST | `/admin/files` | Upload an image: the body is the file itself. Needs `gifts.manage` or `branding.manage` |
 | GET | `/files/:id` | Show an image. Public |
 | GET, POST | `/admin/gifts` | List and add. Needs `gifts.view`, `gifts.manage` |
-| PUT | `/admin/gifts/:id` | Replace. Needs `gifts.manage` |
+| PUT | `/admin/gifts/:id` | Replace. Needs `gifts.manage`. For gifts, campaigns and branding, `translations` that are left out stay as they were |
 | GET, POST | `/admin/campaigns` | List and add. Needs `campaigns.view`, `campaigns.manage` |
 | GET, PUT | `/admin/campaigns/:id` | Read and replace |
 | PUT | `/admin/campaigns/:id/status`, `/admin/campaigns/:id/dealers` | Change status; replace the dealer list |

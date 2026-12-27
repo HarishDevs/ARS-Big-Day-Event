@@ -41,6 +41,7 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D32 | 2026-12-26 | Super Admins may delete campaigns, dealers, gifts, users and single customers for good, with their entries, spins and stock history, after typing the name. The audit log is kept and cannot be deleted. Replaces the spec's rule never to delete transactional history. Nobody else can delete. |
 | D33 | 2026-12-26 | Super Admins do all configuration in the admin site, so that changes need no code. Changes the rule that connection details and the Salesforce secret stay in the server's settings. |
 | D34 | 2026-12-26 | The five customer screens follow the pictures the user supplied: ARS royal blue, dark navy, steel silver and electric blue, a plant and steel coils behind, a glowing wheel, and a result screen with a podium, copy button and screenshot reminder. All icons, pictures and browser icons are made for this project, with the user's logo as the source. Game rules, API and database stay as they are. Replaces the look of D30. |
+| D35 | 2026-12-27 | The customer pages and the printed QR posters work in English, Tamil, Malayalam, Kannada and Telugu. Customers choose at the top of the page. The admin site stays in English, and so does the SMS, because only the approved text may be sent. Staff can add translations of the campaign, its questions and terms, the gifts and the branding texts; where one is missing, customers see the English text. |
 
 ## Defaults awaiting confirmation
 
@@ -85,6 +86,9 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | P37 | Settings saved in the admin site come before those on the hosting page. Secrets are encrypted and never shown again. A changed relay or Salesforce address needs its secret again. The last way for a Super Admin to sign in cannot be switched off. `IGNORE_SAVED_SETTINGS=true` on the hosting page is the way back in | Safety of the accounts and of the site |
 | P38 | The scene and its navy are always ARS. Branding colours now mean: main colour the buttons, second colour the pointer, page background the panel with gifts and instructions, wheel colours the wheel, winner colour the box with the reference. The admin site has the same navy, a banner on the home page and white panels. A gift that was cancelled or not collected in time is shown without the celebration | The user's pictures cover the customer screens only |
 | P39 | The gift pictures are drawings, not photos of the real gifts. Eleven can be chosen when adding a gift; real photos can still be uploaded. Existing gifts keep their picture | No photos of the gifts were supplied |
+| P40 | A page opens in the language of the poster that was scanned, or else the one chosen before on that phone, or else the phone's own, or else English | The user asked for a choice, not for how the first one is made |
+| P41 | Answers to choice questions are stored and sent to Salesforce in English, whatever the customer saw. Dealer names, and a gift name given for one campaign only, are shown as typed | Reports must add up across languages |
+| P42 | Body text in the four languages uses the fonts of the phone. Only Tamil headings use a font from the site | Nothing extra to download; phones in India have these fonts |
 
 ## Old v3 page
 

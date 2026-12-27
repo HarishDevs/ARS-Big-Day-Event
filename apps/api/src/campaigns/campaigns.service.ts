@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { CAMPAIGN_NEXT, type CampaignDetail, type CampaignStatus, type CampaignSummary, type Page, type RegistrationField, type WheelGift } from '@bigday/shared-types';
+import { CAMPAIGN_NEXT, type CampaignDetail, type CampaignStatus, type CampaignSummary, type Page, type RegistrationField, type Translations, type WheelGift } from '@bigday/shared-types';
 import type { Campaign, Prisma } from '@bigday/database';
 import type { campaignCreateSchema, campaignUpdateSchema, wheelSchema } from '@bigday/validation';
 import type { Request } from 'express';
@@ -20,7 +20,7 @@ const conflict = (message: string, fields?: Record<string, string>) => new AppEr
 
 const auditView = (c: Campaign) => ({
   code: c.code, name: c.name, description: c.description, startsAt: c.startsAt.toISOString(), endsAt: c.endsAt.toISOString(), status: c.status,
-  winningStrategy: c.winningStrategy, reservationDays: c.reservationDays, registrationFields: c.registrationConfig ?? [], termsAndConditions: c.termsAndConditions,
+  winningStrategy: c.winningStrategy, reservationDays: c.reservationDays, registrationFields: c.registrationConfig ?? [], termsAndConditions: c.termsAndConditions, translations: c.translations ?? {},
 });
 const toData = ({ registrationFields, ...rest }: Update) => ({ ...rest, registrationConfig: registrationFields });
 
@@ -58,7 +58,7 @@ export class CampaignsService {
     return {
       id: c.id, code: c.code, name: c.name, status: c.status, startsAt: c.startsAt.toISOString(), endsAt: c.endsAt.toISOString(),
       description: c.description, termsAndConditions: c.termsAndConditions, registrationFields: (c.registrationConfig ?? []) as unknown as RegistrationField[],
-      reservationDays: c.reservationDays, winningStrategy: c.winningStrategy,
+      reservationDays: c.reservationDays, winningStrategy: c.winningStrategy, translations: (c.translations ?? {}) as Translations,
       dealers: c.dealers.map(d => ({ ...d.dealer, status: d.status, giftCount: d._count.gifts })),
     };
   }

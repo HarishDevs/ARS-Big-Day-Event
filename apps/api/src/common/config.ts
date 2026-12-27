@@ -73,6 +73,11 @@ const schema = z.object({
   // Texts on the customer's registration page.
   CONSENT_TEXT: text(500).default(DEFAULT_CONSENT),
   PRIVACY_TEXT: text(4000).default(DEFAULT_PRIVACY),
+  // In the other languages. Empty: the standard translation, or the English text above if that is not the standard one.
+  CONSENT_TEXT_TA: text(500).optional(), PRIVACY_TEXT_TA: text(4000).optional(),
+  CONSENT_TEXT_ML: text(500).optional(), PRIVACY_TEXT_ML: text(4000).optional(),
+  CONSENT_TEXT_KN: text(500).optional(), PRIVACY_TEXT_KN: text(4000).optional(),
+  CONSENT_TEXT_TE: text(500).optional(), PRIVACY_TEXT_TE: text(4000).optional(),
   // A way back in if saved settings lock everyone out: the settings saved in the admin site are then not used.
   IGNORE_SAVED_SETTINGS: z.stringbool().default(false),
   // The API prepares its database when it starts and sends waiting leads by itself. For hosts without a command line or cron.

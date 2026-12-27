@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { DEFAULT_THEME, type BrandingValues, type BrandingView, type Theme } from '@bigday/shared-types';
+import { DEFAULT_THEME, OTHER_LANGUAGES, type BrandingValues, type BrandingView, type Theme, type Translations } from '@bigday/shared-types';
 import type { BrandingSetting } from '@bigday/database';
 import type { brandingSchema } from '@bigday/validation';
 import type { Request } from 'express';
@@ -16,8 +16,15 @@ const DEFAULT = 'default';
 const values = (b: BrandingSetting | undefined): BrandingValues => ({
   companyLogo: imageRef(b?.companyLogoId), campaignLogo: imageRef(b?.campaignLogoId), banner: imageRef(b?.bannerId),
   theme: (b?.theme ?? {}) as Partial<Theme>, welcomeMessage: b?.welcomeMessage ?? null, instructions: b?.instructions ?? null,
+  translations: (b?.translations ?? {}) as Translations,
 });
-const auditView = (b: BrandingSetting) => ({ companyLogoId: b.companyLogoId, campaignLogoId: b.campaignLogoId, bannerId: b.bannerId, theme: b.theme, welcomeMessage: b.welcomeMessage, instructions: b.instructions });
+/** A translation always comes from the same place as the English text it belongs to. */
+function textsOf(own: BrandingValues, fallback: BrandingValues): Pick<BrandingValues, 'welcomeMessage' | 'instructions' | 'translations'> {
+  const from = { welcomeMessage: own.welcomeMessage ? own : fallback, instructions: own.instructions ? own : fallback };
+  const translations = Object.fromEntries(OTHER_LANGUAGES.map(l => [l, Object.fromEntries(Object.entries(from).flatMap(([field, b]) => { const text = b.translations[l]?.[field]; return text ? [[field, text]] : []; }))]));
+  return { welcomeMessage: from.welcomeMessage.welcomeMessage, instructions: from.instructions.instructions, translations };
+}
+const auditView = (b: BrandingSetting) => ({ companyLogoId: b.companyLogoId, campaignLogoId: b.campaignLogoId, bannerId: b.bannerId, theme: b.theme, welcomeMessage: b.welcomeMessage, instructions: b.instructions, translations: b.translations });
 
 @Injectable()
 export class BrandingService {
@@ -37,7 +44,7 @@ export class BrandingService {
       effective: {
         companyLogo: own.companyLogo ?? fallback.companyLogo, campaignLogo: own.campaignLogo ?? fallback.campaignLogo, banner: own.banner ?? fallback.banner,
         theme: { ...fallback.theme, ...own.theme },
-        welcomeMessage: own.welcomeMessage ?? fallback.welcomeMessage, instructions: own.instructions ?? fallback.instructions,
+        ...textsOf(own, fallback),
       },
     };
   }

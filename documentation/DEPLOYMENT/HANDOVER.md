@@ -14,6 +14,8 @@
 - [ ] It is known how the database is backed up and restored ([open question](BACKUP.md))
 - [ ] The smoke test passes on production
 - [ ] Campaign, dealers, gifts and stock entered, and the wheel looked at for every dealer
+- [ ] The Tamil, Malayalam, Kannada and Telugu texts read by people who speak them, above all the consent line and how details are used
+- [ ] Campaign, gifts and branding translated under "Other languages", or English accepted there
 - [ ] QR posters printed **from the live website**, and one scanned with a phone
 - [ ] Every coordinator has signed in once
 

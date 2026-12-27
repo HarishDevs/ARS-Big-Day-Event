@@ -3,6 +3,7 @@ import type { BrandingValues, BrandingView, CampaignSummary, ImageRef, Page, The
 import { brandingSchema } from '@bigday/validation';
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { ImagePicker, Input, Toast, useForm } from '@/components/form';
+import { TranslationFields } from '@/components/translations';
 import { BUTTON_RADIUS, readableOn, WheelPreview } from '@/components/wheel-preview';
 import { api, imageUrl, messageOf } from '@/lib/api';
 
@@ -58,7 +59,7 @@ function BrandingForm({ url, view, campaign, onSaved }: { url: string; view: Bra
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const data = Object.fromEntries(new FormData(event.currentTarget));
-    const body = form.check(brandingSchema, { ...data, theme: own.theme, companyLogoId: own.companyLogo?.id ?? null, campaignLogoId: own.campaignLogo?.id ?? null, bannerId: own.banner?.id ?? null });
+    const body = form.check(brandingSchema, { ...data, translations: own.translations, theme: own.theme, companyLogoId: own.companyLogo?.id ?? null, campaignLogoId: own.campaignLogo?.id ?? null, bannerId: own.banner?.id ?? null });
     if (body) void form.run(async () => { const saved = await api<BrandingView>(url, { method: 'PUT', body }); setOwn(saved.own); onSaved(saved); });
   }
   const image = (key: 'companyLogo' | 'campaignLogo' | 'banner', label: string, maxSide: number) =>
@@ -91,6 +92,9 @@ function BrandingForm({ url, view, campaign, onSaved }: { url: string; view: Bra
           <Input form={form} name="welcomeMessage" label="Welcome message" defaultValue={view.own.welcomeMessage ?? ''} maxLength={500} long />
           <Input form={form} name="instructions" label="How to take part" defaultValue={view.own.instructions ?? ''} maxLength={5000} long />
           {campaign && <Input form={form} name="termsAndConditions" label="Terms and conditions" defaultValue={view.termsAndConditions ?? ''} maxLength={20000} long />}
+          {campaign && <p>Translations of the campaign name and the terms are on the page of the campaign.</p>}
+          <TranslationFields form={form} value={own.translations} onChange={translations => setOwn(o => ({ ...o, translations }))}
+            fields={[{ key: 'welcomeMessage', label: 'Welcome message', max: 500, long: true }, { key: 'instructions', label: 'How to take part', max: 5000, long: true }]} />
           <p className="error" role="alert">{form.failure}</p>
           {!closed && <div className="dialog-actions"><button className="button" disabled={form.busy}>{form.busy ? 'Saving…' : 'Save branding'}</button></div>}
         </fieldset>

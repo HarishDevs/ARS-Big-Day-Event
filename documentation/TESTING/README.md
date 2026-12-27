@@ -20,6 +20,7 @@ Results of the full audit of 2026-12-26: [final report](reports/FINAL_QA_REPORT.
 - Every test also fails on a script error, a message in the browser's error log or a reply 500.
 - After a failure: `npx playwright show-report`. It has a screenshot and a recording of every step. One part only: `npm run test:qa -- security`.
 - They run two at a time. More makes a computer with 16 GB so slow that tests run out of time. If one does, look at the times of the requests in the recording before blaming the app, and never raise a limit to hide it.
+- On 2026-12-27 the first pages of a run sometimes hung for 10 to 45 seconds. It is this computer: for about 10 seconds after a browser starts, all new local connections wait, also those of an unrelated program, while the server uses almost no processor time. The antivirus (Avast) is suspected, not proven. Such tests stop at `page.goto`; run them again with `--last-failed`.
 - For each bug fixed, add a test to `regression/bugs.spec.ts` and see it fail without the fix.
 
 If Windows does not start Playwright's Firefox ("side-by-side configuration is incorrect"), use a container. The version must be that of `@playwright/test`:
@@ -45,6 +46,7 @@ The load test takes `PAST`, `AT_ONCE` and `POOL` (database connections) from the
 | 18.3 Inventory | `inventory.test.ts`, `play.test.ts`, `load.mjs`, database tests |
 | 18.4 Admin | `access.test.ts` tries every route as every role; `auth`, `master-data` and `reports` tests |
 | Deleting (D32), settings (D33) | `deleting.test.ts`, `settings.test.ts`, `modules/super-admin.spec.ts` |
+| Languages (D35) | `tests/words.test.mjs`: every text in every language. `workflows/languages.spec.ts`: the whole journey in each, no English left over, 320 pixels wide, posters, and what staff type |
 | 18.5 Salesforce | `salesforce.test.ts`, against a stand-in, including a restart |
 | 18.6 Deployment | `migrate.test.ts`, `start.test.ts`, `website.test.ts`, `reach.test.ts`, `tests/unpack.test.mjs`; rehearsed by hand in a container (see [progress](../PROGRESS.md)); `npm run smoke` on the live site |
 

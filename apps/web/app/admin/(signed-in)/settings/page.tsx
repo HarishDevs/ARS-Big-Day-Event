@@ -1,5 +1,5 @@
 'use client';
-import { SECRET_SETTINGS, SETTING_LIMITS, SETTING_SECTIONS, type SecretSetting, type SettingName, type SettingSection, type SettingsView } from '@bigday/shared-types';
+import { LANGUAGES, OTHER_LANGUAGES, SECRET_SETTINGS, SETTING_LIMITS, SETTING_SECTIONS, STANDARD_TEXTS, type SecretSetting, type SettingName, type SettingSection, type SettingsView } from '@bigday/shared-types';
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Input, Toast, useForm } from '@/components/form';
@@ -8,6 +8,7 @@ import { BUILT_IN } from '@/lib/firebase-settings';
 
 /** per: how many of the stored unit make one of the shown unit, such as 60 seconds in a minute. */
 interface Field { label: string; hint?: string; per?: number; long?: boolean; on?: string }
+const standard = (text: string) => `Standard text: ${text}`;
 const FIELDS: Record<Exclude<SettingName, 'SMS_PROVIDER'>, Field> = {
   ADMIN_SMS: { label: 'Code by SMS' }, ADMIN_WHATSAPP: { label: 'Code on WhatsApp' }, ADMIN_GOOGLE: { label: 'Google' }, ADMIN_FIREBASE_PHONE: { label: 'Code by SMS through Firebase' },
   OTP_EXPIRY_SECONDS: { label: 'A code works for (minutes)', per: 60 },
@@ -31,9 +32,13 @@ const FIELDS: Record<Exclude<SettingName, 'SMS_PROVIDER'>, Field> = {
   SALESFORCE_API_VERSION: { label: 'API version' }, LEAD_WAIT_MINUTES: { label: 'Send a customer who has not spun after (minutes)', hint: 'After a spin the lead is sent straight away.' },
   CONSENT_TEXT: { label: 'What customers agree to', hint: 'Shown beside the tick box.', long: true },
   PRIVACY_TEXT: { label: 'How your details are used', hint: 'It should keep saying that dealer staff can see the name and mobile number, because they can.', long: true },
+  CONSENT_TEXT_TA: { label: 'Consent in Tamil', hint: standard(STANDARD_TEXTS.ta.consent), long: true }, PRIVACY_TEXT_TA: { label: 'Use of details in Tamil', hint: standard(STANDARD_TEXTS.ta.privacy), long: true },
+  CONSENT_TEXT_ML: { label: 'Consent in Malayalam', hint: standard(STANDARD_TEXTS.ml.consent), long: true }, PRIVACY_TEXT_ML: { label: 'Use of details in Malayalam', hint: standard(STANDARD_TEXTS.ml.privacy), long: true },
+  CONSENT_TEXT_KN: { label: 'Consent in Kannada', hint: standard(STANDARD_TEXTS.kn.consent), long: true }, PRIVACY_TEXT_KN: { label: 'Use of details in Kannada', hint: standard(STANDARD_TEXTS.kn.privacy), long: true },
+  CONSENT_TEXT_TE: { label: 'Consent in Telugu', hint: standard(STANDARD_TEXTS.te.consent), long: true }, PRIVACY_TEXT_TE: { label: 'Use of details in Telugu', hint: standard(STANDARD_TEXTS.te.privacy), long: true },
 };
 const SECTIONS: Record<SettingSection, { title: string; about: string }> = {
-  texts: { title: 'Texts for customers', about: 'Shown on the registration page of every campaign. Leave a box empty to use the standard text. Each campaign’s own texts, colours and terms are under Branding.' },
+  texts: { title: 'Texts for customers', about: 'Shown on the registration page of every campaign. Leave a box empty to use the standard text. If you change an English text, also fill in the other languages: until then, customers see the changed English text there. Each campaign’s own texts, colours and terms are under Branding.' },
   'sign-in': { title: 'Signing in and codes', about: 'Which ways admins can choose, and the limits for codes and sessions.' },
   sms: { title: 'SMS', about: 'For customers’ codes, and for admins who choose SMS.' },
   whatsapp: { title: 'WhatsApp', about: 'For admins who choose WhatsApp. It goes through CEOITBox.' },
@@ -142,7 +147,14 @@ function Section({ section, view, onSaved, onTested }: { section: SettingSection
         <span className="error">{form.errors.SMS_PROVIDER}</span>
       </label>}
       {provider === 'none' && section === 'sms' && <p className="notice-line bad">Customers cannot take part without SMS codes.</p>}
-      {section === 'texts' ? boxes.map(input) : !!boxes.length && <div className="settings">{boxes.map(input)}</div>}
+      {section === 'texts' ? <>
+        {boxes.filter(n => !/_[A-Z]{2}$/.test(n)).map(input)}
+        <fieldset className="translations"><legend>Other languages</legend>
+          {OTHER_LANGUAGES.map(l => { const own = boxes.filter(n => n.endsWith(`_${l.toUpperCase()}`)); return (
+            <details key={l} open={own.some(n => !!form.errors[n]) || undefined}><summary>{LANGUAGES[l].name} (<span lang={l}>{LANGUAGES[l].own}</span>)<small>{own.some(n => value(n)) ? 'Own text' : 'Standard text'}</small></summary><div className="stack">{own.map(input)}</div></details>
+          ); })}
+        </fieldset>
+      </> : !!boxes.length && <div className="settings">{boxes.map(input)}</div>}
       <p className="error" role="alert">{form.failure}</p>
       <div className="dialog-actions">
         {section === 'salesforce' && <Link className="button quiet" href="/admin/salesforce">Lead fields and sending</Link>}

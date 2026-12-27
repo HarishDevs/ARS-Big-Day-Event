@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import type { PlayPage, PlayState, RegistrationField, SpinReply, WheelSlice, WinResult } from '@bigday/shared-types';
+import { DEFAULT_CONSENT, DEFAULT_PRIVACY, OTHER_LANGUAGES, STANDARD_TEXTS, type Names, type PlayPage, type PlayState, type RegistrationField, type SpinReply, type Translations, type WheelSlice, type WinResult } from '@bigday/shared-types';
 import type { CustomerSession, Prisma } from '@bigday/database';
 import { registrationSchema } from '@bigday/validation';
 import { BrandingService } from '../branding/branding.service.js';
@@ -12,6 +12,7 @@ import { DatabaseService } from '../database/database.module.js';
 import { imageRef } from '../files/files.controller.js';
 import { StockService } from '../inventory/stock.service.js';
 import { sendAgain } from '../salesforce/queue.js';
+import type { AppConfig } from '../common/config.js';
 import { SettingsService } from '../settings/settings.service.js';
 import { pickWinner } from './winner.js';
 
@@ -24,15 +25,31 @@ const STATE = { SCHEDULED: 'UPCOMING', ACTIVE: 'OPEN', PAUSED: 'PAUSED', COMPLET
 const include = {
   customer: { select: { name: true } },
   campaignDealer: { select: { campaign: { select: { code: true, name: true } }, dealer: { select: { code: true, name: true } } } },
-  spinResult: { include: { issuance: true, inventory: { select: { giftId: true, campaignGift: { select: { displayImageId: true, gift: { select: { imageId: true } } } } } } } },
+  spinResult: { include: { issuance: true, inventory: { select: { giftId: true, campaignGift: { select: { displayName: true, displayImageId: true, gift: { select: { name: true, imageId: true, translations: true } } } } } } } },
 } satisfies Prisma.ParticipationInclude;
 type Entry = Prisma.ParticipationGetPayload<{ include: typeof include }>;
+
+/** A name given for one campaign is shown as it was typed: the translations belong to the gift's own name. */
+function namesOf(gift: { name: string; translations: Prisma.JsonValue }, shown: string): Names {
+  const all = (gift.translations ?? {}) as Translations;
+  return gift.name === shown ? Object.fromEntries(OTHER_LANGUAGES.flatMap(l => (all[l]?.name ? [[l, all[l].name]] : []))) : {};
+}
+/** What someone agrees to must say the same in every language, so a changed English text is not joined by the standard translation. */
+function textsOf(c: AppConfig): PlayPage['texts'] {
+  return { consent: c.CONSENT_TEXT, privacy: c.PRIVACY_TEXT, translations: Object.fromEntries(OTHER_LANGUAGES.map(l => {
+    const code = l.toUpperCase() as Uppercase<typeof l>;
+    return [l, {
+      consent: c[`CONSENT_TEXT_${code}`] ?? (c.CONSENT_TEXT === DEFAULT_CONSENT ? STANDARD_TEXTS[l].consent : c.CONSENT_TEXT),
+      privacy: c[`PRIVACY_TEXT_${code}`] ?? (c.PRIVACY_TEXT === DEFAULT_PRIVACY ? STANDARD_TEXTS[l].privacy : c.PRIVACY_TEXT),
+    }];
+  })) as PlayPage['texts']['translations'] };
+}
 
 function resultOf({ reference, campaignDealer: { campaign, dealer }, spinResult }: Entry): WinResult | null {
   if (!spinResult?.issuance) return null;
   const { giftName, issuance, inventory: { campaignGift } } = spinResult;
   return {
-    gift: giftName, image: imageRef(campaignGift.displayImageId ?? campaignGift.gift.imageId), reference, campaign: campaign.name, dealer: dealer.name,
+    gift: giftName, names: namesOf(campaignGift.gift, giftName), image: imageRef(campaignGift.displayImageId ?? campaignGift.gift.imageId), reference, campaign: campaign.name, dealer: dealer.name,
     wonAt: issuance.reservedAt.toISOString(), collectBy: issuance.expiresAt?.toISOString() ?? null, status: issuance.status,
   };
 }
@@ -57,8 +74,9 @@ export class PlayService {
       campaign: {
         code: c.code, name: c.name, description: c.description, startsAt: c.startsAt.toISOString(), endsAt: c.endsAt.toISOString(),
         termsAndConditions: c.termsAndConditions, registrationFields: (c.registrationConfig ?? []) as unknown as RegistrationField[],
+        translations: (c.translations ?? {}) as Translations,
       },
-      dealer: { code: dealer.code, name: dealer.name, city: dealer.city }, branding: branding.effective, texts: { consent: settings.CONSENT_TEXT, privacy: settings.PRIVACY_TEXT }, wheel: gifts.map(g => g.slice),
+      dealer: { code: dealer.code, name: dealer.name, city: dealer.city }, branding: branding.effective, texts: textsOf(settings), wheel: gifts.map(g => g.slice),
     };
   }
 
@@ -164,7 +182,8 @@ export class PlayService {
     const rows = await tx.campaignGift.findMany({ where: { campaignId, dealerId, status: 'ACTIVE' }, orderBy: [{ displayOrder: 'asc' }, { id: 'asc' }], include: { gift: true, inventory: { select: { id: true, available: true } } } });
     return rows.map(({ gift, inventory, weight, displayName, displayImageId }) => {
       const available = inventory?.available ?? 0;
-      const slice: WheelSlice = { name: displayName ?? gift.name, image: imageRef(displayImageId ?? gift.imageId), inStock: available > 0 };
+      const name = displayName ?? gift.name;
+      const slice: WheelSlice = { name, names: namesOf(gift, name), image: imageRef(displayImageId ?? gift.imageId), inStock: available > 0 };
       return { giftId: gift.id, inventoryId: inventory?.id ?? null, available, weight, slice };
     });
   }

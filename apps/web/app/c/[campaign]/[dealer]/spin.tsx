@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Icon, Working } from '@/components/icon';
 import { WheelPreview } from '@/components/wheel-preview';
 import { api, ApiError, messageOf } from '@/lib/api';
+import { useWords } from '@/lib/language';
 import { chime, setSound, soundOn, tick, wakeSound } from '@/lib/sound';
 import { SOLD_OUT } from './landing';
 import { StepTitle } from './step-title';
@@ -36,6 +37,7 @@ async function turn(disc: SVGSVGElement, parts: number, winner: number, sound: b
 }
 
 export function Spin({ page, name, onStock, onWon, onExpired }: { page: PlayPage; name: string; onStock: () => Promise<void>; onWon: (result: WinResult) => void; onExpired: () => void }) {
+  const { t, say, nameOf } = useWords();
   const disc = useRef<SVGSVGElement>(null);
   const [wheel, setWheel] = useState(page.wheel);
   const [busy, setBusy] = useState(false);
@@ -64,15 +66,15 @@ export function Spin({ page, name, onStock, onWon, onExpired }: { page: PlayPage
   }
   return (
     <section className={`ready ${busy ? 'busy' : ''}`}>
-      <WheelPreview gifts={wheel} theme={page.branding.theme} disc={disc} />
+      <WheelPreview t={t} gifts={wheel.map(g => ({ ...g, name: nameOf(g) }))} theme={page.branding.theme} disc={disc} />
       <div className="call">
-      <StepTitle>Ready, {name}!</StepTitle>
-      {!empty && <p>You are all set. Spin the wheel to see your gift.</p>}
-      <p className="error" role="alert">{error}</p>
-      {empty && !busy && !error && <p className="closed" role="status"><Icon name="info" /><span>{SOLD_OUT}</span></p>}
-      <button type="button" className="button big bright" disabled={busy || empty} onClick={() => void spin()}>{busy ? <><Working />Spinning…</> : <><Icon name="spin" />Spin now</>}</button>
-      {empty && !busy && <button type="button" className="link" onClick={() => { setError(''); void onStock().catch(e => setError(messageOf(e))); }}>Check again</button>}
-      <button type="button" className="switch" role="switch" aria-checked={sound} onClick={() => { setSound(!sound); setSoundState(!sound); }}><Icon name={sound ? 'sound' : 'mute'} />Sound<i aria-hidden="true" /></button>
+      <StepTitle>{t('Ready, {name}!', { name })}</StepTitle>
+      {!empty && <p>{t('You are all set. Spin the wheel to see your gift.')}</p>}
+      <p className="error" role="alert">{say(error)}</p>
+      {empty && !busy && !error && <p className="closed" role="status"><Icon name="info" /><span>{t(SOLD_OUT)}</span></p>}
+      <button type="button" className="button big bright" disabled={busy || empty} onClick={() => void spin()}>{busy ? <><Working />{t('Spinning…')}</> : <><Icon name="spin" />{t('Spin now')}</>}</button>
+      {empty && !busy && <button type="button" className="link" onClick={() => { setError(''); void onStock().catch(e => setError(messageOf(e))); }}>{t('Check again')}</button>}
+      <button type="button" className="switch" role="switch" aria-checked={sound} onClick={() => { setSound(!sound); setSoundState(!sound); }}><Icon name={sound ? 'sound' : 'mute'} />{t('Sound')}<i aria-hidden="true" /></button>
       </div>
     </section>
   );
