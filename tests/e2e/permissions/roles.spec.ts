@@ -46,7 +46,7 @@ test('a coordinator sees only their own dealer: lists, addresses, reports and do
   await expect(list.rows).toContainText('Mine Person');
   await expect(page.getByRole('button', { name: /^Cancel gift/ })).toHaveCount(0);
   await list.search(mobileOther);
-  await expect(page.getByText('No gifts match.')).toBeVisible();
+  await expect(page.getByText('No match under "Waiting".')).toBeVisible();
 
   const [won] = await bench.sql('SELECT g.id FROM gift_issuances g JOIN spin_results s ON s.id = g.spin_result_id JOIN participations p ON p.id = s.participation_id WHERE p.dealer_id = ?', other.id);
   for (const [method, path, body] of [

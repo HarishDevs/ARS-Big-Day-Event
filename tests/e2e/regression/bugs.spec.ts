@@ -190,6 +190,19 @@ test('BUG-017: a long name does not push the home page sideways on a phone', asy
   expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
 });
 
+test('BUG-019: a dealer that is unticked stays in the list, also when there are many dealers', async ({ page, as }) => {
+  await as('BRANDING_ADMIN');
+  for (let i = 0; i < 21; i++) await bench.dealer(`AAA ${unique()}`);
+  const dealer = await bench.dealer(`Zzz ${unique()}`), campaign = await bench.campaign([dealer], [[3]], ['Mug']);
+  await page.goto(`/admin/campaigns/${campaign.id}`);
+  const box = page.getByRole('form', { name: 'Dealers' }).getByLabel(new RegExp(dealer.code));
+  await expect(page.getByText('Search to see more dealers.')).toBeVisible();
+  await box.click();
+  await expect(box).not.toBeChecked();
+  await box.click();
+  await expect(box).toBeChecked();
+});
+
 test('BUG-018: on a tablet every action of a stock line can be seen without scrolling sideways', async ({ page, as }) => {
   await page.setViewportSize({ width: 820, height: 1180 });
   await as('SUPER_ADMIN');
