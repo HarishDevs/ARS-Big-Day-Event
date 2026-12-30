@@ -64,7 +64,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `apps/web/app/c/[campaign]/[dealer]/` | Customer page, one file per step, `journey.tsx` the three steps, `honours.tsx` ribbon, laurels, crown and rays, and `play.css` |
 | `apps/web/app/(links)/` | `/join` and `/website`, where the buttons of the WhatsApp message lead. Their addresses are in the approved template: never change them |
 | `apps/web/app/admin/` | Admin screens and `admin.css` |
-| `apps/web/components/` | `icon.tsx` all icons, `phone-box.tsx` the +91 number box. Shared form, list, dealer picker, daily chart and the wheel (`wheel-preview.tsx`), used by customers and admins |
+| `apps/web/components/` | `icon.tsx` all icons, `phone-box.tsx` the +91 number box. Shared form, list with its filters in the address, dealer picker, daily chart and the wheel (`wheel-preview.tsx`), used by customers and admins |
 | `apps/web/lib/words/`, `translate.ts`, `language.tsx` | The four translations of the customer pages, looking a text up, and the choice of language |
 | `apps/web/lib/` | API calls, Firebase sign-in, India-time dates, picture shrinking, wheel sounds |
 | `scripts/` | `release.mjs` builds the package, `live-branches.mjs` puts it on the branch `live` that GoDaddy pulls, `smoke.mjs` checks a live site |
@@ -137,5 +137,15 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - Add every new route to the table in `access.test.ts`.
 - The website's security policy is in `next.config.ts`. A page that loads anything from a new address needs it added there.
 - When no database connection comes free, the API answers 503 with `Retry-After` (`isBusy` in `common/http.ts`).
+- Show the name of a won gift with `enteredName` and search it with `nameContains` (`common/list.ts`): `customers.name` holds the newest name, `customer_leads.customer_name` the one of that campaign.
+- `seenVersion` (details), `seenIds` (dealers) and `seen` (wheel) are optional: what the person saw. If it is not what is stored, answer 409 with that field. A form keeps what was typed and offers a way on. Without them nothing is compared.
+- Give a try back with `RateLimitService.giveBack` only if `certainlyNotSent` says so: a time-out may have been delivered. Never give back the limit per connection.
+- JSON requests may have 100 kB; 1 MB for `/admin/campaigns` and 250 kB for `/admin/branding`, which hold long texts in five languages (`app.ts`). Raise a limit only for the route that needs it.
+- Uncollected gifts go back every minute (`endReservationsRegularly` in `start.ts`). Still call `expireDue()` before relying on stock.
+- Lists: give `useList` the standard filters only. It reads and writes the address itself, never the search text, so pages can link to a filtered list.
+- A form that fills a page calls `useUnsaved(dirty)`, and code that throws typed text away asks `mayLeave()` first. Dialogs do not.
+- `useForm` puts the focus on the first wrong box; do not do it again in a page.
+- `/admin/login?next=` takes only addresses inside `/admin` (`target` in `login-form.tsx`).
+- Tables become blocks below 900px of their own width, so that no action is out of sight.
 
 More: [testing](documentation/TESTING/README.md), [plan](documentation/IMPLEMENTATION_PLAN.md), [database](documentation/DATABASE/README.md), [API](documentation/API/README.md).

@@ -92,6 +92,10 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | P42 | Body text in the four languages uses the fonts of the phone. Only Tamil headings use a font from the site | Nothing extra to download; phones in India have these fonts |
 | P43 | The message goes out when staff mark the gift as given, through CEOITBox (D27), in English, and is off until a Super Admin switches it on. It is not repeated by itself if it may have arrived. All who can give gifts can send it again | The user asked for the message, not for how it is sent |
 | P44 | Its buttons lead to `/join` and `/website` on this site, which lead on to links saved under Settings | WhatsApp is reported to refuse template buttons that link to WhatsApp, and the links can then change without a new approval |
+| P45 | "Start now" on a scheduled campaign moves its start to that moment, and the audit log keeps the old one. A draft with a later start still has to be scheduled first. Starting with dealers that have no stock is allowed, with a warning | A scheduled campaign could not be started early at all |
+| P46 | Who saves over somebody else's change to a campaign, its dealers or its wheel is told first, keeps what they typed, and may still save their version. Other forms: the last save wins | Nobody should lose work without knowing |
+| P47 | The name shown for a won gift, and in its WhatsApp message, is the one given in that campaign, not a later one | Staff compare it with the person at the counter |
+| P48 | Filters and page of a list stand in the address; the search text does not | Back, refresh and links keep them. A search can be a name or number |
 
 ## Old v3 page
 

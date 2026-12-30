@@ -28,9 +28,9 @@ Base path: `/api/v1`
 | GET, POST | `/admin/gifts` | List and add. Needs `gifts.view`, `gifts.manage` |
 | PUT | `/admin/gifts/:id` | Replace. Needs `gifts.manage`. For gifts, campaigns and branding, `translations` that are left out stay as they were |
 | GET, POST | `/admin/campaigns` | List and add. Needs `campaigns.view`, `campaigns.manage` |
-| GET, PUT | `/admin/campaigns/:id` | Read and replace |
-| PUT | `/admin/campaigns/:id/status`, `/admin/campaigns/:id/dealers` | Change status; replace the dealer list |
-| GET, PUT | `/admin/campaigns/:id/dealers/:dealerId/gifts` | A dealer's wheel, in order. `copyToAll` applies it to every dealer |
+| GET, PUT | `/admin/campaigns/:id` | Read and replace. Optional `seenVersion`: the `version` that was read; 409 if it changed since |
+| PUT | `/admin/campaigns/:id/status`, `/admin/campaigns/:id/dealers` | Change status; replace the dealer list. Optional `seenIds`: the active dealers that were shown |
+| GET, PUT | `/admin/campaigns/:id/dealers/:dealerId/gifts` | A dealer's wheel, in order. `copyToAll` applies it to every dealer. Optional `seen`: the list that was shown |
 | GET, PUT | `/admin/branding/default`, `/admin/branding/campaigns/:id` | Branding. Needs `branding.manage` |
 | GET | `/admin/inventory` | Stock (`campaignId`, `dealerId`, `giftId`, `search`, `stock`). Needs `inventory.view` |
 | GET | `/admin/inventory/ledger` | Stock history, also by `type`. Needs `inventory.view` |
