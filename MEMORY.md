@@ -27,6 +27,7 @@ Last updated: 2026-12-30
 - Since 0.17.0 the site has the design of D34. Existing gifts keep their old picture until someone chooses a new one.
 - Since 0.18.0 the customer pages and posters work in five languages (D35). The translations are Claude's; nobody who speaks the languages has checked them (Q16).
 - Version 0.19.0 adds the WhatsApp message to customers who received a gift (D36). Tested against a stand-in only; off until its template is approved (Q17). Not yet on GoDaddy.
+- Audit of missing features on 2026-12-30, from the code only: 9 gaps to close before a real campaign, 18 useful ones, 8 bugs. See the [report](documentation/TESTING/reports/FEATURE_COMPLETENESS.md), which also lists questions for the user (Q18).
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -50,6 +51,7 @@ Last updated: 2026-12-30
 | Q13 | Does GoDaddy back up the managed MySQL database, and how is it restored? If not, the app needs a backup of its own ([details](documentation/DEPLOYMENT/BACKUP.md)). | Going live |
 | Q14 | Test data on the live site can now be deleted by a Super Admin (D32), so a new database is not needed for that. Has it been deleted? The audit log keeps its lines. | Going live |
 | Q17 | For the WhatsApp message (D36): the approved template ([text and steps](documentation/DEPLOYMENT/WHATSAPP.md)), the link of the group or community, and which address is the ARS website? `www.arssteels.net` answers, but with a "Coming Soon" page. | Switching the message on |
+| Q18 | Which gaps of the feature audit to build, and its questions: how many dealers, gifts and users; CSV or Excel; whether a gift set to inactive should leave running wheels (today it can still be won, B2) | Setting up many dealers |
 | Q7 | Campaign dates, dealers, gifts, quantities, terms | Phase 5 content |
 
 ## Log
@@ -104,4 +106,5 @@ Last updated: 2026-12-30
 - 2026-12-26: The user asked for the design again, with self-made icons, pictures and browser icons, and supplied pictures of the five customer screens (D34). Rebuilt customer pages, sign-in, admin site and posters, version 0.17.0. Found and fixed on the way: a wrong code was reported twice on the page.
 - 2026-12-27: The user asked for five languages (D35). Built them, version 0.18.0, with a migration that adds one optional column to three tables. Found on the way: the Tamil font file was the bold one, so all Tamil text was too heavy; it now serves headings only. Browser tests sometimes hang on this computer: all local connections stop for about 10 seconds after a browser starts, also those of an unrelated program.
 - 2026-12-27: The user published 0.18.0. The live files are those of the release, the smoke test passes, and the "page not found" screen shows in Tamil, Malayalam, Kannada and Telugu. A real campaign page in these languages has not been checked there.
-- 2026-12-30: The user asked for a WhatsApp confirmation with thanks when a gift is received, with buttons for the group or community and the website (D36). Built it, version 0.19.0, with a migration that adds one table.
+- 2026-12-30: The user asked for a WhatsApp confirmation with thanks when a gift is received, with buttons for the group or community and the website (D36). Built it, version 0.19.0, with a migration that adds one table. All 203 tests and 125 browser runs pass, the 8 in Firefox in a container.
+- 2026-12-30: The user asked for two audits: missing features, and the whole experience with safe improvements. The first is done, as a report only.
