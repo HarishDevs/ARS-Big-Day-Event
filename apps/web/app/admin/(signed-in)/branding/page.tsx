@@ -2,7 +2,7 @@
 import type { BrandingValues, BrandingView, CampaignSummary, ImageRef, Page, Theme } from '@bigday/shared-types';
 import { brandingSchema } from '@bigday/validation';
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react';
-import { ImagePicker, Input, Toast, useForm } from '@/components/form';
+import { ImagePicker, Input, mayLeave, Toast, useForm, useUnsaved } from '@/components/form';
 import { TranslationFields } from '@/components/translations';
 import { BUTTON_RADIUS, readableOn, WheelPreview } from '@/components/wheel-preview';
 import { api, imageUrl, messageOf } from '@/lib/api';
@@ -34,7 +34,7 @@ export default function BrandingPage() {
     <>
       <h1>Branding</h1>
       <label className="field narrow">Edit the look of
-        <select value={scope} onChange={e => { setScope(e.target.value); setNotice(''); }}>
+        <select value={scope} onChange={e => { if (!mayLeave()) return; setScope(e.target.value); setNotice(''); }}>
           <option value="">All campaigns (default)</option>
           {campaigns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>
@@ -52,22 +52,26 @@ function BrandingForm({ url, view, campaign, onSaved }: { url: string; view: Bra
   const [own, setOwn] = useState<BrandingValues>(view.own);
   const closed = campaign?.status === 'COMPLETED' || campaign?.status === 'ARCHIVED';
   const [welcome, setWelcome] = useState(view.own.welcomeMessage);
+  const [typed, setTyped] = useState(false);
+  useUnsaved(typed || JSON.stringify(own) !== JSON.stringify(view.own));
   const { fallback } = view;
   const theme = { ...fallback.theme, ...own.theme } as Theme;
   const setTheme = (key: keyof Theme, value: string | undefined) => setOwn(o => { const next = { ...o.theme, [key]: value }; if (value === undefined) delete next[key]; return { ...o, theme: next as Partial<Theme> }; });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const data = Object.fromEntries(new FormData(event.currentTarget));
-    const body = form.check(brandingSchema, { ...data, translations: own.translations, theme: own.theme, companyLogoId: own.companyLogo?.id ?? null, campaignLogoId: own.campaignLogo?.id ?? null, bannerId: own.banner?.id ?? null });
-    if (body) void form.run(async () => { const saved = await api<BrandingView>(url, { method: 'PUT', body }); setOwn(saved.own); onSaved(saved); });
+    const { termsAndConditions: terms, ...data } = Object.fromEntries(new FormData(event.currentTarget)) as Record<string, string>;
+    // Terms that were not touched here are not sent: somebody may have changed them on the page of the campaign since.
+    const changed = terms !== undefined && terms.trim() !== (view.termsAndConditions ?? '').replace(/\r\n/g, '\n').trim();
+    const body = form.check(brandingSchema, { ...data, ...(changed && { termsAndConditions: terms }), translations: own.translations, theme: own.theme, companyLogoId: own.companyLogo?.id ?? null, campaignLogoId: own.campaignLogo?.id ?? null, bannerId: own.banner?.id ?? null });
+    if (body) void form.run(async () => { const saved = await api<BrandingView>(url, { method: 'PUT', body }); setOwn(saved.own); setTyped(false); onSaved(saved); });
   }
   const image = (key: 'companyLogo' | 'campaignLogo' | 'banner', label: string, maxSide: number) =>
     <ImagePicker label={label} value={own[key]} maxSide={maxSide} onChange={(v: ImageRef | null) => setOwn(o => ({ ...o, [key]: v }))} error={form.errors[`${key}Id`]} />;
   return (
     <div className="branding-layout">
       <form className="panel" onSubmit={submit} noValidate aria-label="Branding"
-        onInput={e => { const box = e.target as HTMLTextAreaElement; if (box.name === 'welcomeMessage') setWelcome(box.value); }}>
+        onInput={e => { setTyped(true); const box = e.target as HTMLTextAreaElement; if (box.name === 'welcomeMessage') setWelcome(box.value); }}>
         <fieldset className="plain" disabled={closed}>
           {closed && <p>This campaign is finished and can no longer be changed.</p>}
           {campaign && <p>Anything you leave empty follows the default look.</p>}

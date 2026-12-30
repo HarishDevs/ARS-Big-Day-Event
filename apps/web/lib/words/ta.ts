@@ -3,6 +3,7 @@ export const ta = {
   'Language': 'மொழி',
   'Progress': 'முன்னேற்றம்',
   'Mobile number': 'மொபைல் எண்',
+  '{n} characters left.': 'இன்னும் {n} எழுத்துகள் எழுதலாம்.',
   'Your details': 'உங்கள் விவரங்கள்',
   'Spin & play': 'சக்கரம் சுழற்றுதல்',
   '(done)': '(முடிந்தது)',

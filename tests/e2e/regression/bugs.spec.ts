@@ -1,6 +1,6 @@
 // One test per bug found in the audit of December 2026. The numbers are those in documentation/TESTING/reports/BUG_REPORT.md.
 import { bench, expect, newMobile, test, unique } from '../helpers/bench.ts';
-import { AdminList, CustomerJourney } from '../helpers/pages.ts';
+import { AdminList, CustomerJourney, sidewaysOverflow } from '../helpers/pages.ts';
 
 test('BUG-005: a space or a word in the stock count is refused, and never saved as 0', async ({ page, as }) => {
   await as('SUPER_ADMIN');
@@ -124,4 +124,68 @@ test('BUG-013: a step takes the focus before it is drawn, so early typing is not
   const campaign = await bench.campaign([dealer], [[3]], ['Mug']);
   await new CustomerJourney(page, campaign, dealer).verify(newMobile());
   expect(await page.evaluate(() => (window as any).late)).toEqual([]);
+});
+
+// From the audit of the whole product, see BIG_DAY_PRODUCT_AUDIT.md.
+test('BUG-015: "Start now" on a scheduled campaign says that the start changes, and starts it', async ({ page, as, call }) => {
+  const dealer = await bench.dealer(), boss = await as('SUPER_ADMIN');
+  const campaign = await bench.campaign([dealer], [[0]], ['Mug']);
+  await bench.sql('UPDATE campaigns SET status = "SCHEDULED", starts_at = ?, ends_at = ? WHERE id = ?', '2034-05-06 04:30:00', '2034-06-06 04:30:00', campaign.id);
+  await page.goto(`/admin/campaigns/${campaign.id}`);
+  await page.getByRole('button', { name: 'Start now' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText(/planned for 6 May 2034.*The start changes to this moment/);
+  await expect(dialog).toContainText(`No gifts in stock at ${dealer.name}.`);
+  await dialog.getByRole('button', { name: 'Start now' }).click();
+  await expect(page.locator('.title-row .badge')).toHaveText('Active');
+  const { data } = await call('GET', `/admin/campaigns/${campaign.id}`, boss);
+  expect(Math.abs(Date.parse(data.startsAt) - Date.now())).toBeLessThan(60_000);
+});
+
+test('BUG-016: two people editing one campaign: the second is told, keeps what they typed, and can choose', async ({ page, as, call }) => {
+  await as('BRANDING_ADMIN');
+  const [first, second] = [await bench.dealer(), await bench.dealer()], boss = await bench.session('SUPER_ADMIN');
+  const campaign = await bench.campaign([first], [[3]], ['Mug']);
+  await page.goto(`/admin/campaigns/${campaign.id}`);
+  const form = page.getByRole('form', { name: 'Campaign details' });
+  await form.getByLabel('Description').fill('Mine, typed for ten minutes');
+  const { code: _, ...now } = (await call('GET', `/admin/campaigns/${campaign.id}`, boss)).data;
+  expect((await call('PUT', `/admin/campaigns/${campaign.id}`, boss, { ...now, name: 'Their new name', seenVersion: undefined })).status).toBe(200);
+  await form.getByRole('button', { name: 'Save details' }).click();
+  await expect(form.getByRole('alert')).toContainText('Someone else changed this');
+  await expect(form).toContainText('Campaign name, now "Their new name"');
+  await expect(form.getByLabel('Description')).toHaveValue('Mine, typed for ten minutes');
+  expect((await call('GET', `/admin/campaigns/${campaign.id}`, boss)).data).toMatchObject({ name: 'Their new name', description: now.description });
+  await form.getByRole('button', { name: 'Save my version anyway' }).click();
+  await expect(page.getByText('Details saved.')).toBeVisible();
+  expect((await call('GET', `/admin/campaigns/${campaign.id}`, boss)).data).toMatchObject({ name: campaign.name, description: 'Mine, typed for ten minutes' });
+
+  const dealers = page.getByRole('form', { name: 'Dealers' });
+  await dealers.getByLabel(new RegExp(first.code)).uncheck();
+  await expect(dealers).toContainText(`the QR codes of ${first.name} stop working`);
+  await call('PUT', `/admin/campaigns/${campaign.id}/dealers`, boss, { dealerIds: [first.id, second.id] });
+  await dealers.getByRole('button', { name: 'Save dealers' }).click();
+  await expect(dealers.getByRole('alert').first()).toContainText('Someone else changed this');
+  await dealers.getByRole('button', { name: 'Show the current dealers' }).click();
+  await expect(dealers.getByRole('group')).toContainText('Taking part (2)');
+
+  const wheel = page.getByRole('form', { name: 'Gifts on the wheel' });
+  await wheel.getByRole('combobox', { name: 'Dealer' }).selectOption(first.id);
+  await wheel.getByText('Options').click();
+  await wheel.getByLabel('Name in this campaign').fill('My mug');
+  await call('PUT', `/admin/campaigns/${campaign.id}/dealers/${first.id}/gifts`, boss, { gifts: [{ giftId: campaign.gifts[0]!.id, displayName: 'Their mug', displayImageId: null, weight: 1, status: 'ACTIVE' }] });
+  await wheel.getByRole('button', { name: 'Save gifts' }).click();
+  await expect(wheel.getByRole('alert').last()).toContainText('Someone else changed this');
+  await wheel.getByRole('button', { name: 'Show the current gifts' }).click();
+  await expect(wheel.locator('.gift-list b')).toHaveText('Their mug');
+});
+
+test('BUG-017: a long name does not push the home page sideways on a phone', async ({ page, as }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  const dealer = await bench.dealer('Thiruvananthapurammarthandavarmabuildingmaterials');
+  await as('DEALER_COORDINATOR', [dealer]);
+  await page.goto('/admin');
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await page.waitForLoadState('networkidle');
+  expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
 });

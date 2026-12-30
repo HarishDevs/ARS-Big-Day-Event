@@ -1,7 +1,7 @@
 'use client';
 import { reportInfo, REPORTS, type ReportCell, type ReportColumn, type ReportFile, type ReportKind, type ReportPage } from '@bigday/shared-types';
 import Link from 'next/link';
-import { useParams, useSearchParams } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { Suspense, useCallback, useState } from 'react';
 import { DeleteDialog, useMayDelete, type Doomed } from '@/components/delete-dialog';
 import { Toast } from '@/components/form';
@@ -16,11 +16,9 @@ const show = (value: ReportCell, { type }: ReportColumn) => (value === null || v
 
 function Report({ kind }: { kind: ReportKind }) {
   const info = reportInfo(kind);
-  const params = useSearchParams();
-  const start = (name: string) => params.get(name) ?? '';
   const list = useQuery<ReportPage>(`/admin/reports/${kind}`, {
-    search: '', ...(info.dates && { from: '', to: '' }), ...(info.scope && { campaignId: start('campaignId'), dealerId: start('dealerId') }),
-    ...(info.choice && { choice: start('choice') || (info.choice.all ? '' : Object.keys(info.choice.options)[0]!) }),
+    search: '', ...(info.dates && { from: '', to: '' }), ...(info.scope && { campaignId: '', dealerId: '' }),
+    ...(info.choice && { choice: info.choice.all ? '' : Object.keys(info.choice.options)[0]! }),
   });
   const mayDelete = useMayDelete();
   const [doomed, setDoomed] = useState<Doomed | null>(null);
@@ -62,7 +60,6 @@ function Report({ kind }: { kind: ReportKind }) {
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       <Toast message={notice} onDone={clear} />
-      {list.result && <p role="status">{list.result.total.toLocaleString('en-IN')} {list.result.total === 1 ? 'line' : 'lines'}</p>}
       <div className={`report ${columns.length > 8 ? 'many' : ''}`}>
         <Results list={list} label={info.label} columns={columns.map(c => c.label)} empty="Nothing matches." row={(cells: ReportCell[], line) => (
           <tr key={line}>

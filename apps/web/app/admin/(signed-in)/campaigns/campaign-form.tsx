@@ -1,11 +1,12 @@
 'use client';
 import type { CampaignDetail, RegistrationField, Translations } from '@bigday/shared-types';
 import { campaignCreateSchema, campaignUpdateSchema } from '@bigday/validation';
-import { useState, type FormEvent } from 'react';
-import { Input, useForm } from '@/components/form';
+import { useRef, useState, type FormEvent } from 'react';
+import { Input, useForm, useUnsaved } from '@/components/form';
+import { Icon } from '@/components/icon';
 import { TranslationFields, type Translatable } from '@/components/translations';
-import { api } from '@/lib/api';
-import { fromInput, toInput } from '@/lib/dates';
+import { api, ApiError } from '@/lib/api';
+import { fromInput, showDate, toInput } from '@/lib/dates';
 
 type Question = Omit<RegistrationField, 'key' | 'options'> & { id: number; key: string; options: string };
 /** Saved answers are stored under the key, so it is made once and then kept, even if the question is reworded. */
@@ -35,11 +36,27 @@ const rename = (all: Translations, names: [from: string, to: string][]): Transla
 }))]));
 const opened = (campaign: CampaignDetail | null) => rename(campaign?.translations ?? {}, (campaign?.registrationFields ?? []).map((q, id) => [q.key, `#${id}`]));
 
+/** What somebody else changed, in words. */
+function differences(before: CampaignDetail, after: CampaignDetail) {
+  const text = (label: string, key: 'description' | 'termsAndConditions' | 'registrationFields' | 'translations') => (JSON.stringify(before[key]) === JSON.stringify(after[key]) ? [] : [label]);
+  const value = (label: string, key: 'name' | 'startsAt' | 'endsAt' | 'reservationDays' | 'winningStrategy', shown: (c: CampaignDetail) => string) => (before[key] === after[key] ? [] : [`${label}, now ${shown(after)}`]);
+  return [
+    ...value('Campaign name', 'name', c => `"${c.name}"`), ...value('Starts', 'startsAt', c => showDate(c.startsAt)), ...value('Ends', 'endsAt', c => showDate(c.endsAt)), ...text('Description', 'description'), ...text('Terms and conditions', 'termsAndConditions'),
+    ...value('How the winner is chosen', 'winningStrategy', c => (c.winningStrategy === 'WEIGHTED' ? 'a chance per gift' : 'an equal chance')), ...value('Days to collect a gift', 'reservationDays', c => String(c.reservationDays ?? 'empty')),
+    ...text('Extra registration questions', 'registrationFields'), ...text('Translations', 'translations'),
+  ];
+}
+
 export function CampaignForm({ campaign, disabled = false, onSaved }: { campaign: CampaignDetail | null; disabled?: boolean; onSaved: (campaign: CampaignDetail) => void }) {
   const form = useForm();
   const [questions, setQuestions] = useState<Question[]>(() => (campaign?.registrationFields ?? []).map((q, id) => ({ ...q, id, options: q.options.join('\n') })));
   const [translations, setTranslations] = useState(() => opened(campaign));
   const change = (id: number, part: Partial<Question>) => setQuestions(all => all.map(q => (q.id === id ? { ...q, ...part } : q)));
+  // What this form was filled from. The page can load the campaign again while somebody is typing here.
+  const base = useRef(campaign), version = useRef(campaign?.version), element = useRef<HTMLFormElement>(null);
+  const [theirs, setTheirs] = useState<CampaignDetail | null>(null);
+  const [touched, setTouched] = useState(false);
+  useUnsaved(touched);
   const started = campaign?.status === 'ACTIVE' || campaign?.status === 'PAUSED';
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -51,10 +68,17 @@ export function CampaignForm({ campaign, disabled = false, onSaved }: { campaign
     for (const texts of Object.values(kept)) for (const f of fields) if (f.type !== 'choice') delete texts[`choices.${f.key}`];
     const body = form.check(campaign ? campaignUpdateSchema : campaignCreateSchema, {
       ...data, startsAt: started ? campaign.startsAt : fromInput(data.startsAt ?? ''), endsAt: fromInput(data.endsAt ?? ''),
-      reservationDays: data.reservationDays ? Number(data.reservationDays) : null, registrationFields: fields, translations: kept,
+      reservationDays: data.reservationDays ? Number(data.reservationDays) : null, registrationFields: fields, translations: kept, ...(campaign && { seenVersion: version.current }),
     });
     if (body) void form.run(async () => {
-      const saved = await api<CampaignDetail>(campaign ? `/admin/campaigns/${campaign.id}` : '/admin/campaigns', { method: campaign ? 'PUT' : 'POST', body });
+      setTheirs(null);
+      const saved = await api<CampaignDetail>(campaign ? `/admin/campaigns/${campaign.id}` : '/admin/campaigns', { method: campaign ? 'PUT' : 'POST', body }).catch(async failure => {
+        if (campaign && failure instanceof ApiError && failure.fields.seenVersion) setTheirs(await api<CampaignDetail>(`/admin/campaigns/${campaign.id}`).catch(() => null));
+        throw failure;
+      });
+      base.current = saved;
+      version.current = saved.version;
+      setTouched(false);
       setQuestions(saved.registrationFields.map((q, id) => ({ ...q, id, options: q.options.join('\n') })));
       setTranslations(opened(saved));
       onSaved(saved);
@@ -68,7 +92,7 @@ export function CampaignForm({ campaign, disabled = false, onSaved }: { campaign
     ]),
   ];
   return (
-    <form className="panel" onSubmit={submit} noValidate aria-label="Campaign details">
+    <form ref={element} id="details" className="panel" onSubmit={submit} onChange={() => setTouched(true)} noValidate aria-label="Campaign details">
       <fieldset className="plain" disabled={disabled}>
         <h2>Details</h2>
         <Input form={form} name="name" label="Campaign name" defaultValue={campaign?.name} maxLength={160} />
@@ -98,7 +122,7 @@ export function CampaignForm({ campaign, disabled = false, onSaved }: { campaign
                 <select value={q.type} onChange={e => change(q.id, { type: e.target.value as Question['type'] })}><option value="text">Short text</option><option value="longtext">Long text</option><option value="choice">Choose from a list</option></select>
               </label>
               <label className="check"><input type="checkbox" checked={q.required} onChange={e => change(q.id, { required: e.target.checked })} />Must be answered</label>
-              <button type="button" className="link" aria-label={`Remove question ${i + 1}`} onClick={() => setQuestions(all => all.filter(x => x.id !== q.id))}>Remove</button>
+              <button type="button" className="link" aria-label={`Remove question ${i + 1}`} onClick={() => { setTouched(true); setQuestions(all => all.filter(x => x.id !== q.id)); }}>Remove</button>
               {q.type === 'choice' && <label className="field wide">Choices, one per line<textarea rows={3} value={q.options} onChange={e => change(q.id, { options: e.target.value })} /></label>}
             </div>
           ))}
@@ -107,6 +131,12 @@ export function CampaignForm({ campaign, disabled = false, onSaved }: { campaign
         </fieldset>
         <TranslationFields form={form} value={translations} onChange={setTranslations} fields={translatable} />
         <p className="error" role="alert">{form.failure}</p>
+        {theirs && <div className="notice-line stack">
+          <p><b>Changed by someone else:</b></p>
+          <ul>{(base.current ? differences(base.current, theirs) : []).map(d => <li key={d}>{d}</li>)}</ul>
+          <p><a className="link" href={`/admin/campaigns/${theirs.id}`} target="_blank" rel="noopener"><Icon name="open" />Open their version in a new tab</a> to copy what you want to keep, or save yours, which replaces theirs.</p>
+          <div><button type="button" className="button quiet" disabled={form.busy} onClick={() => { version.current = theirs.version; element.current?.requestSubmit(); }}>Save my version anyway</button></div>
+        </div>}
         {!disabled && <div className="dialog-actions"><button className="button" disabled={form.busy}>{form.busy ? 'Saving…' : campaign ? 'Save details' : 'Add campaign'}</button></div>}
       </fieldset>
     </form>

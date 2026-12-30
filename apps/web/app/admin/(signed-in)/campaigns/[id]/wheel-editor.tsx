@@ -3,7 +3,7 @@ import { DEFAULT_THEME, type CampaignDetail, type Gift, type Page, type WheelGif
 import { MAX_WHEEL_GIFTS, wheelSchema } from '@bigday/validation';
 import { useEffect, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
-import { ImagePicker, useForm } from '@/components/form';
+import { ImagePicker, useForm, useUnsaved } from '@/components/form';
 import { WheelPreview } from '@/components/wheel-preview';
 import { api, imageUrl, messageOf } from '@/lib/api';
 
@@ -19,6 +19,7 @@ export function WheelEditor({ campaign, editable, onSaved }: { campaign: Campaig
   const [said, setSaid] = useState('');
   const url = `/admin/campaigns/${campaign.id}/dealers/${dealerId}/gifts`;
   const dirty = saved !== null && JSON.stringify(saved) !== JSON.stringify(gifts);
+  useUnsaved(dirty);
   const load = (list: WheelGift[]) => { setSaved(list); setGifts(list); setCopyToAll(false); setError(''); };
 
   useEffect(() => {
@@ -41,12 +42,13 @@ export function WheelEditor({ campaign, editable, onSaved }: { campaign: Campaig
   }
   function submit(event: FormEvent) {
     event.preventDefault();
-    const body = form.check(wheelSchema, { copyToAll, gifts: gifts.map(g => ({ giftId: g.giftId, displayName: g.displayName, displayImageId: g.displayImage?.id ?? null, weight: g.weight, status: g.status })) });
+    const sent = (list: WheelGift[]) => list.map(g => ({ giftId: g.giftId, displayName: g.displayName, displayImageId: g.displayImage?.id ?? null, weight: g.weight, status: g.status }));
+    const body = form.check(wheelSchema, { copyToAll, gifts: sent(gifts), seen: sent(saved ?? []) });
     if (body) void form.run(async () => { load(await api<WheelGift[]>(url, { method: 'PUT', body })); onSaved(); });
   }
   const active = gifts.filter(g => g.status === 'ACTIVE');
   return (
-    <form className="panel" onSubmit={submit} noValidate aria-label="Gifts on the wheel">
+    <form className="panel" onSubmit={submit} noValidate id="wheel" aria-label="Gifts on the wheel">
       <h2>Gifts on the wheel</h2>
       {!dealers.length ? <p>Choose and save dealers first.</p> : <>
         <label className="field">Dealer
@@ -89,6 +91,7 @@ export function WheelEditor({ campaign, editable, onSaved }: { campaign: Campaig
           {active.length > 0 && <WheelPreview theme={DEFAULT_THEME} gifts={active.map(g => ({ id: g.giftId, name: g.displayName || g.name, image: g.displayImage ?? g.image }))} />}
         </div>}
         <p className="error" role="alert">{form.errors.gifts ?? form.failure}</p>
+        {form.errors.seen && <div><button type="button" className="button quiet" disabled={form.busy} onClick={() => void form.run(async () => { load(await api<WheelGift[]>(url)); onSaved(); })}>Show the current gifts</button></div>}
         {editable && saved && <>
           {dealers.length > 1 && <label className="check"><input type="checkbox" checked={copyToAll} onChange={e => setCopyToAll(e.target.checked)} />Use exactly these gifts for all {dealers.length} dealers, replacing what they have</label>}
           <div className="dialog-actions">

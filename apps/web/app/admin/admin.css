@@ -65,6 +65,16 @@ tbody tr:hover > * { background: var(--tint); }
 tbody small { display: block; font-weight: 400; color: var(--muted); font-size: .9rem; }
 tbody tr:last-child > * { border-bottom: 0; }
 .actions { white-space: nowrap; text-align: right; }
+.actions .button { min-height: 40px; padding: 6px 16px; }
+.list-head { display: flex; align-items: center; flex-wrap: wrap; gap: 0 14px; margin-bottom: -14px; }
+.list-head p { margin-right: auto; color: var(--muted); }
+.jump { display: flex; flex-wrap: wrap; gap: 0 18px; }
+.jump a { padding: 8px 0; }
+.ready { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 14px 24px; }
+.ready li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; overflow-wrap: anywhere; }
+.ready small { display: block; color: var(--muted); }
+.ready .icon-art { color: #b06a00; }
+.ready .done .icon-art { color: var(--good); }
 td .link { padding: 8px 6px; text-decoration-color: transparent; }
 td .link:not(:disabled):hover { text-decoration-color: currentColor; }
 .badge { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: .93rem; white-space: nowrap; padding: 3px 11px 3px 9px; border-radius: 20px; background: #e9eef5; }
@@ -91,6 +101,7 @@ td .link:not(:disabled):hover { text-decoration-color: currentColor; }
   td[data-label] > * { grid-column: 2; justify-self: start; }
   .actions { text-align: left; white-space: normal; }
   .actions .link { padding: 10px 18px 10px 0; }
+  .actions .button { min-height: 46px; margin-right: 18px; }
 }
 
 /* Dialogs */
@@ -120,7 +131,6 @@ legend { font-weight: 700; padding: 0 6px; }
 input[type=color] { width: 52px; min-height: 40px; height: 40px; padding: 3px; flex: none; }
 input[type=file] { padding: 8px; min-width: 0; flex: 1 1 180px; }
 input::file-selector-button { font: inherit; font-weight: 700; margin-right: 10px; border: 0; border-radius: 4px; background: var(--page); color: var(--ink); padding: 3px 10px; }
-a.link { display: inline-block; }
 .or { margin: 0; max-width: none; display: flex; align-items: center; gap: 12px; color: var(--muted); }
 .or::before, .or::after { content: ''; flex: 1; border-top: 1px solid var(--edge); }
 .thumb { width: 44px; height: 44px; flex: none; border-radius: var(--radius-control); background: var(--page); display: grid; place-items: center; overflow: hidden; }
@@ -172,6 +182,7 @@ details > summary { cursor: pointer; color: var(--blue); font-weight: 700; paddi
 /* Home and reports */
 .dashboard { display: grid; gap: 20px; min-width: 0; }
 .welcome { background: var(--navy) url('/brand/scene-wide.webp') 30% 62% / cover; color: #fff; border-radius: var(--radius); padding: clamp(24px, 4vw, 44px) clamp(20px, 3vw, 36px); box-shadow: var(--lift), inset 0 0 0 100vmax #04173f66; }
+.welcome > * { overflow-wrap: anywhere; }
 .welcome p { color: #dbe9fb; }
 .panel > h2:has(.icon-art) { display: flex; align-items: center; gap: 10px; }
 .panel > h2 .icon-art { color: var(--blue); }
@@ -229,7 +240,7 @@ details > summary { cursor: pointer; color: var(--blue); font-weight: 700; paddi
 .small-table td { text-align: right; }
 
 .report { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; min-width: 0; }
-.report .date { white-space: nowrap; }
+tbody .date { white-space: nowrap; }
 .report tbody :is(th, td) { overflow-wrap: break-word; }
 .report.many tbody td.text { min-width: 140px; }
 .report.many thead th { white-space: normal; vertical-align: bottom; }
@@ -239,6 +250,12 @@ details > summary { cursor: pointer; color: var(--blue); font-weight: 700; paddi
 }
 @container (width < 760px) { .report td:empty { display: none; } }
 
+@media (width < 560px) {
+  .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .figures > div { padding: 14px; }
+  .figure-icon { width: 34px; height: 34px; right: 10px; top: 12px; }
+  .title-row > .dialog-actions { justify-content: flex-start; }
+}
 @media (width < 480px) {
   .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .filters input[type=date] { padding-inline: 8px; font-size: .92rem; }

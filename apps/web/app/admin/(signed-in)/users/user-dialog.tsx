@@ -14,6 +14,7 @@ export function UserDialog({ user, onClose, onSaved }: { user: AdminUser | null;
   const form = useForm();
   const [roles, setRoles] = useState<RoleCode[]>(user?.roles ?? []);
   const [dealers, setDealers] = useState(user?.dealers ?? []);
+  const [said, setSaid] = useState('');
   const needsDealers = roles.some(r => COORDINATORS.includes(r));
   const single = roles.includes('DEALER_COORDINATOR');
 
@@ -30,7 +31,8 @@ export function UserDialog({ user, onClose, onSaved }: { user: AdminUser | null;
   }
   const signOut = (id: string, name: string) => form.run(async () => {
     const { revoked } = await api<{ revoked: number }>(`/admin/users/${id}/revoke-sessions`, { method: 'POST' });
-    onSaved(revoked ? `${name} has been signed out.` : `${name} was not signed in.`);
+    // The dialog stays open, so that other changes in it are not lost.
+    setSaid(revoked ? `${name} has been signed out.` : `${name} was not signed in.`);
   });
   const toggle = (role: RoleCode) => setRoles(now => (now.includes(role) ? now.filter(r => r !== role) : [...now, role]));
 
@@ -47,7 +49,7 @@ export function UserDialog({ user, onClose, onSaved }: { user: AdminUser | null;
       {needsDealers && <DealerPicker legend={single ? 'Dealer (choose one)' : 'Dealers'} single={single} chosen={dealers} onChange={setDealers} error={form.errors.dealerIds} />}
       {user && user.id !== me.id && <>
         <StatusSelect value={user.status} inactive="Inactive (cannot sign in)" />
-        <div><button type="button" className="link" disabled={form.busy} onClick={() => void signOut(user.id, user.name)}>Sign this user out everywhere</button></div>
+        <div><button type="button" className="link" disabled={form.busy} onClick={() => void signOut(user.id, user.name)}>Sign this user out everywhere</button><p role="status">{said}</p></div>
       </>}
     </Dialog>
   );

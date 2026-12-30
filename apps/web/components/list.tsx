@@ -1,12 +1,37 @@
 'use client';
 import type { Page } from '@bigday/shared-types';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '@/components/icon';
 import { api, messageOf } from '@/lib/api';
 
-/** Loads something and loads it again when a filter changes. */
+/** The filters that differ from the standard ones. Never the search text: it can be a customer's name or number, and addresses are kept in histories. */
+const addressOf = (query: Record<string, string>, start: Record<string, string>) =>
+  new URLSearchParams(Object.entries(query).filter(([k, v]) => k !== 'search' && v !== (k === 'page' ? '1' : start[k]))).toString();
+const fromAddress = (address: string, start: Record<string, string>): Record<string, string> => {
+  const params = new URLSearchParams(address), page = params.get('page') ?? '';
+  return { ...start, ...Object.fromEntries(Object.keys(start).filter(k => k !== 'search' && params.has(k)).map(k => [k, params.get(k)!])), page: /^[1-9]\d{0,5}$/.test(page) ? page : '1' };
+};
+
+/** Loads something and loads it again when a filter changes. The filters stand in the address, so that Back, a refresh and a link keep them. */
 export function useQuery<R>(path: string, start: Record<string, string>) {
-  const [query, setQuery] = useState({ ...start, page: '1' } as Record<string, string>);
+  const address = useSearchParams().toString();
+  const [standard] = useState(start);
+  const [query, setQuery] = useState(() => fromAddress(address, standard));
+  const latest = useRef(query), written = useRef(address);
+  function change(next: Record<string, string>) {
+    latest.current = next;
+    setQuery(next);
+    written.current = addressOf(next, standard);
+    history.replaceState(null, '', `${location.pathname}${written.current && `?${written.current}`}`);
+  }
+  // Someone followed a link to this page while it was open, such as its name in the menu.
+  useEffect(() => {
+    if (address === written.current || address !== new URLSearchParams(location.search).toString()) return;
+    written.current = address;
+    latest.current = fromAddress(address, standard);
+    setQuery(latest.current);
+  }, [address, standard]);
   const [version, setVersion] = useState(0);
   const [result, setResult] = useState<R | null>(null);
   const [loading, setLoading] = useState(true);
@@ -28,10 +53,21 @@ export function useQuery<R>(path: string, start: Record<string, string>) {
     }, query.search ? 250 : 0);
     return () => { clearTimeout(timer); stop.abort(); };
   }, [path, query, version]);
+  // A phone at the counter goes to sleep between customers. What it shows on waking must not be old.
+  const loadedAt = useRef(0);
+  useEffect(() => { loadedAt.current = Date.now(); }, [result]);
+  useEffect(() => {
+    const wake = () => { if (document.visibilityState === 'visible' && Date.now() - loadedAt.current > 30_000) setVersion(v => v + 1); };
+    document.addEventListener('visibilitychange', wake);
+    return () => document.removeEventListener('visibilitychange', wake);
+  }, []);
   return {
     query, result, loading, error,
-    filter: (change: Record<string, string>) => setQuery(q => ({ ...q, page: '1', ...change })),
-    goTo: (page: number) => setQuery(q => ({ ...q, page: String(page) })),
+    /** Whether anything but the page differs from how the list opens. */
+    filtered: Object.entries(standard).some(([k, v]) => (query[k] ?? '') !== v),
+    filter: (part: Record<string, string>) => change({ ...latest.current, page: '1', ...part }),
+    clear: () => change({ ...standard, page: '1' }),
+    goTo: (page: number) => change({ ...latest.current, page: String(page) }),
     reload: () => setVersion(v => v + 1),
   };
 }
@@ -57,7 +93,7 @@ export function Filter({ list, name, label, all, options }: { list: Filters; nam
 export const ACTIVE_OPTIONS = { ACTIVE: 'Active', INACTIVE: 'Inactive' };
 export const Badge = ({ status }: { status: 'ACTIVE' | 'INACTIVE' }) => <span className={`badge ${status === 'ACTIVE' ? 'good' : ''}`}>{ACTIVE_OPTIONS[status]}</span>;
 
-export function Results<T>({ list, label, columns, empty, row }: { list: List<T>; label: string; columns: string[]; empty: string; row: (item: T, index: number) => ReactNode }) {
+export function Results<T>({ list, label, columns, empty, row }: { list: List<T>; label: string; columns: string[]; empty: ReactNode; row: (item: T, index: number) => ReactNode }) {
   const { result, loading, error } = list;
   const pages = result ? Math.max(1, Math.ceil(result.total / result.pageSize)) : 1;
   // The last item of the last page can go away, such as a gift that was handed over.
@@ -65,7 +101,14 @@ export function Results<T>({ list, label, columns, empty, row }: { list: List<T>
   useEffect(() => { if (beyond) list.goTo(pages); }, [beyond, pages]);
   return (
     <>
-      {error && <p className="error" role="alert">{error} <button type="button" className="link" onClick={list.reload}>Try again</button></p>}
+      {error && <p className="error" role="alert">{error} <button type="button" className="link" onClick={list.reload}>Try again</button> {list.filtered && <button type="button" className="link" onClick={list.clear}>Clear filters</button>}</p>}
+      {result && (
+        <div className="list-head">
+          <p role="status">{result.total > 0 && !beyond && `Showing ${((result.page - 1) * result.pageSize + 1).toLocaleString('en-IN')} to ${((result.page - 1) * result.pageSize + result.items.length).toLocaleString('en-IN')} of ${result.total.toLocaleString('en-IN')}`}</p>
+          {list.filtered && <button type="button" className="link" onClick={list.clear}><Icon name="close" />Clear filters</button>}
+          <button type="button" className="link" disabled={loading} onClick={list.reload}><Icon name="spin" />Refresh</button>
+        </div>
+      )}
       {result && (
         <div className="table-wrapper" role="region" aria-label={label} aria-busy={loading} tabIndex={0}>
           <table>

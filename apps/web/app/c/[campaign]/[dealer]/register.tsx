@@ -23,10 +23,9 @@ export function Register({ page: { campaign, texts }, mobile, onDone, onExpired 
   const fields = campaign.registrationFields;
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const element = event.currentTarget;
-    const data = new FormData(element);
+    const data = new FormData(event.currentTarget);
     const body = form.check(registrationSchema(fields), { ...Object.fromEntries(fields.map(f => [f.key, data.get(f.key) ?? ''])), name: data.get('name'), consent: data.has('consent') });
-    if (!body) { requestAnimationFrame(() => element.querySelector<HTMLElement>('[aria-invalid=true]')?.focus()); return; }
+    if (!body) return;
     void form.run(async () => {
       try { onDone(await api<PlayState>('/play/register', { method: 'POST', body })); }
       catch (e) { if (e instanceof ApiError && e.code === 'UNAUTHENTICATED') onExpired(); else throw e; }

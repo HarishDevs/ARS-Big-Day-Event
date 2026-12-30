@@ -28,7 +28,8 @@ export default function CollectionsPage() {
         <Filter list={list} name="status" label="Status" all="All" options={STATUS} />
       </div>
       <Toast message={notice} onDone={clear} />
-      <Results list={list} label="Won gifts" columns={['Customer', 'Gift', 'Reference', 'Dealer', 'Won', 'Status']} empty="No gifts match." row={c => (
+      <Results list={list} label="Won gifts" columns={['Customer', 'Gift', 'Reference', 'Dealer', 'Won', 'Status']}
+        empty={list.query.search && list.query.status ? <>No match under "{STATUS[list.query.status as CollectionStatus]}".<br /><button type="button" className="button quiet" onClick={() => list.filter({ status: '' })}>Look under every status</button></> : 'No gifts match.'} row={c => (
         <tr key={c.id}>
           <th scope="row">{c.customer}<small>{c.mobile}</small></th>
           <td data-label="Gift">{c.gift}</td>
@@ -43,7 +44,7 @@ export default function CollectionsPage() {
             {c.message && <small>{MESSAGE[c.message]}</small>}
           </td>
           <td className="actions">
-            {c.status === 'RESERVED' && <button type="button" className="link" aria-label={`Give gift to ${c.customer}`} onClick={() => setOpen({ item: c, action: 'issue' })}>Give gift</button>}
+            {c.status === 'RESERVED' && <button type="button" className="button" aria-label={`Give gift to ${c.customer}`} onClick={() => setOpen({ item: c, action: 'issue' })}>Give gift</button>}
             {c.status === 'RESERVED' && mayCancel && <button type="button" className="link" aria-label={`Cancel gift for ${c.customer}`} onClick={() => setOpen({ item: c, action: 'cancel' })}>Cancel</button>}
             {c.maySend && <button type="button" className="link" aria-label={`${c.message ? 'Send again' : 'Send thanks'} to ${c.customer}`} onClick={() => setOpen({ item: c, action: 'message' })}>{c.message ? 'Send again' : 'Send thanks'}</button>}
           </td>

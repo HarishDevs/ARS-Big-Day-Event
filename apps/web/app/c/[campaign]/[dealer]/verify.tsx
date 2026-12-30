@@ -59,7 +59,7 @@ export function Verify({ campaign, dealer, onVerified, onBack }: { campaign: str
         : <div className="field">
             <label htmlFor="mobile">{t('Mobile number')}</label>
             <small id="mobile-hint">{t('We send you a code by SMS to check it.')}</small>
-            <PhoneBox id="mobile" name="mobile" placeholder={t('Enter your mobile number')} aria-invalid={!!form.errors.mobile} aria-describedby="mobile-hint mobile-error" />
+            <PhoneBox id="mobile" name="mobile" defaultValue={mobile.slice(-10)} placeholder={t('Enter your mobile number')} aria-invalid={!!form.errors.mobile} aria-describedby="mobile-hint mobile-error" />
             <span id="mobile-error" className="error">{form.errors.mobile}</span>
           </div>}
       <p className={`error ${form.failure && form.failure === form.errors.code ? 'heard' : ''}`} role="alert">{form.failure}</p>

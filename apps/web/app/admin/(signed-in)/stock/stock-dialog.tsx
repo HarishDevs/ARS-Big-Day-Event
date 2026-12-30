@@ -12,6 +12,7 @@ export function StockDialog({ row, action, onClose, onSaved }: { row: StockRow; 
   const form = useForm();
   // Kept while this form is open, so pressing Save again after a lost connection cannot count twice.
   const [requestId] = useState(() => crypto.randomUUID());
+  const [typed, setTyped] = useState('');
   const present = row.available + row.reserved;
   const target = { requestId, campaignId: row.campaign.id, dealerId: row.dealer.id, giftId: row.gift.id };
 
@@ -32,12 +33,17 @@ export function StockDialog({ row, action, onClose, onSaved }: { row: StockRow; 
       if (body) void form.run(async () => { const { reference } = await api<{ reference: string }>('/admin/inventory/transfers', { method: 'POST', body }); onSaved(`Moved ${quantity}. Reference ${reference}.`); });
     }
   }
+  const n = /^\s*\d{1,9}\s*$/.test(typed) ? Number(typed) : null;
+  const after = n === null ? '' : action === 'add' ? `${row.available + n} will be available.`
+    : action === 'transfer' ? (n > 0 && n <= row.available ? `${row.available - n} will be left here.` : '')
+    : n === present ? 'This matches our records.' : `That is ${Math.abs(n - present)} ${n > present ? 'more' : 'fewer'} than our records say.`;
   return (
     <Dialog title={TITLE[action]} form={form} onSubmit={submit} onClose={onClose} action={action === 'transfer' ? 'Move' : 'Save'}>
       <p><b>{row.gift.name}</b><br />{row.dealer.name}, {row.campaign.name}<br />{row.available} available, {row.reserved} reserved for winners</p>
       {action === 'count'
-        ? <Input form={form} name="counted" inputMode="numeric" autoComplete="off" label="How many are at the dealer now?" hint={`Include the ${row.reserved} reserved for winners. Our records say ${present}.`} autoFocus />
-        : <Input form={form} name="quantity" inputMode="numeric" autoComplete="off" label={action === 'add' ? 'How many arrived?' : 'How many to move?'} autoFocus />}
+        ? <Input form={form} name="counted" inputMode="numeric" autoComplete="off" label="How many are at the dealer now?" hint={`Include the ${row.reserved} reserved for winners. Our records say ${present}.`} onInput={e => setTyped(e.currentTarget.value)} autoFocus />
+        : <Input form={form} name="quantity" inputMode="numeric" autoComplete="off" label={action === 'add' ? 'How many arrived?' : 'How many to move?'} onInput={e => setTyped(e.currentTarget.value)} autoFocus />}
+      <p role="status" className="muted">{after}</p>
       {action === 'transfer' && <ToDealer row={row} error={form.errors.toDealerId} />}
       <Input form={form} name="reason" label={action === 'count' ? 'Reason' : 'Note (optional)'} maxLength={500} />
     </Dialog>

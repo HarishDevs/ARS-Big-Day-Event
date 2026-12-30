@@ -50,15 +50,15 @@ export default function AdminHome() {
       {d && (
         <div className="dashboard" aria-busy={loading}>
           <dl className="figures" aria-label="Overview">
-            <Tile icon="campaign" label="Active campaigns" value={d.campaigns.active} href="/admin/campaigns" />
+            <Tile icon="campaign" label="Active campaigns" value={d.campaigns.active} href="/admin/campaigns?status=ACTIVE" />
             {d.activity && <>
               <Tile icon="users" label="Customers" value={d.activity.customers} href={to('customers')} />
               <Tile icon="wheel" label="Spins" value={d.activity.spins} href={to('performance')} />
             </>}
             {d.stock && <Tile icon="gift" label="Gifts available" value={d.stock.available} href={to('gifts')} />}
             {d.setup && !d.activity && <>
-              <Tile icon="dealer" label="Active dealers" value={d.setup.dealers} href="/admin/dealers" />
-              <Tile icon="gift" label="Active gifts" value={d.setup.gifts} href="/admin/gifts" />
+              <Tile icon="dealer" label="Active dealers" value={d.setup.dealers} href="/admin/dealers?status=ACTIVE" />
+              <Tile icon="gift" label="Active gifts" value={d.setup.gifts} href="/admin/gifts?status=ACTIVE" />
             </>}
           </dl>
           {d.activity && <WonGifts activity={d.activity} to={to} />}
@@ -86,10 +86,10 @@ export default function AdminHome() {
               <section className="panel" aria-labelledby="setup"><h2 id="setup"><Icon name="settings" />Set-up</h2>
                 <dl className="rows">
                   <Tile label="All campaigns" value={d.campaigns.total} href="/admin/campaigns" />
-                  <Tile label="Active dealers" value={d.setup.dealers} href="/admin/dealers" />
-                  <Tile label="Active gifts" value={d.setup.gifts} href="/admin/gifts" />
+                  <Tile label="Active dealers" value={d.setup.dealers} href="/admin/dealers?status=ACTIVE" />
+                  <Tile label="Active gifts" value={d.setup.gifts} href="/admin/gifts?status=ACTIVE" />
                   <Tile label="Gifts without a picture" value={d.setup.giftsWithoutPicture} href="/admin/gifts" alert />
-                  {d.system && <Tile label="Active users" value={d.system.users} href="/admin/users" />}
+                  {d.system && <Tile label="Active users" value={d.system.users} href="/admin/users?status=ACTIVE" />}
                 </dl>
               </section>
             )}

@@ -3,7 +3,7 @@ import { SALESFORCE_SOURCES, type SalesforceField, type SalesforceOverview, type
 import { salesforceSettingsSchema } from '@bigday/validation';
 import Link from 'next/link';
 import { useRef, useState, type FormEvent } from 'react';
-import { Input, useForm } from '@/components/form';
+import { Input, useForm, useUnsaved } from '@/components/form';
 import { api } from '@/lib/api';
 
 type Row = SalesforceField & { key: number };
@@ -13,6 +13,8 @@ export function SettingsForm({ settings, connection, onSaved }: { settings: Sale
   const next = useRef(settings.fields.length);
   const [rows, setRows] = useState<Row[]>(() => settings.fields.map((f, key) => ({ ...f, key })));
   const [checked, setChecked] = useState<string[] | null>(null);
+  const [touched, setTouched] = useState(false);
+  useUnsaved(touched);
   const change = (key: number, part: Partial<SalesforceField>) => { setChecked(null); setRows(all => all.map(r => (r.key === key ? { ...r, ...part } : r))); };
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -25,11 +27,12 @@ export function SettingsForm({ settings, connection, onSaved }: { settings: Sale
     if (body) void form.run(async () => {
       if (onlyCheck) { setChecked((await api<{ problems: string[] }>('/admin/salesforce/check', { method: 'POST', body })).problems); return; }
       await api('/admin/salesforce/settings', { method: 'PUT', body });
+      setTouched(false);
       await onSaved('Salesforce settings saved.');
     });
   }
   return (
-    <form className="panel" onSubmit={submit} noValidate aria-label="Salesforce settings">
+    <form className="panel" onSubmit={submit} onChange={() => setTouched(true)} noValidate aria-label="Salesforce settings">
       <h2>Settings</h2>
       <p>{connection.ready
         ? <>Connected app for <b>{connection.address}</b>, version {connection.apiVersion}.</>
@@ -48,7 +51,7 @@ export function SettingsForm({ settings, connection, onSaved }: { settings: Sale
               <select value={r.source} onChange={e => change(r.key, { source: e.target.value as SalesforceSource })}>{Object.entries(SALESFORCE_SOURCES).map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>
             </label>
             {r.source === 'fixed' && <label className="field">Text<input value={r.value ?? ''} maxLength={255} autoComplete="off" onChange={e => change(r.key, { value: e.target.value })} /></label>}
-            <button type="button" className="link" aria-label={`Remove field ${r.field || i + 1}`} onClick={() => { setChecked(null); setRows(all => all.filter(x => x.key !== r.key)); }}>Remove</button>
+            <button type="button" className="link" aria-label={`Remove field ${r.field || i + 1}`} onClick={() => { setTouched(true); setChecked(null); setRows(all => all.filter(x => x.key !== r.key)); }}>Remove</button>
           </div>
         ))}
         <button type="button" className="link" disabled={rows.length >= 40} onClick={() => setRows(all => [...all, { key: next.current++, field: '', source: 'fixed', value: null }])}>Add a field</button>
