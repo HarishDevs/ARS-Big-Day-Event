@@ -7,6 +7,7 @@ import type { AppConfig } from './common/config.js';
 import { CryptoService } from './common/crypto.service.js';
 import { GiftMessages } from './collections/gift-messages.service.js';
 import type { DatabaseService } from './database/database.module.js';
+import { StockService } from './inventory/stock.service.js';
 import { SalesforceSync } from './salesforce/sync.service.js';
 import { SettingsService } from './settings/settings.service.js';
 import { addFirstEmail, createSuperAdmin } from './users/first-admin.js';
@@ -59,12 +60,17 @@ export function sendGiftMessagesRegularly(app: INestApplicationContext, every = 
   const messages = app.get(GiftMessages, { strict: false });
   return regularly('gift messages', every, () => messages.run());
 }
+/** Ends reservations that were not collected in time, so that nobody has to wait for it after a quiet night. Stops after 1,000 and carries on a minute later. */
+export function endReservationsRegularly(app: INestApplicationContext, every = 60_000): () => void {
+  const stock = app.get(StockService, { strict: false });
+  return regularly('expired reservations', every, async () => { for (let i = 0; i < 20 && await stock.expireDue(); i++); });
+}
 function regularly(what: string, every: number, work: () => Promise<unknown>): () => void {
   let busy = false;
   const timer = setInterval(async () => {
     if (busy) return;
     busy = true;
-    try { await work(); } catch (error) { console.error(`Sending ${what} failed: ${(error as Error).name}`); } finally { busy = false; }
+    try { await work(); } catch (error) { console.error(`Regular work (${what}) failed: ${(error as Error).name}`); } finally { busy = false; }
   }, every);
   timer.unref();
   return () => clearInterval(timer);

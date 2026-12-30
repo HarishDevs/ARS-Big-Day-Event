@@ -4,7 +4,7 @@ import { createServer, type IncomingHttpHeaders } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, test } from 'node:test';
 import { loadConfig } from './common/config.js';
-import { CeoitboxGiftSender, CeoitboxSender, createSmsSender, SmartPingSender, smsFailure, type SmsRefused } from './customer-auth/sms.js';
+import { CeoitboxGiftSender, CeoitboxSender, certainlyNotSent, createSmsSender, RelaySender, SmartPingSender, smsFailure, type SmsRefused } from './customer-auth/sms.js';
 
 const got: { url: string; headers: IncomingHttpHeaders; body: any }[] = [];
 let reply: { status: number; body: string } = { status: 200, body: '' };
@@ -95,4 +95,25 @@ test('settings: the relay needs a safe address and a long key, but no SmartPing 
     assert.throws(() => loadConfig({ ...relay, SMS_RELAY_URL }), /SMS_RELAY_URL: must be/, SMS_RELAY_URL);
   assert.throws(() => loadConfig({ ...relay, SMS_RELAY_KEY: '' }), /SMS_RELAY_KEY: is needed/);
   assert.throws(() => loadConfig({ ...relay, SMS_RELAY_KEY: 'too-short' }), e => /SMS_RELAY_KEY: must have/.test((e as Error).message) && !(e as Error).message.includes('too-short'));
+});
+
+test('only a clear refusal counts as "certainly not sent"', async () => {
+  const direct = new SmartPingSender(loadConfig(env), address);
+  const relay = new RelaySender({ SMS_RELAY_URL: address, SMS_RELAY_KEY: 'k' });
+  const told = (status: number, reason: string) => ({ status, body: JSON.stringify({ accepted: false, reason }) });
+  for (const [sender, answer, certain] of [
+    [direct, { status: 200, body: '{"statusCode":7001}' }, true], [direct, { status: 401, body: '{}' }, true], [direct, { status: 200, body: '<html>busy</html>' }, false],
+    [direct, { status: 502, body: '{"statusCode":7001}' }, false], [direct, { status: 504, body: '' }, false], [direct, { status: 408, body: '' }, false], [direct, { status: 200, body: '{"statusCode":200}' }, false],
+    [relay, told(502, 'smartping http 200, code 7001'), true], [relay, told(502, 'smartping http 401'), true], [relay, told(502, 'smartping no answer, curl 7'), true], [relay, told(503, 'relay not set up'), true], [relay, told(403, 'relay key'), true],
+    [relay, told(502, 'smartping no answer, curl 28'), false], [relay, told(502, 'smartping no answer, curl 56'), false], [relay, told(502, 'smartping http 200'), false], [relay, told(502, 'smartping http 504'), false], [relay, { status: 504, body: '' }, false], [relay, { status: 200, body: '' }, false],
+  ] as const) {
+    reply = answer;
+    await assert.rejects(sender.send(message), e => { assert.equal(certainlyNotSent(e), certain, `${sender.name} ${JSON.stringify(answer)}`); return true; });
+  }
+  assert.equal(certainlyNotSent(new DOMException('late', 'TimeoutError')), false);
+  const closed = createServer().listen(0, '127.0.0.1');
+  await new Promise(done => closed.once('listening', done));
+  const { port } = closed.address() as AddressInfo;
+  await new Promise(done => closed.close(done));
+  await assert.rejects(new SmartPingSender(loadConfig(env), `http://127.0.0.1:${port}/`).send(message), certainlyNotSent);
 });

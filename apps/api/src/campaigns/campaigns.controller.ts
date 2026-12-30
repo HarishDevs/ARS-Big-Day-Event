@@ -30,7 +30,7 @@ export class CampaignsController {
   status(@Id() id: string, @Body(new ZodPipe(campaignStatusSchema)) body: z.output<typeof campaignStatusSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.campaigns.setStatus(id, body.status, admin, req); }
 
   @RequirePermission('campaigns.manage') @Put(':id/dealers')
-  dealers(@Id() id: string, @Body(new ZodPipe(campaignDealersSchema)) body: z.output<typeof campaignDealersSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.campaigns.setDealers(id, body.dealerIds, admin, req); }
+  dealers(@Id() id: string, @Body(new ZodPipe(campaignDealersSchema)) body: z.output<typeof campaignDealersSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.campaigns.setDealers(id, body, admin, req); }
 
   @RequirePermission('campaigns.view') @Get(':id/dealers/:dealerId/gifts')
   wheel(@Id() id: string, @DealerId() dealerId: string, @Admin() admin: AdminAccess) { return this.campaigns.wheel(id, dealerId, admin); }

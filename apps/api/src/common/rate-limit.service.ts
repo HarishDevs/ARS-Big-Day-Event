@@ -12,7 +12,7 @@ export class RateLimitService {
    * Counts one hit and refuses once there are more than `limit` in the current window.
    * Inside a transaction it also makes others using the same key wait their turn.
    */
-  async hit(key: string, limit: number, windowSeconds: number, tx?: Prisma.TransactionClient): Promise<void> {
+  async hit(key: string, limit: number, windowSeconds: number, tx?: Prisma.TransactionClient): Promise<{ key: string; windowStart: Date }> {
     const now = Date.now();
     const start = Math.floor(now / 1000 / windowSeconds) * windowSeconds * 1000;
     const end = new Date(start + windowSeconds * 1000);
@@ -26,6 +26,12 @@ export class RateLimitService {
     const hits = await (tx ? count(tx) : retryDeadlock(() => client.$transaction(count, { maxWait: 10_000 })));
     if (!tx && Math.random() < 0.01) await retryDeadlock(() => client.$executeRaw`DELETE FROM rate_limit_buckets WHERE expires_at < ${new Date(now - 60_000)} LIMIT 500`);
     if (hits > limit) throw new AppError('RATE_LIMITED', 429, 'Too many attempts. Please wait and try again.', undefined, Math.ceil((end.getTime() - now) / 1000));
+    return { key, windowStart };
+  }
+
+  /** Takes one hit back, in the window it was counted in. Only for something that certainly did not happen. */
+  async giveBack({ key, windowStart }: { key: string; windowStart: Date }): Promise<void> {
+    await retryDeadlock(() => this.database.client.$executeRaw`UPDATE rate_limit_buckets SET hits = hits - 1 WHERE bucket_key = ${key} AND window_start = ${windowStart} AND hits > 0`);
   }
 }
 

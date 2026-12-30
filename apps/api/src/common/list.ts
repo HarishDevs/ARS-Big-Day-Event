@@ -8,6 +8,9 @@ export const listSchema = pageSchema.extend({ search: z.string().trim().max(100)
 export type ListQuery = z.output<typeof listSchema>;
 /** For a text search: % _ and \\ typed by a person are looked for as they are, not as wildcards. */
 export const literal = (text: string) => text.replace(/[\\%_]/g, '\\$&');
+/** The name given with this entry. The customer's own record has the latest one, which can be from another campaign and another person with the same phone. */
+export const enteredName = (p: { lead: { customerName: string } | null; customer: { name: string } }): string => p.lead?.customerName ?? p.customer.name;
+export const nameContains = (text: string): Prisma.ParticipationWhereInput[] => [{ lead: { customerName: { contains: text } } }, { lead: null, customer: { name: { contains: text } } }];
 export const slice = (q: { page: number; pageSize: number }) => ({ skip: (q.page - 1) * q.pageSize, take: q.pageSize });
 export async function pageOf<T>(q: { page: number; pageSize: number }, rows: Promise<T[]>, total: Promise<number>): Promise<Page<T>> {
   const [items, count] = await Promise.all([rows, total]);

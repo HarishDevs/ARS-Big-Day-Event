@@ -60,6 +60,15 @@ test('giving a gift sends one message, however often the button is pressed', asy
   assert.equal(sent.length, 1, 'a message that was sent is not sent again');
 });
 
+test('the message uses the name given in that campaign, not a later one', async () => {
+  const w = await win();
+  const { spinResult } = await db.giftIssuance.findUniqueOrThrow({ where: { id: w.id }, include: { spinResult: true } });
+  await db.customerLead.create({ data: { participationId: spinResult.participationId, customerName: 'Ravi' } });
+  await db.customer.update({ where: { id: w.customer.id }, data: { name: 'Divya' } });
+  await ok(issue(w.id)); await settle();
+  assert.deepEqual(sent.map(m => m.name), ['Ravi']);
+});
+
 test('a cancelled gift gets no message', async () => {
   const w = await win();
   await ok(t.call('POST', `/admin/collections/${w.id}/cancel`, central, { remarks: 'Changed their mind' }));

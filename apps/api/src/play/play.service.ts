@@ -7,6 +7,7 @@ import { BrandingService } from '../branding/branding.service.js';
 import { CampaignClock } from '../campaigns/campaign-clock.service.js';
 import { AppError } from '../common/app-error.js';
 import { CryptoService } from '../common/crypto.service.js';
+import { enteredName } from '../common/list.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { DatabaseService } from '../database/database.module.js';
 import { imageRef } from '../files/files.controller.js';
@@ -23,7 +24,7 @@ const newReference = () => `BD-${Array.from({ length: 8 }, () => LETTERS[randomI
 const STATE = { SCHEDULED: 'UPCOMING', ACTIVE: 'OPEN', PAUSED: 'PAUSED', COMPLETED: 'ENDED', ARCHIVED: 'ENDED' } as const;
 
 const include = {
-  customer: { select: { name: true } },
+  customer: { select: { name: true } }, lead: { select: { customerName: true } },
   campaignDealer: { select: { campaign: { select: { code: true, name: true } }, dealer: { select: { code: true, name: true } } } },
   spinResult: { include: { issuance: true, inventory: { select: { giftId: true, campaignGift: { select: { displayName: true, displayImageId: true, gift: { select: { name: true, imageId: true, translations: true } } } } } } } },
 } satisfies Prisma.ParticipationInclude;
@@ -100,7 +101,7 @@ export class PlayService {
       return { campaignCode: campaign.code, dealerCode: dealer.code, step: 'REGISTER', name: null, result: null };
     }
     const result = resultOf(entry);
-    return { campaignCode: entry.campaignDealer.campaign.code, dealerCode: entry.campaignDealer.dealer.code, step: result ? 'DONE' : 'SPIN', name: entry.customer.name, result };
+    return { campaignCode: entry.campaignDealer.campaign.code, dealerCode: entry.campaignDealer.dealer.code, step: result ? 'DONE' : 'SPIN', name: enteredName(entry), result };
   }
 
   /** Registering again changes nothing and returns where the customer has got to. */

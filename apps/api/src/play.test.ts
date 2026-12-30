@@ -256,3 +256,15 @@ test('access: a verified number is needed, and an admin session is not one', asy
     assert.equal((await t.call('POST', '/play/spin', cookie)).status, 401);
   }
 });
+
+test('names: every campaign keeps the name that was given in it, for staff, their search and the customer', async () => {
+  const [a, b] = [await setup([3]), await setup([3])], mobile = newMobile();
+  const first = await verified(a, dealerA, mobile);
+  await ok(register(first, { name: 'Ravi Shankar' })); await ok(spin(first));
+  const second = await verified(b, dealerA, mobile);
+  await ok(register(second, { name: 'Divya Ravi' })); await ok(spin(second));
+  const list = async (campaignId: string, search = '') => (await ok(t.call('GET', `/admin/collections?campaignId=${campaignId}&search=${encodeURIComponent(search)}`, boss))).items.map((i: any) => i.customer);
+  assert.deepEqual([await list(a.id), await list(b.id)], [['Ravi Shankar'], ['Divya Ravi']]);
+  assert.deepEqual([await list(a.id, 'Shankar'), await list(a.id, 'Divya'), await list(b.id, 'Divya')], [['Ravi Shankar'], [], ['Divya Ravi']]);
+  assert.deepEqual([(await ok(me(first))).name, (await ok(me(second))).name], ['Ravi Shankar', 'Divya Ravi']);
+});

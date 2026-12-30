@@ -24,14 +24,22 @@ class FileSender implements SmsSender {
 }
 class NoSender implements SmsSender {
   readonly name = 'none';
-  send(): Promise<never> { return Promise.reject(new Error('No SMS provider is set up')); }
+  send(): Promise<never> { return Promise.reject(new SmsRefused('not set up', false, true)); }
 }
-/** Holds only the gateway's own number for the problem, so it is safe to log. */
+/** Holds only the gateway's own number for the problem, so it is safe to log. certain: the message was not sent, and will not be. */
 export class SmsRefused extends Error {
-  constructor(readonly reason: string, readonly retry = false) { super(`Message refused: ${reason}`); this.name = 'SmsRefused'; }
+  constructor(readonly reason: string, readonly retry = false, readonly certain = false) { super(`Message refused: ${reason}`); this.name = 'SmsRefused'; }
 }
 /** What may be logged about a failure. Other errors may hold the number or the code. */
 export const smsFailure = (error: unknown): string => (error instanceof SmsRefused ? error.reason : (error as Error).name).slice(0, 100);
+
+/** The connection was never made, so nothing can have been sent. */
+export const NOT_REACHED = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'UND_ERR_CONNECT_TIMEOUT']);
+export const reasonOf = (error: unknown): string => (error as { cause?: { code?: string } }).cause?.code ?? '';
+/** False if there is any doubt, as after a time-out: the message may still arrive. */
+export const certainlyNotSent = (error: unknown): boolean => (error instanceof SmsRefused ? error.certain : NOT_REACHED.has(reasonOf(error)));
+/** SmartPing said no in its own words, or did not accept the request at all. A 5xx, or a page instead of an answer, says nothing. */
+const refused = (status: number, code: unknown): boolean => (status >= 400 && status < 500 && status !== 408) || (status === 200 && Number.isInteger(code) && code !== 200);
 
 const SMARTPING = 'https://pgapi.smartping.ai/fe/api/v1/message';
 /** SmartPing's JSON request. It takes the password in a header, so it is never part of an address that servers write down. */
@@ -50,7 +58,7 @@ export class SmartPingSender implements SmsSender {
     });
     // It can answer 200 and still refuse, so only its own word for "accepted" counts.
     const reply = await res.json().catch(() => null) as { state?: unknown; statusCode?: unknown; transactionId?: unknown } | null;
-    if (!res.ok || reply?.state !== 'SUBMIT_ACCEPTED') throw new SmsRefused(`http ${res.status}${Number.isInteger(reply?.statusCode) ? `, code ${reply!.statusCode as number}` : ''}`);
+    if (!res.ok || reply?.state !== 'SUBMIT_ACCEPTED') throw new SmsRefused(`http ${res.status}${Number.isInteger(reply?.statusCode) ? `, code ${reply!.statusCode as number}` : ''}`, false, refused(res.status, reply?.statusCode));
     return reply.transactionId ? { providerMessageId: String(reply.transactionId).slice(0, 120) } : {};
   }
 }
@@ -68,7 +76,10 @@ export class RelaySender implements SmsSender {
     const reply = await res.json().catch(() => null) as { accepted?: unknown; id?: unknown; reason?: unknown } | null;
     if (!res.ok || reply?.accepted !== true) {
       const reason = typeof reply?.reason === 'string' && /^[a-z ,]+(\d{1,5}(, code \d{1,5})?)?$/.test(reply.reason) ? `: ${reply.reason}` : '';
-      throw new SmsRefused(`relay http ${res.status}${reason}`);
+      // The relay passes on what SmartPing said, or curl's number: 6 and 7 mean that SmartPing was never reached.
+      const said = /^: smartping http (\d+)(?:, code (\d+))?$/.exec(reason);
+      const certain = said ? refused(Number(said[1]), said[2] ? Number(said[2]) : undefined) : /curl [67]$/.test(reason) || reason === ': relay not set up' || (res.status >= 400 && res.status < 500 && res.status !== 408);
+      throw new SmsRefused(`relay http ${res.status}${reason}`, false, certain);
     }
     return reply.id ? { providerMessageId: String(reply.id).slice(0, 120) } : {};
   }

@@ -257,3 +257,82 @@ test('branding: a live campaign keeps its terms', async () => {
   await ok(call('PUT', `/admin/branding/campaigns/${id}`, brand, {}));
   assert.equal((await ok(call('GET', `/admin/campaigns/${id}`, boss))).termsAndConditions, 'Terms');
 });
+
+// ---------- Starting early, and two people at once ----------
+
+test('campaigns: "Start now" on a scheduled campaign starts it now; every other check stays', async () => {
+  const { id, campaign } = await readyCampaign({ startsAt: iso(1) });
+  assert.equal((await setStatus(id, 'ACTIVE')).status, 409, 'a draft with a start in the future is still refused');
+  await ok(setStatus(id, 'SCHEDULED'));
+  await db.campaign.update({ where: { id }, data: { termsAndConditions: null } });
+  assert.match((await setStatus(id, 'ACTIVE')).error.message, /terms/i);
+  await db.campaign.update({ where: { id }, data: { termsAndConditions: 'Terms' } });
+  const from = Date.now();
+  const started = await ok(setStatus(id, 'ACTIVE'));
+  assert.equal(started.status, 'ACTIVE');
+  assert.ok(Date.parse(started.startsAt) >= from - 1000 && Date.parse(started.startsAt) <= Date.now());
+  const line = await db.auditLog.findFirstOrThrow({ where: { entityId: id, action: 'campaign.status', actorUserId: { not: null } }, orderBy: { id: 'desc' } });
+  assert.deepEqual([(line.before as any).startsAt, (line.after as any).startsAt], [campaign.startsAt, started.startsAt]);
+  // The page that was open keeps working: only the start changed, and that is no longer edited.
+  await ok(call('PUT', `/admin/campaigns/${id}`, boss, { name: 'After the start', startsAt: started.startsAt, endsAt: iso(9), termsAndConditions: 'T', seenVersion: campaign.version }));
+});
+
+test('campaigns: saving over what someone else changed is refused, unless nothing is said about what was seen', async () => {
+  const { id, campaign, gift } = await readyCampaign();
+  const body = { name: campaign.name, startsAt: campaign.startsAt, endsAt: campaign.endsAt, termsAndConditions: 'Mine' };
+  const put = (extra: object) => call('PUT', `/admin/campaigns/${id}`, boss, { ...body, ...extra });
+  // A colleague corrects the terms under Branding.
+  await ok(call('PUT', `/admin/branding/campaigns/${id}`, brand, { termsAndConditions: 'Corrected' }));
+  const refused = await put({ seenVersion: campaign.version });
+  assert.equal(refused.status, 409);
+  assert.ok(refused.error.fields?.seenVersion);
+  assert.equal((await db.campaign.findUniqueOrThrow({ where: { id } })).termsAndConditions, 'Corrected');
+  const now = await ok(call('GET', `/admin/campaigns/${id}`, boss));
+  const saved = await ok(put({ seenVersion: now.version }));
+  assert.notEqual(saved.version, now.version);
+  // A new status is not a change of the details.
+  await ok(setStatus(id, 'ACTIVE'));
+  await ok(put({ seenVersion: saved.version }));
+  await ok(put({}));
+
+  const dealers = (dealerIds: string[], seenIds?: string[]) => call('PUT', `/admin/campaigns/${id}/dealers`, boss, { dealerIds, seenIds });
+  await ok(dealers([dealerA, dealerB], [dealerA]));
+  assert.equal((await dealers([dealerA], [dealerA])).status, 409);
+  await ok(dealers([dealerB, dealerA], [dealerB, dealerA]));
+  const seen = [{ giftId: gift.id }], second = await newGift();
+  await ok(setWheel(id, dealerA, [...seen, { giftId: second.id }], { seen }));
+  assert.equal((await setWheel(id, dealerA, seen, { seen })).status, 409);
+  await ok(setWheel(id, dealerA, seen));
+});
+
+test('campaigns: a wheel copied to all dealers records what each of them had', async () => {
+  const { id, gift } = await readyCampaign();
+  await ok(call('PUT', `/admin/campaigns/${id}/dealers`, boss, { dealerIds: [dealerA, dealerB] }));
+  const other = await newGift();
+  await ok(setWheel(id, dealerB, [{ giftId: other.id, weight: 7 }]));
+  await ok(setWheel(id, dealerA, [{ giftId: gift.id }], { copyToAll: true }));
+  const line = await db.auditLog.findFirstOrThrow({ where: { entityId: id, action: 'campaign.wheel' }, orderBy: { id: 'desc' } });
+  assert.deepEqual((line.before as any).others, { 'D-B': [{ code: other.code, weight: 7, status: 'ACTIVE' }] });
+});
+
+test('campaigns: the longest texts in all five languages can be saved; other requests stay small', async () => {
+  const c = await newCampaign();
+  const long = (n: number) => 'அ'.repeat(n);
+  const texts = { name: long(160), description: long(5000), termsAndConditions: long(20_000) };
+  const languages = ['ta', 'ml', 'kn', 'te'];
+  const body = { ...texts, startsAt: c.startsAt, endsAt: c.endsAt, translations: Object.fromEntries(languages.map(l => [l, texts])) };
+  assert.equal((await ok(call('PUT', `/admin/campaigns/${c.id}`, boss, body))).translations.te.termsAndConditions.length, 20_000);
+  const look = { welcomeMessage: long(500), instructions: long(5000) };
+  await ok(call('PUT', `/admin/branding/campaigns/${c.id}`, boss, { ...look, termsAndConditions: long(20_000), translations: Object.fromEntries(languages.map(l => [l, look])) }));
+  assert.equal((await call('POST', '/admin/dealers', boss, { name: long(40_000) })).status, 413);
+  assert.equal((await call('POST', '/auth/otp/send', undefined, { mobile: long(40_000) })).status, 413);
+  assert.equal((await call('PUT', `/admin/campaigns/${c.id}`, boss, { ...body, description: long(400_000) })).status, 413);
+});
+
+test('campaigns: the page can tell which dealers have nothing to win', async () => {
+  const { id, gift } = await readyCampaign();
+  const inStock = async () => (await ok(call('GET', `/admin/campaigns/${id}`, brand))).dealers.map((d: any) => d.inStock);
+  assert.deepEqual(await inStock(), [false]);
+  await db.dealerGiftInventory.create({ data: { campaignId: id, dealerId: dealerA, giftId: gift.id, allocated: 2, available: 2 } });
+  assert.deepEqual(await inStock(), [true]);
+});

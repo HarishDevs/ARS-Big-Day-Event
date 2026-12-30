@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { CAMPAIGN_NEXT, type CampaignDetail, type CampaignStatus, type CampaignSummary, type Page, type RegistrationField, type Translations, type WheelGift } from '@bigday/shared-types';
 import type { Campaign, Prisma } from '@bigday/database';
@@ -22,7 +23,17 @@ const auditView = (c: Campaign) => ({
   code: c.code, name: c.name, description: c.description, startsAt: c.startsAt.toISOString(), endsAt: c.endsAt.toISOString(), status: c.status,
   winningStrategy: c.winningStrategy, reservationDays: c.reservationDays, registrationFields: c.registrationConfig ?? [], termsAndConditions: c.termsAndConditions, translations: c.translations ?? {},
 });
-const toData = ({ registrationFields, ...rest }: Update) => ({ ...rest, registrationConfig: registrationFields });
+/**
+ * Changes when the details change, but not with the status, so that a campaign that starts by itself does not disturb the person editing it.
+ * The start is separate: it cannot be edited any more once the campaign has started.
+ */
+const versionOf = (c: Campaign) => {
+  const { code: _, status, startsAt, ...details } = auditView(c);
+  return `${createHash('sha256').update(JSON.stringify(details)).digest('hex').slice(0, 24)}.${Date.parse(startsAt)}`;
+};
+const CHANGED = 'Someone else changed this while you were working on it. Nothing was saved, and what you typed is still here.';
+/** The part of a request that says what the person saw is not saved. */
+const toData = ({ registrationFields, seenVersion: _, ...rest }: Update) => ({ ...rest, registrationConfig: registrationFields });
 
 @Injectable()
 export class CampaignsService {
@@ -55,11 +66,13 @@ export class CampaignsService {
       } },
     });
     if (!c) throw new AppError('NOT_FOUND', 404, 'Not found.');
+    const stocked = new Set((await this.database.client.dealerGiftInventory.findMany({ where: { campaignId: id, available: { gt: 0 }, campaignGift: { status: 'ACTIVE' } }, select: { dealerId: true }, distinct: ['dealerId'] })).map(s => s.dealerId));
     return {
       id: c.id, code: c.code, name: c.name, status: c.status, startsAt: c.startsAt.toISOString(), endsAt: c.endsAt.toISOString(),
       description: c.description, termsAndConditions: c.termsAndConditions, registrationFields: (c.registrationConfig ?? []) as unknown as RegistrationField[],
       reservationDays: c.reservationDays, winningStrategy: c.winningStrategy, translations: (c.translations ?? {}) as Translations,
-      dealers: c.dealers.map(d => ({ ...d.dealer, status: d.status, giftCount: d._count.gifts })),
+      version: versionOf(c),
+      dealers: c.dealers.map(d => ({ ...d.dealer, status: d.status, giftCount: d._count.gifts, inStock: stocked.has(d.dealerId) })),
     };
   }
 
@@ -77,6 +90,10 @@ export class CampaignsService {
     await this.locked(id, async (tx, before) => {
       const started = before.status === 'ACTIVE' || before.status === 'PAUSED';
       if (started && input.startsAt.getTime() !== before.startsAt.getTime()) throw conflict('The campaign has already started.', { startsAt: 'The start cannot be changed once the campaign has started.' });
+      if (input.seenVersion) {
+        const [seen, now] = [input.seenVersion, versionOf(before)].map(v => (started ? v.split('.')[0] : v));
+        if (seen !== now) throw conflict(CHANGED, { seenVersion: CHANGED });
+      }
       if (before.status !== 'DRAFT') {
         if (input.endsAt <= new Date()) throw conflict('The end must be in the future.', { endsAt: 'Choose a time in the future, or complete the campaign.' });
         if (!input.termsAndConditions) throw conflict('Terms and conditions are needed.', { termsAndConditions: 'These are needed while the campaign is scheduled or running.' });
@@ -92,17 +109,23 @@ export class CampaignsService {
     await this.locked(id, async (tx, before) => {
       if (!CAMPAIGN_NEXT[before.status].includes(status)) throw conflict(`A ${before.status.toLowerCase()} campaign cannot be changed to ${status.toLowerCase()}.`);
       if (status === 'SCHEDULED' || status === 'ACTIVE') await this.requireReady(tx, before, status);
-      await tx.campaign.update({ where: { id }, data: { status } });
-      await this.audit.record(tx, req, { action: 'campaign.status', entityType: 'campaign', entityId: id, actorUserId: admin.userId, before: { status: before.status }, after: { status } });
+      // Starting before the planned time moves the start, or customers would still be told to wait.
+      const startsAt = before.status === 'SCHEDULED' && status === 'ACTIVE' && before.startsAt > new Date() ? new Date() : undefined;
+      await tx.campaign.update({ where: { id }, data: { status, ...(startsAt && { startsAt }) } });
+      await this.audit.record(tx, req, {
+        action: 'campaign.status', entityType: 'campaign', entityId: id, actorUserId: admin.userId,
+        before: { status: before.status, ...(startsAt && { startsAt: before.startsAt.toISOString() }) }, after: { status, ...(startsAt && { startsAt: startsAt.toISOString() }) },
+      });
     }, true);
     return this.one(id, admin);
   }
 
   /** Dealers left out are removed, or switched off if gifts or visitors are already linked to them. */
-  async setDealers(id: string, dealerIds: string[], admin: AdminAccess, req: Request): Promise<CampaignDetail> {
+  async setDealers(id: string, { dealerIds, seenIds }: { dealerIds: string[]; seenIds?: string[] | undefined }, admin: AdminAccess, req: Request): Promise<CampaignDetail> {
     await this.locked(id, async (tx, campaign) => {
       const now = await tx.campaignDealer.findMany({ where: { campaignId: id }, include: { dealer: { select: { code: true } }, _count: { select: { gifts: true, participations: true, qrCodes: true } } } });
       const current = new Map(now.map(d => [d.dealerId, d]));
+      if (seenIds && [...seenIds].sort().join() !== now.filter(d => d.status === 'ACTIVE').map(d => d.dealerId).sort().join()) throw conflict(CHANGED, { seenIds: CHANGED });
       const wanted = new Set(dealerIds);
       const on = dealerIds.filter(d => current.get(d)?.status !== 'ACTIVE');
       if (await tx.dealer.count({ where: { id: { in: on }, status: 'ACTIVE' } }) !== on.length)
@@ -143,6 +166,11 @@ export class CampaignsService {
       await requireImages(tx, Object.fromEntries(input.gifts.map((g, i) => [`gifts.${i}.displayImageId`, g.displayImageId])));
       const dealerIds = links.map(l => l.dealerId);
       const rows = await tx.campaignGift.findMany({ where: { campaignId, dealerId: { in: dealerIds } }, include: { gift: { select: { code: true } }, inventory: { select: { id: true } } } });
+      if (input.seen) {
+        const line = (g: { giftId: string; displayName: string | null; displayImageId: string | null; weight: number; status: string }) => [g.giftId, g.displayName, g.displayImageId, g.weight, g.status];
+        const now = rows.filter(r => r.dealerId === dealerId).sort((a, b) => a.displayOrder - b.displayOrder || (a.id < b.id ? -1 : 1));
+        if (JSON.stringify(input.seen.map(line)) !== JSON.stringify(now.map(line))) throw conflict(CHANGED, { seen: CHANGED });
+      }
       const gifts = new Map((await tx.giftMaster.findMany({ where: { id: { in: input.gifts.map(g => g.giftId) } } })).map(g => [g.id, g]));
       const create: Prisma.CampaignGiftCreateManyInput[] = [];
       const remove: string[] = [];
@@ -163,9 +191,11 @@ export class CampaignsService {
       await tx.campaignGift.deleteMany({ where: { id: { in: remove } } });
       await tx.campaignGift.updateMany({ where: { id: { in: switchOff } }, data: { status: 'INACTIVE', displayOrder: 1000 } });
       await tx.campaignGift.createMany({ data: create });
+      const giftsOf = (target: string) => rows.filter(r => r.dealerId === target).map(r => ({ code: r.gift.code, weight: r.weight, status: r.status }));
       await this.audit.record(tx, req, {
         action: 'campaign.wheel', entityType: 'campaign', entityId: campaignId, dealerId, actorUserId: admin.userId,
-        before: { gifts: rows.filter(r => r.dealerId === dealerId).map(r => ({ code: r.gift.code, weight: r.weight, status: r.status })) },
+        // With copyToAll the other dealers' wheels are replaced as well.
+        before: { gifts: giftsOf(dealerId), ...(links.length > 1 && { others: Object.fromEntries(links.filter(l => l.dealerId !== dealerId).map(l => [l.dealer.code, giftsOf(l.dealerId)])) }) },
         after: { dealers: links.map(l => l.dealer.code), gifts: input.gifts.map(g => ({ code: gifts.get(g.giftId)!.code, weight: g.weight, status: g.status })) },
       });
     });
@@ -181,7 +211,8 @@ export class CampaignsService {
   private async requireReady(tx: Prisma.TransactionClient, c: Campaign, status: 'SCHEDULED' | 'ACTIVE'): Promise<void> {
     const now = new Date();
     if (c.endsAt <= now) throw conflict('The end date has passed. Change it first.');
-    if (status === 'ACTIVE' && c.startsAt > now) throw conflict('The start is still in the future. Schedule the campaign, or change the start.');
+    // A scheduled campaign may be started before its time. A draft may not: its start may just as well be a mistake.
+    if (status === 'ACTIVE' && c.status !== 'SCHEDULED' && c.startsAt > now) throw conflict('The start is still in the future. Schedule the campaign, or change the start.');
     if (!c.termsAndConditions) throw conflict('Add the terms and conditions first.');
     const dealers = await tx.campaignDealer.findMany({ where: { campaignId: c.id, status: 'ACTIVE' }, select: { dealer: { select: { name: true } }, _count: { select: { gifts: { where: { status: 'ACTIVE' } } } } } });
     if (!dealers.length) throw conflict('Add at least one dealer first.');
