@@ -50,6 +50,7 @@ Last updated: 2026-12-30
 | Q13 | Does GoDaddy back up the managed MySQL database, and how is it restored? If not, the app needs a backup of its own ([details](documentation/DEPLOYMENT/BACKUP.md)). | Going live |
 | Q14 | Test data on the live site can now be deleted by a Super Admin (D32), so a new database is not needed for that. Has it been deleted? The audit log keeps its lines. | Going live |
 | Q17 | For the WhatsApp message (D36): the approved template ([text and steps](documentation/DEPLOYMENT/WHATSAPP.md)), the link of the group or community, and which address is the ARS website? `www.arssteels.net` answers, but with a "Coming Soon" page. | Switching the message on |
+| Q19 | With one campaign per dealer (D39), the rule of one entry per mobile number per campaign (D5) no longer stops a person from playing at several dealers. Should it, for example across campaigns that run at the same time? | Gift stock, step 2 |
 | Q7 | Campaign dates, dealers, gifts, quantities, terms | Phase 5 content |
 
 ## Log
@@ -106,3 +107,4 @@ Last updated: 2026-12-30
 - 2026-12-27: The user published 0.18.0. The live files are those of the release, the smoke test passes, and the "page not found" screen shows in Tamil, Malayalam, Kannada and Telugu. A real campaign page in these languages has not been checked there.
 - 2026-12-30: The user asked for a WhatsApp confirmation with thanks when a gift is received, with buttons for the group or community and the website (D36). Built it, version 0.19.0, with a migration that adds one table.
 - 2026-12-30: The user asked for an audit of the whole user experience, with the safe improvements built. See [BIG_DAY_PRODUCT_AUDIT.md](BIG_DAY_PRODUCT_AUDIT.md). Fixed 12 defects, among them: "Start now" was refused on scheduled campaigns, two people could overwrite each other's campaign, and long texts in five languages could not be saved. Lists keep their filters, unsaved work is not lost without a question, and a campaign shows what it still needs. No migration, no version number yet, not published. Questions for the owner are in section 11 of that document.
+- 2026-12-30: The user asked for central gift stock with a ledger. Saved the specification, wrote the [plan](documentation/GIFT_STOCK_PLAN.md) and asked four questions (D37 to D41). Nothing built yet.

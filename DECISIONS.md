@@ -43,6 +43,11 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D34 | 2026-12-26 | The five customer screens follow the pictures the user supplied: ARS royal blue, dark navy, steel silver and electric blue, a plant and steel coils behind, a glowing wheel, and a result screen with a podium, copy button and screenshot reminder. All icons, pictures and browser icons are made for this project, with the user's logo as the source. Game rules, API and database stay as they are. Replaces the look of D30. |
 | D35 | 2026-12-27 | The customer pages and the printed QR posters work in English, Tamil, Malayalam, Kannada and Telugu. Customers choose at the top of the page. The admin site stays in English, and so does the SMS, because only the approved text may be sent. Staff can add translations of the campaign, its questions and terms, the gifts and the branding texts; where one is missing, customers see the English text. |
 | D36 | 2026-12-30 | Customers get a WhatsApp message when they have received their gift: a confirmation, thanks, a button to the WhatsApp group or community, and a button to the ARS website. |
+| D37 | 2026-12-30 | Build central gift stock following `documentation/BRD/GIFT_STOCK_SPEC.md`: purchases, in-house stock, allocation to campaigns, distribution, return and a ledger. The plan is `documentation/GIFT_STOCK_PLAN.md`. |
+| D38 | 2026-12-30 | Only Branding brings stock into a campaign, from in-house stock. Coordinators can still count and hand over gifts, and can ask for more. Changes D16 (coordinators adding stock) and P29 (Branding not seeing stock). |
+| D39 | 2026-12-30 | One campaign is for one dealer. Stock allocated to a campaign is therefore at that dealer. |
+| D40 | 2026-12-30 | No approvals in gift stock: entries count at once. The four roles stay; the specification's Branding User, Inventory Manager and Management are not added. |
+| D41 | 2026-12-30 | D32 also covers gift stock: Super Admins can delete campaigns, dealers and gifts with their stock history. Replaces the specification's rule that posted movements can never be deleted. |
 
 ## Defaults awaiting confirmation
 
