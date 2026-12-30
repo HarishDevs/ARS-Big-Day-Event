@@ -3,6 +3,7 @@ import { Prisma } from '@bigday/database';
 import type { DeleteKind, DeletePreview } from '@bigday/shared-types';
 import type { Request } from 'express';
 import type { AdminAccess } from '../access/access.js';
+import { settlePurchase } from '../central/purchases.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AppError } from '../common/app-error.js';
 import { retryDeadlock } from '../common/rate-limit.service.js';
@@ -53,6 +54,12 @@ export class DeletingService {
     if (kind === 'dealers') {
       const users = await db.dealerUser.count({ where: { dealerId: id } });
       if (users) counts.push({ label: 'Users who lose this dealer', count: users });
+    }
+    if (kind === 'gifts') {
+      const own = await db.centralStock.findUnique({ where: { giftId: id } });
+      if (own) counts.push({ label: 'In-house stock, with its history', count: own.available + own.damaged });
+      const purchases = await db.giftPurchaseItem.count({ where: { giftId: id } });
+      if (purchases) counts.push({ label: 'Purchases it is taken out of', count: purchases });
     }
     if (kind === 'gifts') notes.push('It is taken off every campaign’s wheel, and the entries of customers who won it are deleted too. To only stop using it, set the gift to inactive instead.');
     if (kind === 'customers') notes.push('Waiting gifts go back to stock. Gifts already given stay counted as given.', 'Afterwards this mobile number can take part again.');
@@ -143,8 +150,10 @@ export class DeletingService {
     }
     await tx.$executeRaw`DELETE i FROM dealer_gift_inventory i WHERE ${stock}`;
     await tx.$executeRaw`DELETE i FROM campaign_gifts i WHERE ${stock}`;
-    if (kind === 'gifts') await tx.giftMaster.delete({ where: { id } });
-    else {
+    if (kind === 'gifts') {
+      await this.purchasesOf(tx, id);
+      await tx.giftMaster.delete({ where: { id } });
+    } else {
       await tx.$executeRaw`DELETE FROM qr_codes WHERE ${place}`;
       await tx.$executeRaw`DELETE FROM campaign_dealers WHERE ${place}`;
       if (kind === 'campaigns') {
@@ -159,6 +168,23 @@ export class DeletingService {
     }
     await this.picturesGone(tx, pictures);
     return { entries: found.length, customers, stockLines: inventory.length };
+  }
+
+  /** Takes a gift out of in-house stock and its purchases. A purchase of nothing else goes too. */
+  private async purchasesOf(tx: Tx, giftId: string): Promise<void> {
+    const purchases = (await tx.giftPurchaseItem.findMany({ where: { giftId }, select: { purchaseId: true } })).map(p => p.purchaseId);
+    // Whoever receives a delivery locks the purchase first, so it is first here too.
+    if (purchases.length) await tx.$queryRaw`SELECT id FROM gift_purchases WHERE id IN (${Prisma.join(purchases)}) ORDER BY id FOR UPDATE`;
+    await tx.$executeRaw`DELETE FROM central_stock_transactions WHERE gift_id = ${giftId}`;
+    await tx.$executeRaw`DELETE FROM central_stock WHERE gift_id = ${giftId}`;
+    await tx.$executeRaw`DELETE r FROM gift_receipt_items r JOIN gift_purchase_items i ON i.id = r.purchase_item_id WHERE i.gift_id = ${giftId}`;
+    await tx.$executeRaw`DELETE FROM gift_purchase_items WHERE gift_id = ${giftId}`;
+    await each(purchases, async ids => {
+      await tx.$executeRaw`DELETE r FROM gift_receipts r LEFT JOIN gift_receipt_items i ON i.receipt_id = r.id WHERE r.purchase_id IN (${ids}) AND i.receipt_id IS NULL`;
+      await tx.$executeRaw`DELETE v FROM gift_invoices v LEFT JOIN gift_purchase_items i ON i.purchase_id = v.purchase_id WHERE v.purchase_id IN (${ids}) AND i.id IS NULL`;
+      await tx.$executeRaw`DELETE p FROM gift_purchases p LEFT JOIN gift_purchase_items i ON i.purchase_id = p.id WHERE p.id IN (${ids}) AND i.id IS NULL`;
+    });
+    for (const id of purchases) await settlePurchase(tx, id);
   }
 
   private async customer(tx: Tx, id: string, admin: AdminAccess) {
@@ -178,6 +204,10 @@ export class DeletingService {
     await tx.inventoryTransaction.updateMany({ where: { actorUserId: id }, data: { actorUserId: null } });
     await tx.inventoryTransfer.updateMany({ where: { actorUserId: id }, data: { actorUserId: null } });
     await tx.giftIssuance.updateMany({ where: { closedById: id }, data: { closedById: null } });
+    await tx.centralStockTransaction.updateMany({ where: { actorUserId: id }, data: { actorUserId: null } });
+    await tx.giftPurchase.updateMany({ where: { createdById: id }, data: { createdById: null } });
+    await tx.giftReceipt.updateMany({ where: { receivedById: id }, data: { receivedById: null } });
+    await tx.giftReceipt.updateMany({ where: { reversedById: id }, data: { reversedById: null } });
     await tx.fileAsset.updateMany({ where: { uploadedById: id }, data: { uploadedById: null } });
     await tx.auditLog.updateMany({ where: { actorUserId: id }, data: { actorUserId: null, actorName: name } });
     // Roles, dealers and sessions go with it.

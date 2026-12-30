@@ -30,7 +30,7 @@ GoDaddy Node.js Hosting (D20): a container with Node.js 22 that runs install, bu
 |---|---|
 | Machine | Windows 11, Node.js 24.22.1, npm 11.17.0, Docker |
 | Database | Container `ars-big-day-mysql-dev`, MySQL 8.0, port 3310, database `bigday_dev` |
-| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_deleting_test`, `bigday_settings_test`, `bigday_gift_message_test`, `bigday_browser_test`, `bigday_migrate_test`, `bigday_start_test`, `bigday_website_test`, `bigday_reach_test`, `bigday_qa_test` and `bigday_load_test`, dropped and rebuilt by the tests |
+| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_deleting_test`, `bigday_settings_test`, `bigday_gift_message_test`, `bigday_central_test`, `bigday_browser_test`, `bigday_migrate_test`, `bigday_start_test`, `bigday_website_test`, `bigday_reach_test`, `bigday_qa_test` and `bigday_load_test`, dropped and rebuilt by the tests |
 | Other projects | Containers on ports 3306 and 3307 belong to other systems. Never touch them. |
 | Git | Branch `main`, remote `https://github.com/HarishDevs/ARS-Big-Day-Event.git` |
 | Ports | Web 3000, API 4000, Firebase emulator 9099, control port of the Playwright tests 4001 |
@@ -49,6 +49,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `apps/api/src/users/`, `dealers/`, `audit/` | User management, dealer list, audit records |
 | `apps/api/src/files/`, `gifts/`, `campaigns/`, `branding/` | Images, gift master, campaigns with wheel set-up, branding |
 | `apps/api/src/inventory/` | `stock.service.ts`: the only code that changes stock, reserves and closes gifts. `inventory.service.ts`: adding, counting, transfers, history, check |
+| `apps/api/src/central/` | In-house stock. `central-stock.service.ts`: the only code that changes it, with its ledger. `purchases.service.ts`: suppliers, purchases, deliveries, invoices |
 | `apps/api/src/collections/` | List, issue and cancel won gifts. `gift-messages.service.ts`: the WhatsApp message afterwards, a queue in `gift_messages` |
 | `apps/api/src/play/` | Customer pages: `play.service.ts` (page, registration, spin), `winner.ts` (picks the gift) |
 | `apps/api/src/salesforce/` | `client.ts` sign-in and requests, `lead.ts` mapping and field check, `sync.service.ts` queue, `queue.ts` marks a lead for sending |
@@ -98,6 +99,8 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - A new table that points to a campaign, dealer, gift, customer or user must be added to `deleting.service.ts`, or the database refuses the deletion. Stock history of stock that stays must stay too.
 - Records can vanish during a request. Customer routes run inside `PlayService.guarded`; the Salesforce queue skips a lead that is gone.
 - Change stock only through `StockService`, which writes the ledger row too. Call `expireDue()` before showing stock or drawing a winner.
+- Change in-house stock only through `CentralStockService.move`. Never run `createMany` with `skipDuplicates` on a row that may exist before changing it: it takes a shared lock, and people working at the same time then block each other (error 500). After waiting for a lock, use a locking read: a plain read may show what was there before the wait.
+- Prices, suppliers and invoices are only for `central.view`. Never add them to gifts, which coordinators read. Money is a decimal in the database, text in the API, and is added in whole paise (`paise`, `rupees`, `lineTotal`).
 - For a spin: `StockService.reserve` inside `StockService.transaction`. If it returns null the gift has run out; draw again.
 - The browser never sends or chooses a gift. `POST /play/spin` has no input, and repeating it returns the same result.
 - When an entry changes in a way Salesforce should know, call `sendAgain` in the same transaction. Never call Salesforce during a customer's request.

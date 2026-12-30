@@ -32,13 +32,13 @@ test('admin: every page and form passes the same rules', async ({ page, as }) =>
   await as('SUPER_ADMIN');
   const dealer = await bench.dealer();
   const campaign = await bench.campaign([dealer], [[3]], ['Mug']);
-  for (const path of ['', '/collections', '/stock', '/stock/history', '/reports', '/reports/customers', '/reports/audit', '/campaigns', '/campaigns/new', `/campaigns/${campaign.id}`, `/campaigns/${campaign.id}/qr`, '/gifts', '/dealers', '/branding', '/salesforce', '/settings', '/users']) {
+  for (const path of ['', '/collections', '/stock', '/stock/history', '/reports', '/reports/customers', '/reports/audit', '/campaigns', '/campaigns/new', `/campaigns/${campaign.id}`, `/campaigns/${campaign.id}/qr`, '/gifts', '/dealers', '/in-house', '/in-house/history', '/purchases', '/purchases/new', '/suppliers', '/branding', '/salesforce', '/settings', '/users']) {
     await page.goto(`/admin${path}`);
     await page.getByRole('heading', { level: 1 }).waitFor();
     await page.waitForLoadState('networkidle');
     found.push(...await scan(page, path || 'home'));
   }
-  for (const [path, button] of [['/admin/users', 'Add user'], ['/admin/dealers', 'Add dealer'], ['/admin/gifts', 'Add gift']] as const) {
+  for (const [path, button] of [['/admin/users', 'Add user'], ['/admin/dealers', 'Add dealer'], ['/admin/gifts', 'Add gift'], ['/admin/suppliers', 'Add supplier']] as const) {
     const list = new AdminList(page, path);
     await list.open(); await page.getByRole('button', { name: button }).click(); await list.save();
     found.push(...await scan(page, `${button} with errors`));

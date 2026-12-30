@@ -25,6 +25,11 @@ const GROUPS: { label: string; pages: NavPage[] }[] = [
     { href: '/admin/dealers', label: 'Dealers', icon: 'dealer', permission: 'dealers.view' },
     { href: '/admin/branding', label: 'Branding', icon: 'brand', permission: 'branding.manage' },
   ] },
+  { label: 'Gift buying', pages: [
+    { href: '/admin/in-house', label: 'In-house stock', icon: 'store', permission: 'central.view' },
+    { href: '/admin/purchases', label: 'Purchases', icon: 'purchase', permission: 'central.view' },
+    { href: '/admin/suppliers', label: 'Suppliers', icon: 'truck', permission: 'central.view' },
+  ] },
   { label: 'System', pages: [
     { href: '/admin/salesforce', label: 'Salesforce', icon: 'cloud', permission: 'salesforce.view' },
     { href: '/admin/users', label: 'Users', icon: 'users', permission: 'users.manage' },

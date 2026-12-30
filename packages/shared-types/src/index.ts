@@ -28,6 +28,8 @@ export const PERMISSIONS = {
   'campaigns.manage': ['BRANDING_ADMIN'],
   'gifts.view': [...COORDINATORS, 'BRANDING_ADMIN'],
   'gifts.manage': ['BRANDING_ADMIN'],
+  'central.view': ['BRANDING_ADMIN'],
+  'central.manage': ['BRANDING_ADMIN'],
   'inventory.view': COORDINATORS,
   'inventory.manage': COORDINATORS,
   'inventory.transfer': ['CENTRAL_COORDINATOR'],
@@ -292,3 +294,37 @@ export const STANDARD_TEXTS: Record<OtherLanguage, { consent: string; privacy: s
     privacy: 'ఈ కార్యక్రమాన్ని నిర్వహించడానికి, మీ బహుమతిని మీ కోసం ఉంచడానికి మరియు మీ విచారణ గురించి మిమ్మల్ని సంప్రదించడానికి ARS Green Steel మీ పేరు, మొబైల్ నంబర్ మరియు సమాధానాలను ఉపయోగిస్తుంది. డీలర్ సిబ్బంది మీ పేరు, మొబైల్ నంబర్ మరియు మీ సమాధానాలలో కొన్నింటిని చూడగలరు.',
   },
 };
+
+// ---------- In-house gift stock ----------
+
+/** Money is text with two decimals, such as "1250.50", so that nothing is rounded on the way. */
+export type Money = string;
+export type StockLevel = 'OK' | 'LOW' | 'OUT';
+export interface CentralStockRow {
+  gift: { id: string; code: string; name: string; category: string | null; sku: string | null; status: RecordStatus; image: ImageRef | null };
+  available: number; damaged: number;
+  /** Everything accepted from suppliers, less what was reversed. */
+  received: number;
+  minimum: number; level: StockLevel; unit: string; unitCost: Money | null; supplier: { id: string; name: string } | null;
+  /** Without any movement yet, the first number is the opening stock. */
+  isNew: boolean;
+}
+/** ADJUST: a count. DAMAGE: found broken. WRITE_OFF: lost. DISPOSE: broken ones thrown away. */
+export type CentralMovement = 'OPENING' | 'RECEIVE' | 'RECEIVE_REVERSAL' | 'ADJUST' | 'DAMAGE' | 'WRITE_OFF' | 'DISPOSE';
+export interface CentralLedgerRow {
+  id: string; at: string; gift: string; giftId: string; type: CentralMovement; availableChange: number; damagedChange: number; availableAfter: number; damagedAfter: number;
+  reference: string; purchaseId: string | null; by: string | null; reason: string | null;
+}
+export interface CentralCheck { checked: number; wrong: string[] }
+export interface Supplier { id: string; name: string; contactPerson: string | null; phone: string | null; email: string | null; address: string | null; status: RecordStatus }
+export type PurchaseStatus = 'ORDERED' | 'PARTLY_RECEIVED' | 'RECEIVED' | 'CANCELLED';
+/** Dates of purchases are days, such as 2026-12-30. */
+export interface PurchaseSummary { id: string; number: string; date: string; supplier: { id: string; name: string }; invoiceNumber: string | null; status: PurchaseStatus; total: Money; ordered: number; accepted: number }
+export interface PurchaseItem { id: string; gift: { id: string; code: string; name: string }; quantity: number; unitPrice: Money; tax: Money; total: Money; received: number; damaged: number; accepted: number }
+export interface PurchaseReceipt {
+  id: string; reference: string; receivedOn: string; remarks: string | null; by: string | null; createdAt: string; items: { gift: string; received: number; damaged: number }[];
+  reversed: { at: string; by: string | null; reason: string | null } | null;
+}
+export interface PurchaseDetail extends PurchaseSummary {
+  invoiceDate: string | null; reference: string | null; remarks: string | null; cancelReason: string | null; by: string | null; hasInvoice: boolean; items: PurchaseItem[]; receipts: PurchaseReceipt[];
+}

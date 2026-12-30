@@ -27,6 +27,14 @@ Base path: `/api/v1`
 | GET | `/files/:id` | Show an image. Public |
 | GET, POST | `/admin/gifts` | List and add. Needs `gifts.view`, `gifts.manage` |
 | PUT | `/admin/gifts/:id` | Replace. Needs `gifts.manage`. For gifts, campaigns and branding, `translations` that are left out stay as they were |
+| GET | `/admin/central/stock`, `/admin/central/ledger`, `/admin/central/check` | In-house stock per gift, its history, and a check that adds the history up again. This and the next lines need `central.view` to read and `central.manage` to change |
+| POST | `/admin/central/change` | `kind`: `OPENING`, `ADJUST` (a count, with the `expected` number), `DAMAGE`, `WRITE_OFF` or `DISPOSE`; `requestId`, `giftId`, `quantity`, `reason` |
+| PUT | `/admin/central/gifts/:id` | Unit, usual price and supplier, warning level |
+| GET, POST, PUT | `/admin/suppliers`, `/admin/suppliers/:id` | Suppliers |
+| GET, POST, PUT | `/admin/purchases`, `/admin/purchases/:id` | Purchases. After a delivery the goods and prices can no longer change |
+| POST | `/admin/purchases/:id/cancel` | With a `reason`; not while its gifts are in stock |
+| POST | `/admin/purchases/:id/receipts`, `…/receipts/:receiptId/reverse` | A delivery: `requestId`, `receivedOn`, and `received` and `damaged` per item. Reversing it needs a `reason` |
+| GET, PUT | `/admin/purchases/:id/invoice` | The invoice: the body is the file itself, PDF or picture, up to 1 MB. Never public |
 | GET, POST | `/admin/campaigns` | List and add. Needs `campaigns.view`, `campaigns.manage` |
 | GET, PUT | `/admin/campaigns/:id` | Read and replace. Optional `seenVersion`: the `version` that was read; 409 if it changed since |
 | PUT | `/admin/campaigns/:id/status`, `/admin/campaigns/:id/dealers` | Change status; replace the dealer list. Optional `seenIds`: the active dealers that were shown |

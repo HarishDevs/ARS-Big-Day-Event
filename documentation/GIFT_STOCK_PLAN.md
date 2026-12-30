@@ -60,15 +60,17 @@ Only additions, so that an earlier version still runs:
 | `stock_allocations` | Reference, first or additional, reason, who asked for it and who allocated |
 | `gift_distributions` | Gifts given without a spin, and their reversal |
 | `stock_returns`, `stock_return_items` | Returns, with damaged and missing |
-| `stock_adjustments` | Opening stock, corrections, write-offs, with their reason |
+| `gift_invoices` | The scan or photo of an invoice, never public |
 
-New columns: unit, cost, supplier and minimum level on `gift_master`; returned, damaged, missing and given without a spin on `dealer_gift_inventory`; the closing of stock on `campaigns`. New kinds of movement for these. The suggested names of the specification are kept where nothing existed; `gift_campaign_allocations` and `gift_stock_ledger` would repeat existing tables.
+Unit, cost, supplier and minimum level are in `central_stock`, not in `gift_master`: coordinators read gifts, and must not see prices. Opening stock, corrections and write-offs are lines in the ledger with their reason, so they need no table of their own.
+
+New columns: returned, damaged, missing and given without a spin on `dealer_gift_inventory`; the closing of stock on `campaigns`. New kinds of movement for these. The suggested names of the specification are kept where nothing existed; `gift_campaign_allocations` and `gift_stock_ledger` would repeat existing tables.
 
 ## 4. Steps
 
 Each step works by itself, with its tests, before the next begins.
 
-1. **Central stock:** for Branding Admins and Super Admins: gift fields, suppliers, purchases, deliveries, opening stock, adjustments, central ledger. Test scenario 1.
+1. **Central stock (built on 2026-12-30, tested locally):** for Branding Admins and Super Admins: gift fields, suppliers, purchases, deliveries, opening stock, adjustments, central ledger. Test scenario 1.
 2. **Allocation:** one dealer per campaign; first and additional, from the campaign page; requests; adding stock from nowhere ends. Scenarios 2, 4 and 6.
 3. **Distribution:** gifts without a spin, one or many, from a file; reversal. Scenarios 3 and 7.
 4. **Return and closing:** counting back, damaged, missing. Scenarios 5 and 8.
@@ -84,3 +86,7 @@ Each step works by itself, with its tests, before the next begins.
 - PDF: a print page that the browser saves as PDF. Excel: files that open in Excel (P28).
 - Invoices: pictures or PDF, up to 1 MB each, kept in the database (P31), visible only to those who may see prices.
 - Prices are visible to Super Admins and Branding Admins only.
+- A purchase has no draft: it is saved as ordered, and can be changed until something is delivered.
+- Damaged gifts of a delivery are kept apart, and the supplier may still replace them. More good gifts than ordered are refused.
+- One invoice number is used once per supplier. An SKU is used once from now on; gifts that already share one can still be saved.
+- A delivery whose gifts have partly left the store cannot be reversed. A count corrects it.

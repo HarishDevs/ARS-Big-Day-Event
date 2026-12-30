@@ -223,3 +223,49 @@ const day = z.preprocess(v => v || undefined, z.iso.date('Enter a valid date.').
 const reportFilters = { search: z.string().trim().max(100).default(''), from: day, to: day, campaignId: z.uuid().optional(), dealerId: z.uuid().optional(), choice: z.string().max(40).optional() };
 export const reportQuerySchema = pageSchema.extend(reportFilters);
 export const reportExportSchema = z.object(reportFilters);
+
+// ---------- In-house gift stock ----------
+
+const date = z.iso.date('Choose a date.').refine(d => d >= '2000' && d < '2100', 'Choose a year from 2000 to 2099.');
+const optionalDate = z.preprocess(v => v || null, date.nullable());
+/** Rupees with at most two decimals. It stays text: numbers in a computer cannot hold 0.10 exactly. */
+const money = z.union([z.string(), z.number()]).transform(v => String(v).trim().replaceAll(',', '')).pipe(z.string().regex(/^\d{1,8}(\.\d{1,2})?$/, 'Enter an amount, such as 125.50.'));
+const optionalMoney = z.preprocess(v => (v === '' || v === undefined ? null : v), money.nullable());
+const reason = z.string().trim().min(3, 'Say why.').max(500);
+
+/** Whole paise, for exact sums. */
+export const paise = (amount: string): bigint => { const [rupees, part = ''] = amount.split('.'); return BigInt(rupees!) * 100n + BigInt(part.padEnd(2, '0')); };
+export const rupees = (amount: bigint): string => `${amount / 100n}.${String(amount % 100n).padStart(2, '0')}`;
+export const lineTotal = (i: { quantity: number; unitPrice: string; tax: string }): bigint => BigInt(i.quantity) * paise(i.unitPrice) + paise(i.tax);
+
+export const supplierSchema = z.object({
+  name: nameSchema(160), contactPerson: optionalText(120), email: userFields.email, address: optionalText(500), status: statusSchema,
+  phone: z.preprocess(v => v || null, z.string().trim().regex(/^\+?[\d\s()-]{6,24}$/, 'Enter a valid phone number.').nullable()),
+});
+export const giftStockSchema = z.object({ unit: z.string().trim().min(1, 'Enter a unit, such as Nos or Box.').max(20), unitCost: optionalMoney, supplierId: z.preprocess(v => v || null, z.uuid().nullable()), minimum: quantity.min(0, 'Enter 0 or more.') });
+/** requestId is made once per form, so sending the same form twice counts once. */
+export const centralChangeSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('OPENING'), requestId: z.uuid(), giftId: z.uuid(), quantity: quantity.min(1, 'Enter at least 1.'), reason: optionalText(500) }),
+  z.object({ kind: z.literal('ADJUST'), requestId: z.uuid(), giftId: z.uuid(), quantity: quantity.min(0, 'Enter 0 or more.'), expected: z.number().int().min(0), reason }),
+  z.object({ kind: z.enum(['DAMAGE', 'WRITE_OFF', 'DISPOSE']), requestId: z.uuid(), giftId: z.uuid(), quantity: quantity.min(1, 'Enter at least 1.'), reason }),
+]);
+
+const purchaseFields = {
+  supplierId: z.uuid('Choose a supplier.'), purchaseDate: date, invoiceNumber: optionalText(80), invoiceDate: optionalDate, reference: optionalText(120), remarks: optionalText(500),
+  items: z.array(z.object({ giftId: z.uuid('Choose a gift.'), quantity: quantity.min(1, 'Enter at least 1.'), unitPrice: money, tax: z.preprocess(v => (v === '' || v == null ? '0' : v), money) })).min(1, 'Add at least one gift.').max(50, 'Use at most 50 gifts in one purchase.'),
+};
+const onceEach = (p: { items: { giftId: string }[] }, ctx: z.RefinementCtx) => p.items.forEach((item, i) => {
+  if (p.items.findIndex(x => x.giftId === item.giftId) !== i) ctx.addIssue({ code: 'custom', path: ['items', i, 'giftId'], message: 'This gift is already in the list.' });
+});
+export const purchaseCreateSchema = z.object({ requestId: z.uuid(), ...purchaseFields }).superRefine(onceEach);
+export const purchaseUpdateSchema = z.object(purchaseFields).superRefine(onceEach);
+/** received is everything that arrived, also what is damaged. */
+export const receiptSchema = z.object({
+  requestId: z.uuid(), receivedOn: date, remarks: optionalText(500),
+  items: z.array(z.object({ itemId: z.uuid(), received: quantity.min(0, 'Enter 0 or more.'), damaged: quantity.min(0, 'Enter 0 or more.').default(0) })).min(1).max(50),
+}).superRefine((r, ctx) => {
+  r.items.forEach((item, i) => { if (item.damaged > item.received) ctx.addIssue({ code: 'custom', path: ['items', i, 'damaged'], message: 'More than what arrived.' }); });
+  if (new Set(r.items.map(i => i.itemId)).size !== r.items.length) ctx.addIssue({ code: 'custom', path: ['items'], message: 'List each gift once.' });
+  if (r.items.every(i => !i.received)) ctx.addIssue({ code: 'custom', path: ['items'], message: 'Enter how many arrived.' });
+});
+export const reasonSchema = z.object({ reason });

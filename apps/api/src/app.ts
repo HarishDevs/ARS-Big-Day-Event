@@ -12,6 +12,9 @@ import { FIREBASE_KEYS, FirebaseService, googleKeys } from './admin-auth/firebas
 import { AuditService } from './audit/audit.service.js';
 import { BrandingController } from './branding/branding.controller.js';
 import { BrandingService } from './branding/branding.service.js';
+import { CentralController } from './central/central.controller.js';
+import { CentralStockService } from './central/central-stock.service.js';
+import { PurchasesService } from './central/purchases.service.js';
 import { CampaignClock } from './campaigns/campaign-clock.service.js';
 import { CampaignsController } from './campaigns/campaigns.controller.js';
 import { CampaignsService } from './campaigns/campaigns.service.js';
@@ -78,8 +81,8 @@ class AdminAuthModule {
 }
 
 @Module({
-  controllers: [UsersController, DealersController, FilesController, GiftsController, CampaignsController, BrandingController, InventoryController, CollectionsController, PlayController, SalesforceController, ReportsController, SettingsController, DeletingController],
-  providers: [UsersService, CampaignsService, BrandingService, InventoryService, CollectionsService, GiftMessages, PlayService, SalesforceClient, SalesforceService, SalesforceSync, DashboardService, ReportsService, DeletingService],
+  controllers: [UsersController, DealersController, FilesController, GiftsController, CampaignsController, BrandingController, InventoryController, CollectionsController, PlayController, SalesforceController, ReportsController, SettingsController, DeletingController, CentralController],
+  providers: [UsersService, CampaignsService, BrandingService, InventoryService, CollectionsService, GiftMessages, PlayService, SalesforceClient, SalesforceService, SalesforceSync, DashboardService, ReportsService, DeletingService, CentralStockService, PurchasesService],
 })
 class MainModule {}
 
@@ -117,7 +120,7 @@ export async function createApp(config: AppConfig, extra: Type[] = [], outside: 
   for (const [route, limit] of [['campaigns', '1mb'], ['branding', '250kb']] as const)
     app.useBodyParser('json', { limit, type: (req: IncomingMessage) => !!req.url?.startsWith(`/api/v1/admin/${route}`) && /^application\/json\b/i.test(req.headers['content-type'] ?? '') });
   app.useBodyParser('json', { limit: '100kb' });
-  app.useBodyParser('raw', { type: IMAGE_TYPES, limit: '1mb' });
+  app.useBodyParser('raw', { type: [...IMAGE_TYPES, 'application/pdf'], limit: '1mb' });
   app.setGlobalPrefix('api/v1');
   app.useGlobalInterceptors(new EnvelopeInterceptor());
   app.useGlobalFilters(new ErrorFilter());

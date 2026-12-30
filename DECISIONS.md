@@ -101,6 +101,7 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | P46 | Who saves over somebody else's change to a campaign, its dealers or its wheel is told first, keeps what they typed, and may still save their version. Other forms: the last save wins | Nobody should lose work without knowing |
 | P47 | The name shown for a won gift, and in its WhatsApp message, is the one given in that campaign, not a later one | Staff compare it with the person at the counter |
 | P48 | Filters and page of a list stand in the address; the search text does not | Back, refresh and links keep them. A search can be a name or number |
+| P49 | Gift stock follows the defaults in section 5 of the [plan](documentation/GIFT_STOCK_PLAN.md), among them: only good gifts of a delivery become available, prices are for Branding and Super Admins only, and a purchase needs no draft | The specification leaves these open |
 
 ## Old v3 page
 

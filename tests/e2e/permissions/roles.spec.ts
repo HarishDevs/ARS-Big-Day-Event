@@ -1,12 +1,12 @@
 import { bench, expect, newMobile, test, type Role } from '../helpers/bench.ts';
 import { AdminList, CustomerJourney } from '../helpers/pages.ts';
 
-const PAGES = { '/admin/collections': 'Gift collection', '/admin/stock': 'Stock', '/admin/reports': 'Reports', '/admin/campaigns': 'Campaigns', '/admin/gifts': 'Gifts', '/admin/dealers': 'Dealers', '/admin/branding': 'Branding', '/admin/salesforce': 'Salesforce', '/admin/users': 'Users', '/admin/settings': 'Settings' };
+const PAGES = { '/admin/collections': 'Gift collection', '/admin/stock': 'Stock', '/admin/reports': 'Reports', '/admin/campaigns': 'Campaigns', '/admin/gifts': 'Gifts', '/admin/dealers': 'Dealers', '/admin/branding': 'Branding', '/admin/in-house': 'In-house stock', '/admin/purchases': 'Purchases', '/admin/suppliers': 'Suppliers', '/admin/salesforce': 'Salesforce', '/admin/users': 'Users', '/admin/settings': 'Settings' };
 const MAY: Record<Role, (keyof typeof PAGES)[]> = {
   SUPER_ADMIN: Object.keys(PAGES) as (keyof typeof PAGES)[],
   CENTRAL_COORDINATOR: ['/admin/collections', '/admin/stock', '/admin/reports', '/admin/campaigns', '/admin/gifts', '/admin/dealers', '/admin/salesforce'],
   DEALER_COORDINATOR: ['/admin/collections', '/admin/stock', '/admin/reports', '/admin/campaigns', '/admin/gifts', '/admin/dealers'],
-  BRANDING_ADMIN: ['/admin/campaigns', '/admin/gifts', '/admin/dealers', '/admin/branding'],
+  BRANDING_ADMIN: ['/admin/campaigns', '/admin/gifts', '/admin/dealers', '/admin/branding', '/admin/in-house', '/admin/purchases', '/admin/suppliers'],
 };
 for (const role of Object.keys(MAY) as Role[]) test(`${role}: the menu shows what they may use, and typing another address does not open it`, async ({ page, as }) => {
   await as(role, role.includes('COORDINATOR') ? [await bench.dealer()] : []);

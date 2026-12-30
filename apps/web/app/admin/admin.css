@@ -82,6 +82,8 @@ td .link:not(:disabled):hover { text-decoration-color: currentColor; }
 .badge::before { content: ''; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--line); }
 .badge.good { color: var(--good); background: #e2f3e9; }
 .badge.good::before { background: currentColor; border-color: currentColor; }
+.badge.warn { color: #7a4b00; background: #fdf0d3; }
+.badge.warn::before { background: linear-gradient(currentColor 50%, #fdf0d3 50%); border-color: currentColor; }
 .badge.bad { color: var(--alarm); background: #fbe6e9; }
 .badge.bad::before { background: currentColor; border-color: currentColor; border-radius: 1px; }
 .search-box { position: relative; display: block; }
@@ -147,7 +149,15 @@ input::file-selector-button { font: inherit; font-weight: 700; margin-right: 10p
 .push { margin-left: auto; white-space: nowrap; }
 .question { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: 10px 14px; align-items: end; padding: 14px 0; border-bottom: 1px solid var(--edge); }
 .question .link { justify-self: start; }
+.question.top { align-items: start; }
 .wide { grid-column: 1 / -1; }
+
+.facts.row { grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); overflow-wrap: anywhere; }
+.sum { margin: 0; text-align: right; max-width: none; }
+.sum b { font-size: 1.15rem; }
+.receipt { display: grid; gap: 6px; padding: 14px 0; border-top: 1px solid var(--edge); }
+.receipt.undone > p:first-child { text-decoration: line-through; }
+.receipt .link { justify-self: start; }
 
 .ready-made { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; }
 .ready-made button { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 4px; border: 1px solid var(--edge); border-radius: var(--radius-control); background: var(--surface); color: var(--ink); font: inherit; font-size: .88rem; line-height: 1.25; cursor: pointer; }
