@@ -55,6 +55,13 @@ const schema = z.object({
   CEOITBOX_PHONE_ID: z.string().optional(),
   CEOITBOX_TEMPLATE: z.string().default('wa_login_otp_v1'),
   CEOITBOX_LANGUAGE: z.string().default('en'),
+  // The WhatsApp message to a customer who received a gift. Its two buttons are part of the approved template and lead to /join and /website here,
+  // because WhatsApp refuses templates with buttons that link to WhatsApp itself.
+  GIFT_MESSAGE: z.stringbool().default(false),
+  GIFT_MESSAGE_TEMPLATE: z.string().regex(/^[a-z0-9_]{1,512}$/, 'may only have small letters, numbers and _').optional(),
+  GIFT_MESSAGE_LANGUAGE: z.string().regex(/^[a-z]{2,3}(_[A-Z]{2})?$/, 'must look like en or en_US').default('en'),
+  COMMUNITY_LINK: z.string().regex(/^https:\/\/(chat\.whatsapp\.com|(www\.)?whatsapp\.com\/channel)\/[\w-]+\/?(\?[\w=&%.-]*)?$/, 'must be an invitation link that starts with https://chat.whatsapp.com/').optional(),
+  WEBSITE_LINK: z.string().refine(v => URL.canParse(v) && new URL(v).protocol === 'https:' && !new URL(v).username, 'must be a full address that starts with https://').optional(),
   OTP_EXPIRY_SECONDS: number('OTP_EXPIRY_SECONDS', 300),
   OTP_RESEND_SECONDS: number('OTP_RESEND_SECONDS', 30),
   OTP_MAX_ATTEMPTS: number('OTP_MAX_ATTEMPTS', 5),
@@ -120,6 +127,13 @@ export function problemsIn(c: Checked): { path: string; message: string }[] {
     // The key, mobile numbers and codes go to this address.
     if (!/^https:\/\/[a-z0-9.-]+\/[\w./-]+\.php$/i.test(c.SMS_RELAY_URL ?? '') && !(c.NODE_ENV === 'test' && c.SMS_RELAY_URL?.startsWith('http://127.0.0.1:')))
       ctx.addIssue({ code: 'custom', path: ['SMS_RELAY_URL'], message: 'must be the full address of the relay, https://.../bigday-sms.php' });
+  }
+  if (c.GIFT_MESSAGE) {
+    if (!c.GIFT_MESSAGE_TEMPLATE) ctx.addIssue({ code: 'custom', path: ['GIFT_MESSAGE_TEMPLATE'], message: 'is needed to send the message' });
+    else if (!c.CEOITBOX_API_KEY) ctx.addIssue({ code: 'custom', path: ['GIFT_MESSAGE_TEMPLATE'], message: 'needs the CEOITBox API key first, under WhatsApp' });
+    // Without them a button of the message would lead nowhere.
+    if (!c.COMMUNITY_LINK) ctx.addIssue({ code: 'custom', path: ['COMMUNITY_LINK'], message: 'is needed for the button in the message' });
+    if (!c.WEBSITE_LINK) ctx.addIssue({ code: 'custom', path: ['WEBSITE_LINK'], message: 'is needed for the button in the message' });
   }
   const salesforce = [c.SALESFORCE_LOGIN_URL, c.SALESFORCE_CLIENT_ID, c.SALESFORCE_CLIENT_SECRET].filter(Boolean).length;
   if (salesforce > 0 && salesforce < 3)

@@ -42,6 +42,7 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D33 | 2026-12-26 | Super Admins do all configuration in the admin site, so that changes need no code. Changes the rule that connection details and the Salesforce secret stay in the server's settings. |
 | D34 | 2026-12-26 | The five customer screens follow the pictures the user supplied: ARS royal blue, dark navy, steel silver and electric blue, a plant and steel coils behind, a glowing wheel, and a result screen with a podium, copy button and screenshot reminder. All icons, pictures and browser icons are made for this project, with the user's logo as the source. Game rules, API and database stay as they are. Replaces the look of D30. |
 | D35 | 2026-12-27 | The customer pages and the printed QR posters work in English, Tamil, Malayalam, Kannada and Telugu. Customers choose at the top of the page. The admin site stays in English, and so does the SMS, because only the approved text may be sent. Staff can add translations of the campaign, its questions and terms, the gifts and the branding texts; where one is missing, customers see the English text. |
+| D36 | 2026-12-30 | Customers get a WhatsApp message when they have received their gift: a confirmation, thanks, a button to the WhatsApp group or community, and a button to the ARS website. |
 
 ## Defaults awaiting confirmation
 
@@ -89,6 +90,8 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | P40 | A page opens in the language of the poster that was scanned, or else the one chosen before on that phone, or else the phone's own, or else English | The user asked for a choice, not for how the first one is made |
 | P41 | Answers to choice questions are stored and sent to Salesforce in English, whatever the customer saw. Dealer names, and a gift name given for one campaign only, are shown as typed | Reports must add up across languages |
 | P42 | Body text in the four languages uses the fonts of the phone. Only Tamil headings use a font from the site | Nothing extra to download; phones in India have these fonts |
+| P43 | The message goes out when staff mark the gift as given, through CEOITBox (D27), in English, and is off until a Super Admin switches it on. It is not repeated by itself if it may have arrived. All who can give gifts can send it again | The user asked for the message, not for how it is sent |
+| P44 | Its buttons lead to `/join` and `/website` on this site, which lead on to links saved under Settings | WhatsApp is reported to refuse template buttons that link to WhatsApp, and the links can then change without a new approval |
 
 ## Old v3 page
 

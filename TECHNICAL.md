@@ -30,7 +30,7 @@ GoDaddy Node.js Hosting (D20): a container with Node.js 22 that runs install, bu
 |---|---|
 | Machine | Windows 11, Node.js 24.22.1, npm 11.17.0, Docker |
 | Database | Container `ars-big-day-mysql-dev`, MySQL 8.0, port 3310, database `bigday_dev` |
-| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_deleting_test`, `bigday_settings_test`, `bigday_browser_test`, `bigday_migrate_test`, `bigday_start_test`, `bigday_website_test`, `bigday_reach_test`, `bigday_qa_test` and `bigday_load_test`, dropped and rebuilt by the tests |
+| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_deleting_test`, `bigday_settings_test`, `bigday_gift_message_test`, `bigday_browser_test`, `bigday_migrate_test`, `bigday_start_test`, `bigday_website_test`, `bigday_reach_test`, `bigday_qa_test` and `bigday_load_test`, dropped and rebuilt by the tests |
 | Other projects | Containers on ports 3306 and 3307 belong to other systems. Never touch them. |
 | Git | Branch `main`, remote `https://github.com/HarishDevs/ARS-Big-Day-Event.git` |
 | Ports | Web 3000, API 4000, Firebase emulator 9099, control port of the Playwright tests 4001 |
@@ -49,7 +49,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `apps/api/src/users/`, `dealers/`, `audit/` | User management, dealer list, audit records |
 | `apps/api/src/files/`, `gifts/`, `campaigns/`, `branding/` | Images, gift master, campaigns with wheel set-up, branding |
 | `apps/api/src/inventory/` | `stock.service.ts`: the only code that changes stock, reserves and closes gifts. `inventory.service.ts`: adding, counting, transfers, history, check |
-| `apps/api/src/collections/` | List, issue and cancel won gifts |
+| `apps/api/src/collections/` | List, issue and cancel won gifts. `gift-messages.service.ts`: the WhatsApp message afterwards, a queue in `gift_messages` |
 | `apps/api/src/play/` | Customer pages: `play.service.ts` (page, registration, spin), `winner.ts` (picks the gift) |
 | `apps/api/src/salesforce/` | `client.ts` sign-in and requests, `lead.ts` mapping and field check, `sync.service.ts` queue, `queue.ts` marks a lead for sending |
 | `apps/api/src/deleting/` | Deleting for good: what goes with a record, and removing it in the right order |
@@ -57,11 +57,12 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `apps/api/src/reports/` | `dashboard.service.ts` home page totals, `reports.service.ts` the six reports and downloads, `csv.ts`, `sql.ts` limits for hand-written queries |
 | `apps/api/src/testing.ts` | Starts the API for tests |
 | `apps/api/src/cli/` | For this computer: create a Super Admin; `run-jobs.ts` sends waiting leads once |
-| `apps/api/src/start.ts` | On the host: makes the tables and first Super Admin before the API answers, and sends leads every 5 minutes. On when `SELF_SERVICE` is true, which the package sets |
+| `apps/api/src/start.ts` | On the host: makes the tables and first Super Admin before the API answers, and sends leads every 5 minutes and waiting WhatsApp messages every minute. On when `SELF_SERVICE` is true, which the package sets |
 | `apps/api/src/website.ts` | On the host: loads the website into this process and passes pages to it. On when `WEBSITE_SERVER` is set, which the package does |
 | `apps/api/src/health/` | Health checks |
 | `apps/web/app/` | Pages, fonts and design tokens (`globals.css`) |
 | `apps/web/app/c/[campaign]/[dealer]/` | Customer page, one file per step, `journey.tsx` the three steps, `honours.tsx` ribbon, laurels, crown and rays, and `play.css` |
+| `apps/web/app/(links)/` | `/join` and `/website`, where the buttons of the WhatsApp message lead. Their addresses are in the approved template: never change them |
 | `apps/web/app/admin/` | Admin screens and `admin.css` |
 | `apps/web/components/` | `icon.tsx` all icons, `phone-box.tsx` the +91 number box. Shared form, list, dealer picker, daily chart and the wheel (`wheel-preview.tsx`), used by customers and admins |
 | `apps/web/lib/words/`, `translate.ts`, `language.tsx` | The four translations of the customer pages, looking a text up, and the choice of language |
@@ -101,6 +102,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - The browser never sends or chooses a gift. `POST /play/spin` has no input, and repeating it returns the same result.
 - When an entry changes in a way Salesforce should know, call `sendAgain` in the same transaction. Never call Salesforce during a customer's request.
 - Salesforce field names are settings. Never write them into the sending code. The client secret is saved under Settings, encrypted, or comes from the hosting page (D33).
+- A message to a customer is queued in the transaction of what it reports, and sent after it. Repeat it by itself only when it certainly did not go out (`SmsRefused.retry`, or no connection was made); a time-out may have arrived. Never store or log the gateway's own words.
 - Design (D34): colours, corners and fonts are tokens in `globals.css`; use them, not new values. `.scene` is the plant with steel, `.plate` the white logo plate that hangs from the top edge, `.card` a white panel on the scene. On the customer page, text on a Branding colour uses its `--on-` colour, so any brand colour stays readable. Gold belongs to the result screen, `--electric` to text and light on navy. Kaushan Script is only for the congratulations line. Capitals only for the line "ARS Green Steel" above the campaign name.
 - Customer texts go through `t` (fixed text), `say` (a message from the server or a form) or `typed` and `nameOf` (typed by staff). Texts are found by their English words, so changing an English text means changing it in all four files of `lib/words/`; numbers in messages stand as `{n}`. `tests/words.test.mjs` fails if one is missing, also for a new message of the API to customers.
 - Translations typed by staff are in the column `translations` of `campaigns`, `gift_master` and `branding_settings`. Left out of a request, the saved ones stay. A translation must come from the same row as its English text. Never store or send to Salesforce what was shown in another language.

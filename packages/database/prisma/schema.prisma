@@ -573,8 +573,9 @@ model GiftIssuance {
   closedById   String?            @map("closed_by_id") @db.Char(36)
   remarks      String?            @db.VarChar(500)
 
-  spinResult SpinResult @relation(fields: [spinResultId], references: [id], onDelete: Restrict)
-  closedBy   User?      @relation(fields: [closedById], references: [id], onDelete: Restrict)
+  spinResult SpinResult   @relation(fields: [spinResultId], references: [id], onDelete: Restrict)
+  closedBy   User?        @relation(fields: [closedById], references: [id], onDelete: Restrict)
+  message    GiftMessage?
 
   @@index([status, reservedAt])
   @@index([status, expiresAt])
@@ -589,6 +590,27 @@ enum SyncStatus {
   SUCCESS
   RETRY_SCHEDULED
   FAILED
+}
+
+/// The WhatsApp message that confirms a gift was received. At most one for each gift.
+model GiftMessage {
+  id                String     @id @default(uuid(7)) @db.Char(36)
+  issuanceId        String     @unique @map("issuance_id") @db.Char(36)
+  status            SyncStatus @default(PENDING)
+  attempts          Int        @default(0) @db.UnsignedInt
+  nextAttemptAt     DateTime   @default(now()) @map("next_attempt_at") @db.DateTime(3)
+  lockedAt          DateTime?  @map("locked_at") @db.DateTime(3)
+  lockedBy          String?    @map("locked_by") @db.VarChar(60)
+  providerMessageId String?    @map("provider_message_id") @db.VarChar(120)
+  /// Never the number, name or the gateway's own words.
+  lastError         String?    @map("last_error") @db.VarChar(100)
+  queuedAt          DateTime   @default(now()) @map("queued_at") @db.DateTime(3)
+  sentAt            DateTime?  @map("sent_at") @db.DateTime(3)
+
+  issuance GiftIssuance @relation(fields: [issuanceId], references: [id], onDelete: Restrict)
+
+  @@index([status, nextAttemptAt])
+  @@map("gift_messages")
 }
 
 model SalesforceSyncOutbox {

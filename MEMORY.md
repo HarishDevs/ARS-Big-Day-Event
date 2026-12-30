@@ -3,7 +3,7 @@
 What the project is, where it stands, and what is still open.
 Decisions go in [DECISIONS.md](DECISIONS.md). Stack, environment and API go in [TECHNICAL.md](TECHNICAL.md).
 
-Last updated: 2026-12-27
+Last updated: 2026-12-30
 
 ## Project
 
@@ -26,6 +26,7 @@ Last updated: 2026-12-27
 - Since 0.16.0 Super Admins can delete everything except the audit log (D32) and change the settings in the admin site (D33). Tested locally only.
 - Since 0.17.0 the site has the design of D34. Existing gifts keep their old picture until someone chooses a new one.
 - Since 0.18.0 the customer pages and posters work in five languages (D35). The translations are Claude's; nobody who speaks the languages has checked them (Q16).
+- Version 0.19.0 adds the WhatsApp message to customers who received a gift (D36). Tested against a stand-in only; off until its template is approved (Q17). Not yet on GoDaddy.
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -37,17 +38,18 @@ Last updated: 2026-12-27
 | Q2 | Firebase (D19): Google is on and free. Phone codes still need the Blaze plan (`BILLING_NOT_ENABLED`) and India allowed for SMS; does the user want that, now that SMS and WhatsApp exist? Anyone can make a user in that shared project, so: do the CMS, Power BI website and Approval System let in only people on their own user lists? | Firebase phone codes; safety of the other systems |
 | Q3 | SMS works on the live site through the relay on cPanel (D28): a real admin code arrived on 2026-12-26. SmartPing does not answer the hosting server itself. Will SmartPing allow it, so that the relay can go? Not confirmed: that the password shared in chat was changed. The DLT entity ID is not sent, because SmartPing's JSON document does not list it. | Removing the relay; safety of the SmartPing account |
 | Q15 | WhatsApp codes are switched on on the live site; a real one is not confirmed. Is `wa_login_otp_v1` fine for Big Day too (P33)? Its daily limit is shared with the other systems. | Admin codes on WhatsApp |
-| Q4 | Confirm or change defaults P1 to P12, P14 to P26, P28 to P30, P38 to P42 (the design, languages) in `DECISIONS.md` | P2, P4, P7, P8, P11, P12 and P14 to P22 affect Phases 2 to 5 |
+| Q4 | Confirm or change defaults P1 to P12, P14 to P26, P28 to P30, P38 to P44 (the design, languages, WhatsApp message) in `DECISIONS.md` | P2, P4, P7, P8, P11, P12 and P14 to P22 affect Phases 2 to 5 |
 | Q5 | Keep the v3 form's influencer, influencer type, site address and immediate requirement fields? The spec does not list them. They can be added to a campaign as extra questions, without new code. | Phase 5 content |
 | Q6 | In Salesforce: a new unique external ID text field on Lead, and a connected app (steps in [SALESFORCE.md](documentation/DEPLOYMENT/SALESFORCE.md)). Lead field names were read on 2026-12-25. | Phase 6, live leads |
 | Q10 | Confirm the lead mapping (P24), and whether to also fill `Scheme_Event_Name__c`, `Lead_Type__c`, `Dealer_Code__c` or `Preferred_Dealers__c` | Phase 6, live leads |
 | Q11 | Does Salesforce block or allow a lead whose mobile number already exists? A blocked lead shows as failed here. | Phase 6, live leads |
 | Q8 | Is P18 right for QR codes, and who prints them? | Printing |
-| Q9 | Approved wording for the consent line and "How your details are used". The current text is Claude's draft. It now says that dealer staff can see the mobile number (D29); before, it wrongly said only the last four digits, although downloads showed all. A Super Admin can change both texts under Settings. | Going live |
+| Q9 | Approved wording for the consent line and "How your details are used". The current text is Claude's draft. It now says that dealer staff can see the mobile number (D29); before, it wrongly said only the last four digits, although downloads showed all. A Super Admin can change both texts under Settings. Neither text mentions WhatsApp messages yet, which D36 needs. | Going live |
 | Q16 | Who checks the Tamil, Malayalam, Kannada and Telugu texts? They are Claude's drafts, in `apps/web/lib/words/`. Most important: the consent line and "How your details are used", which a Super Admin can change under Settings. | Going live in those languages |
 | Q12 | How long to keep used SMS codes and ended customer sessions? They hold encrypted mobile numbers and go only when the customer, dealer or campaign is deleted. | Going live |
 | Q13 | Does GoDaddy back up the managed MySQL database, and how is it restored? If not, the app needs a backup of its own ([details](documentation/DEPLOYMENT/BACKUP.md)). | Going live |
 | Q14 | Test data on the live site can now be deleted by a Super Admin (D32), so a new database is not needed for that. Has it been deleted? The audit log keeps its lines. | Going live |
+| Q17 | For the WhatsApp message (D36): the approved template ([text and steps](documentation/DEPLOYMENT/WHATSAPP.md)), the link of the group or community, and which address is the ARS website? `www.arssteels.net` answers, but with a "Coming Soon" page. | Switching the message on |
 | Q7 | Campaign dates, dealers, gifts, quantities, terms | Phase 5 content |
 
 ## Log
@@ -102,3 +104,4 @@ Last updated: 2026-12-27
 - 2026-12-26: The user asked for the design again, with self-made icons, pictures and browser icons, and supplied pictures of the five customer screens (D34). Rebuilt customer pages, sign-in, admin site and posters, version 0.17.0. Found and fixed on the way: a wrong code was reported twice on the page.
 - 2026-12-27: The user asked for five languages (D35). Built them, version 0.18.0, with a migration that adds one optional column to three tables. Found on the way: the Tamil font file was the bold one, so all Tamil text was too heavy; it now serves headings only. Browser tests sometimes hang on this computer: all local connections stop for about 10 seconds after a browser starts, also those of an unrelated program.
 - 2026-12-27: The user published 0.18.0. The live files are those of the release, the smoke test passes, and the "page not found" screen shows in Tamil, Malayalam, Kannada and Telugu. A real campaign page in these languages has not been checked there.
+- 2026-12-30: The user asked for a WhatsApp confirmation with thanks when a gift is received, with buttons for the group or community and the website (D36). Built it, version 0.19.0, with a migration that adds one table.

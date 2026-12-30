@@ -4,6 +4,7 @@ import { cpSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { startTestApi } from '../../../apps/api/dist/testing.js';
+import { SmsRefused } from '../../../apps/api/dist/customer-auth/sms.js';
 import { loadWebsite } from '../../../apps/api/dist/website.js';
 import { campaign } from '../../setup.mjs';
 
@@ -14,15 +15,23 @@ cpSync(`${web}.next/static`, `${site}.next/static`, { recursive: true });
 cpSync(`${web}public`, `${site}public`, { recursive: true });
 
 const codes = new Map<string, string>();
+const thanks = new Map<string, object[]>();
 let gateway: 'works' | 'fails' = 'works';
 const website = await loadWebsite(`${site}server.js`, 4000);
 const sms = { name: 'test', send: async (m: { mobile: string; code: string }) => { if (gateway === 'fails') throw new Error('down'); codes.set(m.mobile, m.code); return {}; } };
+/** The WhatsApp message to customers. A gift called "Refused…" is not accepted. */
+const gifts = { send: async (m: { mobile: string; name: string; gift: string; campaign: string }) => {
+  thanks.set(m.mobile, [...(thanks.get(m.mobile) ?? []), m]);
+  if (m.gift.startsWith('Refused')) throw new SmsRefused('http 400');
+  return { providerMessageId: 'wamid.1' };
+} };
 // One known proxy, as on the host, so that every test can be a visitor of its own.
-const t = await startTestApi('bigday_qa_test', sms, { TEST_API_PORT: '4000', WEB_ORIGIN: 'http://localhost:4000', TRUST_PROXY_HOPS: '1', OTP_HOURLY_PER_IP: '10000' }, website.pages);
+const t = await startTestApi('bigday_qa_test', sms, { TEST_API_PORT: '4000', WEB_ORIGIN: 'http://localhost:4000', TRUST_PROXY_HOPS: '1', OTP_HOURLY_PER_IP: '10000', CEOITBOX_API_KEY: 'test-only', ADMIN_WHATSAPP: 'false' }, website.pages, gifts);
 const boss = await t.sessionFor('SUPER_ADMIN');
 
 const actions: Record<string, (input: any) => unknown> = {
   code: ({ mobile }) => codes.get(mobile) ?? null,
+  thanks: ({ mobile }) => thanks.get(mobile) ?? [],
   gateway: ({ state }) => { gateway = state; },
   session: ({ roles, dealerIds = [] }) => t.sessionFor(roles, dealerIds),
   dealer: ({ data }) => t.db.dealer.create({ data }),

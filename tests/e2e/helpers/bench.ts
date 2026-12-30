@@ -19,6 +19,7 @@ export const newMobile = () => `9${String(Math.floor(Math.random() * 1e9)).padSt
 
 export const bench = {
   code: (mobile: string) => ask<string>('code', { mobile: `+91${mobile.slice(-10)}` }),
+  thanks: (mobile: string) => ask<{ name: string; gift: string; campaign: string }[]>('thanks', { mobile: `+91${mobile.slice(-10)}` }),
   gateway: (state: 'works' | 'fails') => ask('gateway', { state }),
   session: (roles: Role | Role[], dealers: Dealer[] = []) => ask<string>('session', { roles, dealerIds: dealers.map(d => d.id) }),
   dealer: (name = `Dealer ${unique()}`, data = {}) => ask<Dealer>('dealer', { data: { code: `D-${unique()}`, name, ...data } }),

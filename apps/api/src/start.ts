@@ -5,6 +5,7 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { createDatabase, databaseIsSupported, migrate, seedRoles } from '@bigday/database';
 import type { AppConfig } from './common/config.js';
 import { CryptoService } from './common/crypto.service.js';
+import { GiftMessages } from './collections/gift-messages.service.js';
 import type { DatabaseService } from './database/database.module.js';
 import { SalesforceSync } from './salesforce/sync.service.js';
 import { SettingsService } from './settings/settings.service.js';
@@ -51,11 +52,19 @@ export async function prepareDatabase(config: AppConfig, say: (line: string) => 
 /** Sends waiting leads every few minutes. Several copies may do this at once: each lead is claimed by one. */
 export function sendLeadsRegularly(app: INestApplicationContext, every = 5 * 60_000): () => void {
   const sync = app.get(SalesforceSync, { strict: false });
+  return regularly('leads', every, () => sync.run({ leads: 200, seconds: 200 }));
+}
+/** WhatsApp messages that did not get through the first time. */
+export function sendGiftMessagesRegularly(app: INestApplicationContext, every = 60_000): () => void {
+  const messages = app.get(GiftMessages, { strict: false });
+  return regularly('gift messages', every, () => messages.run());
+}
+function regularly(what: string, every: number, work: () => Promise<unknown>): () => void {
   let busy = false;
   const timer = setInterval(async () => {
     if (busy) return;
     busy = true;
-    try { await sync.run({ leads: 200, seconds: 200 }); } catch (error) { console.error(`Sending leads failed: ${(error as Error).name}`); } finally { busy = false; }
+    try { await work(); } catch (error) { console.error(`Sending ${what} failed: ${(error as Error).name}`); } finally { busy = false; }
   }, every);
   timer.unref();
   return () => clearInterval(timer);

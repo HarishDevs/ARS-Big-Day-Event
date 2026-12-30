@@ -10,7 +10,8 @@ import { showDate } from '@/lib/dates';
 import { useAdmin } from '../layout';
 
 const STATUS: Record<CollectionStatus, string> = { RESERVED: 'Waiting', ISSUED: 'Given', CANCELLED: 'Cancelled', EXPIRED: 'Not collected in time' };
-type Action = 'issue' | 'cancel';
+const MESSAGE = { WAITING: 'Thank-you message is on its way', SENT: 'Thank-you message sent', FAILED: 'Thank-you message was not sent', UNCLEAR: 'No answer from WhatsApp: the thank-you message may have arrived' } satisfies Record<NonNullable<Collection['message']>, string>;
+type Action = 'issue' | 'cancel' | 'message';
 
 export default function CollectionsPage() {
   const mayCancel = useAdmin().permissions.includes('collections.cancel');
@@ -39,19 +40,22 @@ export default function CollectionsPage() {
             {c.status === 'RESERVED' && c.expiresAt && <small>Collect by {showDate(c.expiresAt)}</small>}
             {c.closedAt && <small>{showDate(c.closedAt)}{c.closedBy && `, ${c.closedBy}`}</small>}
             {c.remarks && <small>{c.remarks}</small>}
+            {c.message && <small>{MESSAGE[c.message]}</small>}
           </td>
           <td className="actions">
             {c.status === 'RESERVED' && <button type="button" className="link" aria-label={`Give gift to ${c.customer}`} onClick={() => setOpen({ item: c, action: 'issue' })}>Give gift</button>}
             {c.status === 'RESERVED' && mayCancel && <button type="button" className="link" aria-label={`Cancel gift for ${c.customer}`} onClick={() => setOpen({ item: c, action: 'cancel' })}>Cancel</button>}
+            {c.maySend && <button type="button" className="link" aria-label={`${c.message ? 'Send again' : 'Send thanks'} to ${c.customer}`} onClick={() => setOpen({ item: c, action: 'message' })}>{c.message ? 'Send again' : 'Send thanks'}</button>}
           </td>
         </tr>
       )} />
-      {open && <CloseDialog {...open} onClose={() => setOpen(null)} onSaved={message => { setOpen(null); setNotice(message); list.reload(); }} />}
+      {open?.action === 'message' && <ThankDialog item={open.item} onClose={() => setOpen(null)} onSaved={message => { setOpen(null); setNotice(message); list.reload(); }} />}
+      {open && open.action !== 'message' && <CloseDialog item={open.item} action={open.action} onClose={() => setOpen(null)} onSaved={message => { setOpen(null); setNotice(message); list.reload(); }} />}
     </>
   );
 }
 
-function CloseDialog({ item, action, onClose, onSaved }: { item: Collection; action: Action; onClose: () => void; onSaved: (message: string) => void }) {
+function CloseDialog({ item, action, onClose, onSaved }: { item: Collection; action: 'issue' | 'cancel'; onClose: () => void; onSaved: (message: string) => void }) {
   const form = useForm();
   const give = action === 'issue';
   function submit(data: FormData) {
@@ -70,6 +74,20 @@ function CloseDialog({ item, action, onClose, onSaved }: { item: Collection; act
       </dl>
       <p>{give ? 'Check the reference and the mobile number first. This cannot be undone.' : 'The customer loses this gift and it returns to stock. They cannot spin again in this campaign. This cannot be undone.'}</p>
       <Input form={form} name="remarks" label={give ? 'Note (optional)' : 'Reason'} maxLength={500} />
+    </Dialog>
+  );
+}
+
+function ThankDialog({ item, onClose, onSaved }: { item: Collection; onClose: () => void; onSaved: (message: string) => void }) {
+  const form = useForm();
+  const submit = () => void form.run(async () => {
+    await api(`/admin/collections/${item.id}/message`, { method: 'POST' });
+    onSaved(`The message to ${item.customer} is on its way.`);
+  });
+  return (
+    <Dialog title="Send the thank-you message?" form={form} onSubmit={submit} onClose={onClose} action="Send on WhatsApp" back="Go back">
+      <p>{item.customer}, {item.mobile}, gets a WhatsApp message that {item.gift} was received.</p>
+      {item.message === 'UNCLEAR' && <p>WhatsApp did not answer the last time. If the message did arrive, the customer gets it twice.</p>}
     </Dialog>
   );
 }

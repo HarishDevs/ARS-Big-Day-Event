@@ -194,6 +194,7 @@ export class DeletingService {
       await tx.$executeRaw`DELETE x FROM salesforce_sync_logs x JOIN salesforce_sync_outbox o ON o.id = x.outbox_id JOIN customer_leads l ON l.id = o.lead_id WHERE l.participation_id IN (${ids})`;
       await tx.$executeRaw`DELETE o FROM salesforce_sync_outbox o JOIN customer_leads l ON l.id = o.lead_id WHERE l.participation_id IN (${ids})`;
       await tx.$executeRaw`DELETE FROM customer_leads WHERE participation_id IN (${ids})`;
+      await tx.$executeRaw`DELETE m FROM gift_messages m JOIN gift_issuances g ON g.id = m.issuance_id JOIN spin_results s ON s.id = g.spin_result_id WHERE s.participation_id IN (${ids})`;
       await tx.$executeRaw`DELETE g FROM gift_issuances g JOIN spin_results s ON s.id = g.spin_result_id WHERE s.participation_id IN (${ids})`;
       await tx.$executeRaw`DELETE FROM spin_results WHERE participation_id IN (${ids})`;
       await tx.$executeRaw`DELETE FROM participations WHERE id IN (${ids})`;

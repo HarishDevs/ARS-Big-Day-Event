@@ -28,7 +28,7 @@ class NoSender implements SmsSender {
 }
 /** Holds only the gateway's own number for the problem, so it is safe to log. */
 export class SmsRefused extends Error {
-  constructor(readonly reason: string) { super(`Message refused: ${reason}`); this.name = 'SmsRefused'; }
+  constructor(readonly reason: string, readonly retry = false) { super(`Message refused: ${reason}`); this.name = 'SmsRefused'; }
 }
 /** What may be logged about a failure. Other errors may hold the number or the code. */
 export const smsFailure = (error: unknown): string => (error instanceof SmsRefused ? error.reason : (error as Error).name).slice(0, 100);
@@ -78,16 +78,30 @@ const CEOITBOX = 'https://official.ceoitbox.com/api/v1/whatsapp/sendMessage';
 export class CeoitboxSender implements SmsSender {
   readonly name = 'ceoitbox';
   constructor(private readonly config: Pick<AppConfig, 'CEOITBOX_API_KEY' | 'CEOITBOX_PHONE_ID' | 'CEOITBOX_TEMPLATE' | 'CEOITBOX_LANGUAGE'>, private readonly address = CEOITBOX) {}
-  async send({ mobile, code }: OtpMessage) {
-    const c = this.config;
-    const res = await fetch(this.address, {
-      method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'x-api-key': c.CEOITBOX_API_KEY!, ...(c.CEOITBOX_PHONE_ID && { 'x-phone-id': c.CEOITBOX_PHONE_ID }) },
-      body: JSON.stringify({ templateName: c.CEOITBOX_TEMPLATE, language: c.CEOITBOX_LANGUAGE, to: mobile.slice(1), templateVariables: [code] }),
-    });
-    const reply = await res.json().catch(() => null) as { waMessageId?: unknown } | null;
-    if (!res.ok || !reply?.waMessageId) throw new SmsRefused(`http ${res.status}`);
-    return { providerMessageId: String(reply.waMessageId).slice(0, 120) };
+  send({ mobile, code }: OtpMessage) {
+    return sendTemplate(this.config, this.address, { templateName: this.config.CEOITBOX_TEMPLATE, language: this.config.CEOITBOX_LANGUAGE, mobile, values: [code] });
+  }
+}
+async function sendTemplate(c: Pick<AppConfig, 'CEOITBOX_API_KEY' | 'CEOITBOX_PHONE_ID'>, address: string, { templateName, language, mobile, values }: { templateName: string; language: string; mobile: string; values: string[] }) {
+  const res = await fetch(address, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000),
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'x-api-key': c.CEOITBOX_API_KEY!, ...(c.CEOITBOX_PHONE_ID && { 'x-phone-id': c.CEOITBOX_PHONE_ID }) },
+    body: JSON.stringify({ templateName, language, to: mobile.slice(1), templateVariables: values }),
+  });
+  const reply = await res.json().catch(() => null) as { waMessageId?: unknown } | null;
+  if (!res.ok || !reply?.waMessageId) throw new SmsRefused(`http ${res.status}`, res.status === 429 || res.status === 503);
+  return { providerMessageId: String(reply.waMessageId).slice(0, 120) };
+}
+/** The values of the gift template, in this order: {{1}} name, {{2}} gift, {{3}} campaign. */
+export interface GiftThanks { mobile: string; name: string; gift: string; campaign: string }
+export interface GiftSender { send(message: GiftThanks): Promise<{ providerMessageId?: string }> }
+/** Tells a customer on WhatsApp that the gift was received. */
+export class CeoitboxGiftSender implements GiftSender {
+  constructor(private readonly config: Pick<AppConfig, 'CEOITBOX_API_KEY' | 'CEOITBOX_PHONE_ID' | 'GIFT_MESSAGE_TEMPLATE' | 'GIFT_MESSAGE_LANGUAGE'>, private readonly address = CEOITBOX) {}
+  send({ mobile, name, gift, campaign }: GiftThanks) {
+    // WhatsApp refuses values that are empty or have line breaks or long gaps.
+    const values = [name, gift, campaign].map(v => v.replace(/\s+/g, ' ').trim() || '-');
+    return sendTemplate(this.config, this.address, { templateName: this.config.GIFT_MESSAGE_TEMPLATE!, language: this.config.GIFT_MESSAGE_LANGUAGE, mobile, values });
   }
 }
 export const createWhatsAppSender = (config: AppConfig): SmsSender => (config.CEOITBOX_API_KEY ? new CeoitboxSender(config) : new NoSender());
@@ -99,10 +113,15 @@ export function createSmsSender(config: AppConfig): SmsSender {
 }
 
 export const TEST_SENDERS = Symbol('TEST_SENDERS');
-/** The gateways as they are set up at this moment. WhatsApp is only for admins: customers get their codes by SMS. */
+/** The gateways as they are set up at this moment. Codes on WhatsApp are only for admins: customers get theirs by SMS. */
 @Injectable()
 export class Gateways {
-  constructor(private readonly settings: SettingsService, @Inject(TEST_SENDERS) private readonly tests: { sms?: SmsSender | undefined; whatsapp?: SmsSender | undefined }) {}
+  constructor(private readonly settings: SettingsService, @Inject(TEST_SENDERS) private readonly tests: { sms?: SmsSender | undefined; whatsapp?: SmsSender | undefined; gifts?: GiftSender | undefined }) {}
   async sms(): Promise<SmsSender> { return this.tests.sms ?? createSmsSender(await this.settings.current()); }
+  /** Null if it is not set up. Whether customers get the message is GIFT_MESSAGE, so that a test works before it is switched on. */
+  async gifts(): Promise<GiftSender | null> {
+    const config = await this.settings.current();
+    return this.tests.gifts ?? (config.CEOITBOX_API_KEY && config.GIFT_MESSAGE_TEMPLATE ? new CeoitboxGiftSender(config) : null);
+  }
   async whatsapp(): Promise<SmsSender> { return this.tests.whatsapp ?? createWhatsAppSender(await this.settings.current()); }
 }

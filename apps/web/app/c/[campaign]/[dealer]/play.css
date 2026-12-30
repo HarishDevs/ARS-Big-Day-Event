@@ -31,6 +31,7 @@
 .play:not(.start) .mark { display: none; }
 
 /* The choice of language: above the campaign name at first, then below each step. */
+.plate + .languages { margin-top: 12px; }
 .languages { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
 .play > .languages { margin: 28px auto 0; }
 .languages button { min-height: 44px; min-width: 44px; padding: 4px 10px; border: 1px solid transparent; border-radius: 99px; background: none; color: #dbe9fb; font: inherit; font-size: .98rem; line-height: 1.5; cursor: pointer; text-shadow: 0 1px 8px #020c26; }

@@ -16,6 +16,7 @@ import { CampaignsController } from './campaigns/campaigns.controller.js';
 import { CampaignsService } from './campaigns/campaigns.service.js';
 import { CollectionsController } from './collections/collections.controller.js';
 import { CollectionsService } from './collections/collections.service.js';
+import { GiftMessages } from './collections/gift-messages.service.js';
 import { CONFIG, type AppConfig } from './common/config.js';
 import { CryptoService } from './common/crypto.service.js';
 import { EnvelopeInterceptor, ErrorFilter, requestContext } from './common/http.js';
@@ -23,7 +24,7 @@ import { RateLimitService } from './common/rate-limit.service.js';
 import { requireOwnOrigin, warnIfAddressHidden } from './common/web.js';
 import { CustomerAuthController } from './customer-auth/customer-auth.controller.js';
 import { CustomerAuthService } from './customer-auth/customer-auth.service.js';
-import { Gateways, TEST_SENDERS, type SmsSender } from './customer-auth/sms.js';
+import { Gateways, TEST_SENDERS, type GiftSender, type SmsSender } from './customer-auth/sms.js';
 import { DatabaseModule } from './database/database.module.js';
 import { DeletingController } from './deleting/deleting.controller.js';
 import { DeletingService } from './deleting/deleting.service.js';
@@ -51,13 +52,13 @@ import { UsersService } from './users/users.service.js';
 import { websiteOn, type Pages } from './website.js';
 
 /** Tests replace the outside services with these. quiet leaves out start-up messages, for commands. */
-export interface Outside { quiet?: boolean; pages?: Pages | undefined; firebaseKeys?: JWTVerifyGetKey; sms?: SmsSender; whatsapp?: SmsSender }
+export interface Outside { quiet?: boolean; pages?: Pages | undefined; firebaseKeys?: JWTVerifyGetKey; sms?: SmsSender; whatsapp?: SmsSender; gifts?: GiftSender }
 
 @Global()
 @Module({})
 class CommonModule {
-  static with(config: AppConfig, { sms, whatsapp }: Outside): DynamicModule {
-    const providers = [{ provide: CONFIG, useValue: config }, { provide: TEST_SENDERS, useValue: { sms, whatsapp } }, CryptoService, SettingsService, Gateways, RateLimitService, AuditService, CampaignClock, StockService];
+  static with(config: AppConfig, { sms, whatsapp, gifts }: Outside): DynamicModule {
+    const providers = [{ provide: CONFIG, useValue: config }, { provide: TEST_SENDERS, useValue: { sms, whatsapp, gifts } }, CryptoService, SettingsService, Gateways, RateLimitService, AuditService, CampaignClock, StockService];
     return { module: CommonModule, providers, exports: providers };
   }
 }
@@ -77,7 +78,7 @@ class AdminAuthModule {
 
 @Module({
   controllers: [UsersController, DealersController, FilesController, GiftsController, CampaignsController, BrandingController, InventoryController, CollectionsController, PlayController, SalesforceController, ReportsController, SettingsController, DeletingController],
-  providers: [UsersService, CampaignsService, BrandingService, InventoryService, CollectionsService, PlayService, SalesforceClient, SalesforceService, SalesforceSync, DashboardService, ReportsService, DeletingService],
+  providers: [UsersService, CampaignsService, BrandingService, InventoryService, CollectionsService, GiftMessages, PlayService, SalesforceClient, SalesforceService, SalesforceSync, DashboardService, ReportsService, DeletingService],
 })
 class MainModule {}
 

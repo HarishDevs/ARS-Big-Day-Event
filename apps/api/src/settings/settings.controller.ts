@@ -14,7 +14,7 @@ import { DatabaseService } from '../database/database.module.js';
 import { SettingsService } from './settings.service.js';
 
 const names = <T extends string>(all: readonly T[]) => new ParseEnumPipe(Object.fromEntries(all.map(n => [n, n])) as Record<T, T>, { errorHttpStatusCode: 404 });
-const CHANNELS = ['sms', 'whatsapp'] as const;
+const CHANNELS = ['sms', 'whatsapp', 'gift-message'] as const;
 
 @Controller('admin/settings')
 export class SettingsController {
@@ -31,17 +31,22 @@ export class SettingsController {
     return this.settings.save(section, body, admin, req, this.audit);
   }
 
-  /** Sends a code that opens nothing to the person's own number, to see whether the saved connection works. */
+  /** Sends a code that opens nothing, or an example of the gift message, to the person's own number, to see whether the saved connection works. */
   @RequirePermission('settings.manage') @Post('test/:channel') @HttpCode(200)
   async test(@Param('channel', names(CHANNELS)) channel: (typeof CHANNELS)[number], @Admin() admin: AdminAccess, @Req() req: Request): Promise<{ sent: true }> {
-    const sender = await this.gateways[channel]();
-    if (sender.name === 'none') throw new AppError('CONFLICT', 409, 'This connection is not set up yet. Save it first.');
+    const gifts = channel === 'gift-message' ? await this.gateways.gifts() : null;
+    const codes = channel === 'gift-message' ? null : await this.gateways[channel]();
+    if (!gifts && (!codes || codes.name === 'none')) throw new AppError('CONFLICT', 409, 'This connection is not set up yet. Save it first.');
     await this.limits.hit(`settings-test:${admin.userId}`, 10, 3600);
-    const { mobileEncrypted } = await this.database.client.user.findUniqueOrThrow({ where: { id: admin.userId }, select: { mobileEncrypted: true } });
+    const { name, mobileEncrypted } = await this.database.client.user.findUniqueOrThrow({ where: { id: admin.userId }, select: { name: true, mobileEncrypted: true } });
+    const mobile = this.crypto.decrypt(mobileEncrypted);
     let reason: string | null = null;
-    try { await sender.send({ mobile: this.crypto.decrypt(mobileEncrypted), code: String(randomInt(1_000_000)).padStart(6, '0'), expiresInMinutes: 5 }); } catch (error) { reason = smsFailure(error); }
+    try {
+      if (gifts) await gifts.send({ mobile, name, gift: 'Test gift', campaign: 'Test campaign' });
+      else await codes!.send({ mobile, code: String(randomInt(1_000_000)).padStart(6, '0'), expiresInMinutes: 5 });
+    } catch (error) { reason = smsFailure(error); }
     await this.audit.record(this.database.client, req, { action: 'settings.test', entityType: 'setting', entityId: channel, actorUserId: admin.userId, after: { result: reason ?? 'sent' } });
-    if (reason) throw new AppError('SERVICE_UNAVAILABLE', 503, `The test code was not accepted. The answer was: ${reason}.`);
+    if (reason) throw new AppError('SERVICE_UNAVAILABLE', 503, `The test message was not accepted. The answer was: ${reason}.`);
     return { sent: true };
   }
 }

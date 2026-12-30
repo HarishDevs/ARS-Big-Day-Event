@@ -154,7 +154,13 @@ export type CollectionStatus = 'RESERVED' | 'ISSUED' | 'CANCELLED' | 'EXPIRED';
 export interface Collection {
   id: string; status: CollectionStatus; reference: string; gift: string; customer: string; mobile: string;
   campaign: string; dealer: string; reservedAt: string; expiresAt: string | null; closedAt: string | null; closedBy: string | null; remarks: string | null;
+  /** The WhatsApp thank-you message. SENT: WhatsApp's gateway accepted it. UNCLEAR: no answer, so it may have arrived. */
+  message: 'WAITING' | 'SENT' | 'FAILED' | 'UNCLEAR' | null;
+  /** Whether staff can send it (again). */
+  maySend: boolean;
 }
+/** Where the buttons of the WhatsApp message lead. */
+export interface CustomerLinks { community: string | null; website: string | null }
 
 /** One part of the customer's wheel. Quantities are not shown to customers. */
 export interface WheelSlice { name: string; names: Names; image: ImageRef | null; inStock: boolean }
@@ -239,6 +245,7 @@ export const SETTING_SECTIONS = {
   'sign-in': ['ADMIN_SMS', 'ADMIN_WHATSAPP', 'ADMIN_GOOGLE', 'ADMIN_FIREBASE_PHONE', 'OTP_EXPIRY_SECONDS', 'OTP_RESEND_SECONDS', 'OTP_MAX_ATTEMPTS', 'OTP_HOURLY_PER_MOBILE', 'OTP_HOURLY_PER_IP', 'ADMIN_SIGN_INS_PER_15_MINUTES', 'ADMIN_SESSION_HOURS', 'ADMIN_IDLE_MINUTES', 'CUSTOMER_SESSION_MINUTES'],
   sms: ['SMS_PROVIDER', 'SMS_RELAY_URL', 'SMS_RELAY_KEY', 'SMARTPING_USERNAME', 'SMARTPING_PASSWORD', 'SMARTPING_SENDER_ID', 'SMARTPING_TEMPLATE_ID', 'SMARTPING_ENTITY_ID', 'SMARTPING_TEXT'],
   whatsapp: ['CEOITBOX_API_KEY', 'CEOITBOX_PHONE_ID', 'CEOITBOX_TEMPLATE', 'CEOITBOX_LANGUAGE'],
+  'gift-message': ['GIFT_MESSAGE', 'GIFT_MESSAGE_TEMPLATE', 'GIFT_MESSAGE_LANGUAGE', 'COMMUNITY_LINK', 'WEBSITE_LINK'],
   google: ['FIREBASE_PROJECT_ID', 'FIREBASE_WEB_API_KEY', 'FIREBASE_AUTH_DOMAIN'],
   salesforce: ['SALESFORCE_LOGIN_URL', 'SALESFORCE_CLIENT_ID', 'SALESFORCE_CLIENT_SECRET', 'SALESFORCE_API_VERSION', 'LEAD_WAIT_MINUTES'],
   texts: ['CONSENT_TEXT', 'PRIVACY_TEXT', 'CONSENT_TEXT_TA', 'PRIVACY_TEXT_TA', 'CONSENT_TEXT_ML', 'PRIVACY_TEXT_ML', 'CONSENT_TEXT_KN', 'PRIVACY_TEXT_KN', 'CONSENT_TEXT_TE', 'PRIVACY_TEXT_TE'],

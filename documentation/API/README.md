@@ -11,6 +11,7 @@ Base path: `/api/v1`
 | GET | `/auth/session` | The verified customer, number masked |
 | POST | `/auth/logout` | End the customer session |
 | GET | `/play/campaigns/:campaign/:dealer` | Campaign page by code: details, branding, wheel with in-stock flags, no quantities; the texts of staff in all languages. Public |
+| GET | `/play/links` | Where the buttons of the WhatsApp message lead: group and website. Public |
 | GET | `/play/me` | The verified customer's step (`REGISTER`, `SPIN`, `DONE`) and result. Customer cookie |
 | POST | `/play/register` | `name`, `consent` and one value per extra question. Customer cookie |
 | POST | `/play/spin` | No input. Returns the wheel, the winning part and the result. Customer cookie |
@@ -38,12 +39,13 @@ Base path: `/api/v1`
 | GET | `/admin/inventory/check` | Compare totals with the history. Needs `inventory.manage` |
 | GET | `/admin/collections` | Won gifts, with full mobile numbers. Needs `collections.issue` |
 | POST | `/admin/collections/:id/issue`, `/admin/collections/:id/cancel` | Give a gift; cancel with `remarks`. Needs `collections.issue`, `collections.cancel` |
+| POST | `/admin/collections/:id/message` | Send the WhatsApp thank-you message for a gift that was given: for the first time, or again after it failed. Does nothing if it was sent. Needs `collections.issue` |
 | GET | `/admin/salesforce`, `/admin/salesforce/leads` | Totals and leads, own dealers only. Needs `salesforce.view` |
 | PUT, POST | `/admin/salesforce/settings`, `/admin/salesforce/check` | Save the settings; compare them with the real Lead fields. Needs `salesforce.manage` |
 | POST | `/admin/salesforce/run` | Send up to 25 due leads now. Needs `salesforce.manage` |
 | POST | `/admin/salesforce/leads/:id/retry`, `/admin/salesforce/retry-failed` | Queue failed leads again. Needs `salesforce.manage` |
 | GET, PUT | `/admin/settings`, `/admin/settings/:section` | Read all settings, without secrets; save one section. Needs `settings.manage` |
-| POST | `/admin/settings/test/:channel` | Send a test code by `sms` or `whatsapp` to your own number. Needs `settings.manage` |
+| POST | `/admin/settings/test/:channel` | Send a test code by `sms` or `whatsapp`, or an example of the `gift-message`, to your own number. Needs `settings.manage` |
 | GET, POST | `/admin/delete/:kind/:id` | What goes with it; delete for good with `confirm` set to the name. Kinds: `campaigns`, `dealers`, `gifts`, `users`, `customers`. Needs `data.delete` |
 | GET | `/admin/dashboard` | Home page totals (`campaignId`, `dealerId`). Parts a person may not see are `null` |
 | GET | `/admin/reports/:kind` | `performance`, `customers`, `gifts` need `reports.view`; `salesforce` needs `salesforce.view`; `users`, `audit` need `audit.view`. Filters: `search`, `from`, `to`, `campaignId`, `dealerId`, `choice`, `page`, `pageSize` |

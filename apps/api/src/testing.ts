@@ -6,7 +6,7 @@ import type { RoleCode } from '@bigday/shared-types';
 import { createApp } from './app.js';
 import { loadConfig } from './common/config.js';
 import { CryptoService } from './common/crypto.service.js';
-import type { SmsSender } from './customer-auth/sms.js';
+import type { GiftSender, SmsSender } from './customer-auth/sms.js';
 import { hashToken, newToken } from './common/web.js';
 import type { Pages } from './website.js';
 
@@ -19,7 +19,7 @@ export async function ok(work: Promise<Reply>, status = 200): Promise<any> {
   return res.data;
 }
 
-export async function startTestApi(database: string, sms?: SmsSender, env: NodeJS.ProcessEnv = {}, pages?: Pages) {
+export async function startTestApi(database: string, sms?: SmsSender, env: NodeJS.ProcessEnv = {}, pages?: Pages, gifts?: GiftSender) {
   const config = {
     ...loadConfig({ ...process.env, NODE_ENV: 'test', FIREBASE_PROJECT_ID: 'bigday-test', FIREBASE_AUTH_EMULATOR: 'false', SMS_PROVIDER: 'none', CEOITBOX_API_KEY: '', SALESFORCE_LOGIN_URL: '', SALESFORCE_CLIENT_ID: '', SALESFORCE_CLIENT_SECRET: '', ...env }),
     DATABASE_URL: await createTestDatabase(database),
@@ -27,7 +27,7 @@ export async function startTestApi(database: string, sms?: SmsSender, env: NodeJ
   const crypto = new CryptoService(config);
   const db = createDatabase(config.DATABASE_URL, 5);
   await seedRoles(db);
-  const app = await createApp(config, [], { firebaseKeys: async () => { throw new Error('unused'); }, ...(sms && { sms }), pages });
+  const app = await createApp(config, [], { firebaseKeys: async () => { throw new Error('unused'); }, ...(sms && { sms }), ...(gifts && { gifts }), pages });
   // The browser test needs the port that the website was built for.
   await app.listen(Number(env.TEST_API_PORT ?? 0), '127.0.0.1');
   const base = `${await app.getUrl()}/api/v1`;

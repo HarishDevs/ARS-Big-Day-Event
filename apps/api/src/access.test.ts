@@ -10,7 +10,7 @@ const S: RoleCode = 'SUPER_ADMIN', C: RoleCode = 'CENTRAL_COORDINATOR', D: RoleC
 const ROLES = [S, C, D, B];
 type Who = 'anyone' | 'customer' | RoleCode[];
 const TABLE: Record<string, Who> = {
-  'GET /health': 'anyone', 'GET /health/ready': 'anyone', 'GET /files/:id': 'anyone', 'GET /play/campaigns/:campaign/:dealer': 'anyone',
+  'GET /health': 'anyone', 'GET /health/ready': 'anyone', 'GET /files/:id': 'anyone', 'GET /play/campaigns/:campaign/:dealer': 'anyone', 'GET /play/links': 'anyone',
   'POST /auth/otp/send': 'anyone', 'POST /auth/otp/verify': 'anyone', 'POST /admin/auth/firebase/verify': 'anyone',
   'GET /admin/auth/ways': 'anyone', 'POST /admin/auth/otp/send': 'anyone', 'POST /admin/auth/otp/verify': 'anyone',
   'GET /auth/session': 'customer', 'POST /auth/logout': 'customer', 'GET /play/me': 'customer', 'POST /play/register': 'customer', 'POST /play/spin': 'customer',
@@ -23,7 +23,7 @@ const TABLE: Record<string, Who> = {
   'GET /admin/branding/default': [S, B], 'PUT /admin/branding/default': [S, B], 'GET /admin/branding/campaigns/:id': [S, B], 'PUT /admin/branding/campaigns/:id': [S, B],
   'GET /admin/inventory': [S, C, D], 'GET /admin/inventory/ledger': [S, C, D], 'GET /admin/inventory/check': [S, C, D],
   'POST /admin/inventory/add': [S, C, D], 'POST /admin/inventory/count': [S, C, D], 'POST /admin/inventory/transfers': [S, C],
-  'GET /admin/collections': [S, C, D], 'POST /admin/collections/:id/issue': [S, C, D], 'POST /admin/collections/:id/cancel': [S, C],
+  'GET /admin/collections': [S, C, D], 'POST /admin/collections/:id/issue': [S, C, D], 'POST /admin/collections/:id/cancel': [S, C], 'POST /admin/collections/:id/message': [S, C, D],
   'GET /admin/reports/:kind': [S, C, D], 'POST /admin/reports/:kind/export': [S, C, D],
   'GET /admin/salesforce': [S, C], 'GET /admin/salesforce/leads': [S, C], 'PUT /admin/salesforce/settings': [S], 'POST /admin/salesforce/check': [S],
   'GET /admin/settings': [S], 'PUT /admin/settings/:section': [S], 'POST /admin/settings/test/:channel': [S], 'GET /admin/delete/:kind/:id': [S], 'POST /admin/delete/:kind/:id': [S],

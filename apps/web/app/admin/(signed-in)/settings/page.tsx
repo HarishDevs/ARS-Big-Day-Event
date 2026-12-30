@@ -27,6 +27,9 @@ const FIELDS: Record<Exclude<SettingName, 'SMS_PROVIDER'>, Field> = {
   SMARTPING_ENTITY_ID: { label: 'DLT entity ID (optional)', on: 'smartping' },
   SMARTPING_TEXT: { label: 'Message', hint: 'Exactly the text approved for the template, with {code} where the code goes.', long: true, on: 'smartping' },
   CEOITBOX_API_KEY: { label: 'CEOITBox API key' }, CEOITBOX_PHONE_ID: { label: 'Phone ID (optional)' }, CEOITBOX_TEMPLATE: { label: 'Template name' }, CEOITBOX_LANGUAGE: { label: 'Template language' },
+  GIFT_MESSAGE: { label: 'Send a WhatsApp message when a gift is given' },
+  GIFT_MESSAGE_TEMPLATE: { label: 'Template name', hint: 'The approved template. It gets three values: name, gift and campaign.' }, GIFT_MESSAGE_LANGUAGE: { label: 'Template language', hint: 'Such as en or en_US, as it was approved.' },
+  COMMUNITY_LINK: { label: 'WhatsApp group or community', hint: 'The invitation link, which starts with https://chat.whatsapp.com/' }, WEBSITE_LINK: { label: 'ARS website', hint: 'The full address, with https://' },
   FIREBASE_PROJECT_ID: { label: 'Project ID' }, FIREBASE_WEB_API_KEY: { label: 'Web API key' }, FIREBASE_AUTH_DOMAIN: { label: 'Auth domain', hint: 'Ends in .firebaseapp.com.' },
   SALESFORCE_LOGIN_URL: { label: 'My Domain address', hint: 'Such as https://yourcompany.my.salesforce.com' }, SALESFORCE_CLIENT_ID: { label: 'Client ID' }, SALESFORCE_CLIENT_SECRET: { label: 'Client secret' },
   SALESFORCE_API_VERSION: { label: 'API version' }, LEAD_WAIT_MINUTES: { label: 'Send a customer who has not spun after (minutes)', hint: 'After a spin the lead is sent straight away.' },
@@ -42,10 +45,11 @@ const SECTIONS: Record<SettingSection, { title: string; about: string }> = {
   'sign-in': { title: 'Signing in and codes', about: 'Which ways admins can choose, and the limits for codes and sessions.' },
   sms: { title: 'SMS', about: 'For customers’ codes, and for admins who choose SMS.' },
   whatsapp: { title: 'WhatsApp', about: 'For admins who choose WhatsApp. It goes through CEOITBox.' },
+  'gift-message': { title: 'Thank-you message', about: 'A WhatsApp message to the customer when staff mark a gift as given. It uses the CEOITBox connection above. The buttons in the template must lead to /join and /website on this site; where those go is set here and can be changed at any time.' },
   google: { title: 'Google and Firebase', about: 'The web settings of the Firebase project that admins sign in with. A wrong value stops Google sign-in, so make sure that SMS or WhatsApp works first.' },
   salesforce: { title: 'Salesforce connection', about: 'The connected app that receives the leads.' },
 };
-const ORDER: SettingSection[] = ['texts', 'sign-in', 'sms', 'whatsapp', 'google', 'salesforce'];
+const ORDER: SettingSection[] = ['texts', 'sign-in', 'sms', 'whatsapp', 'gift-message', 'google', 'salesforce'];
 const PROVIDERS = { none: 'Switched off', relay: 'SmartPing, through the relay on cPanel', smartping: 'SmartPing, directly' };
 const FALLBACK: Partial<Record<SettingName, string>> = { FIREBASE_PROJECT_ID: BUILT_IN.projectId, FIREBASE_WEB_API_KEY: BUILT_IN.apiKey, FIREBASE_AUTH_DOMAIN: BUILT_IN.authDomain };
 const isSecret = (name: SettingName): name is SecretSetting => (SECRET_SETTINGS as readonly string[]).includes(name);
@@ -117,7 +121,7 @@ function Section({ section, view, onSaved, onTested }: { section: SettingSection
   }
   const test = () => void form.run(async () => {
     await api(`/admin/settings/test/${section}`, { method: 'POST' });
-    onTested('A test code is on its way to your own number. It does not open anything.');
+    onTested(section === 'gift-message' ? 'A test message is on its way to your own number. Try both buttons.' : 'A test code is on its way to your own number. It does not open anything.');
   });
   const input = (name: (typeof shown)[number]) => {
     const { label, hint, per = 1, long } = FIELDS[name];
@@ -130,14 +134,14 @@ function Section({ section, view, onSaved, onTested }: { section: SettingSection
   };
   const switches = shown.filter(n => typeof value(n) === 'boolean');
   const boxes = shown.filter(n => !switches.includes(n));
-  const channel = section === 'sms' || section === 'whatsapp';
+  const channel = section === 'sms' || section === 'whatsapp' || section === 'gift-message';
   return (
     <form className="panel" id={section} aria-labelledby={`${section}-title`} onSubmit={submit} noValidate>
       <h2 id={`${section}-title`}>{title}</h2>
       <p className="muted">{about}</p>
-      {!!switches.length && <fieldset><legend>Admins can sign in with</legend>
+      {!!switches.length && <fieldset><legend>{section === 'gift-message' ? 'Sending' : 'Admins can sign in with'}</legend>
         {switches.map(n => <label key={n} className="check"><input type="checkbox" name={n} defaultChecked={value(n) === true} />{FIELDS[n].label}</label>)}
-        <small className="muted">A way is only offered when its connection below is filled in too.</small>
+        <small className="muted">{section === 'gift-message' ? 'Try the test message first, then switch this on.' : 'A way is only offered when its connection below is filled in too.'}</small>
       </fieldset>}
       {section === 'sms' && <label className="field narrow">How SMS is sent
         <select value={provider} onChange={e => setProvider(e.target.value)}>
@@ -158,7 +162,7 @@ function Section({ section, view, onSaved, onTested }: { section: SettingSection
       <p className="error" role="alert">{form.failure}</p>
       <div className="dialog-actions">
         {section === 'salesforce' && <Link className="button quiet" href="/admin/salesforce">Lead fields and sending</Link>}
-        {channel && <button type="button" className="button quiet" disabled={form.busy} onClick={test}>Send me a test code</button>}
+        {channel && <button type="button" className="button quiet" disabled={form.busy} onClick={test}>{section === 'gift-message' ? 'Send me a test message' : 'Send me a test code'}</button>}
         <button className="button" disabled={form.busy}>{form.busy ? 'Please wait…' : 'Save'}</button>
       </div>
     </form>

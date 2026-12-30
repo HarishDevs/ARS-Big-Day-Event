@@ -16,6 +16,7 @@
 - [ ] Campaign, dealers, gifts and stock entered, and the wheel looked at for every dealer
 - [ ] The Tamil, Malayalam, Kannada and Telugu texts read by people who speak them, above all the consent line and how details are used
 - [ ] Campaign, gifts and branding translated under "Other languages", or English accepted there
+- [ ] The WhatsApp thank-you message approved, tried and switched on ([steps](WHATSAPP.md)), or left off
 - [ ] QR posters printed **from the live website**, and one scanned with a phone
 - [ ] Every coordinator has signed in once
 
