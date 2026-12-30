@@ -189,3 +189,13 @@ test('BUG-017: a long name does not push the home page sideways on a phone', asy
   await page.waitForLoadState('networkidle');
   expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
 });
+
+test('BUG-018: on a tablet every action of a stock line can be seen without scrolling sideways', async ({ page, as }) => {
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await as('SUPER_ADMIN');
+  const campaign = await bench.campaign([await bench.dealer('Sri Murugan Steels and Hardware')], [[5]], ['Mixer grinder']);
+  const list = new AdminList(page, `/admin/stock?campaignId=${campaign.id}`);
+  await list.open();
+  const box = await list.rows.first().getByRole('link', { name: /^History/ }).boundingBox();
+  expect(box!.x + box!.width).toBeLessThanOrEqual(820);
+});

@@ -54,7 +54,7 @@
 .facts dt { color: var(--muted); font-size: .93rem; }
 .facts dd { margin: 0; font-weight: 700; }
 
-/* Tables. Below 760px of their own width, each row becomes a block with its labels. */
+/* Tables. Below 900px of their own width, each row becomes a block with its labels. */
 .table-wrapper { position: relative; container-type: inline-size; overflow: auto; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--lift); }
 .table-wrapper[aria-busy=true], .dashboard[aria-busy=true] { opacity: .65; }
 table { width: 100%; border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; }
@@ -65,6 +65,7 @@ tbody tr:hover > * { background: var(--tint); }
 tbody small { display: block; font-weight: 400; color: var(--muted); font-size: .9rem; }
 tbody tr:last-child > * { border-bottom: 0; }
 .actions { white-space: nowrap; text-align: right; }
+.actions > * { vertical-align: middle; }
 .actions .button { min-height: 40px; padding: 6px 16px; }
 .list-head { display: flex; align-items: center; flex-wrap: wrap; gap: 0 14px; margin-bottom: -14px; }
 .list-head p { margin-right: auto; color: var(--muted); }
@@ -88,7 +89,7 @@ td .link:not(:disabled):hover { text-decoration-color: currentColor; }
 .search-box input { padding-left: 42px; }
 .empty .icon-art { display: block; width: 40px; height: 40px; margin: 0 auto 10px; color: var(--line); }
 .empty { padding: 40px 20px; margin-inline: auto; text-align: center; color: var(--muted); }
-@container (width < 760px) {
+@container (width < 900px) {
   table, tbody, tr, th, td { display: block; }
   thead { display: none; }
   tr { padding: 14px 16px; border-bottom: 1px solid var(--edge); }
@@ -102,6 +103,11 @@ td .link:not(:disabled):hover { text-decoration-color: currentColor; }
   .actions { text-align: left; white-space: normal; }
   .actions .link { padding: 10px 18px 10px 0; }
   .actions .button { min-height: 46px; margin-right: 18px; }
+}
+/* On a tablet the block has room for two columns. */
+@container (560px <= width < 900px) {
+  tbody tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+  tbody th, .actions { grid-column: 1 / -1; }
 }
 
 /* Dialogs */
@@ -186,7 +192,7 @@ details > summary { cursor: pointer; color: var(--blue); font-weight: 700; paddi
 .welcome p { color: #dbe9fb; }
 .panel > h2:has(.icon-art) { display: flex; align-items: center; gap: 10px; }
 .panel > h2 .icon-art { color: var(--blue); }
-.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin: 0; }
+.figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 16px; margin: 0; }
 .figures > div { position: relative; padding: 18px 20px; display: flex; flex-direction: column-reverse; justify-content: flex-end; background: var(--surface); border: 1px solid var(--edge); border-radius: var(--radius); box-shadow: var(--lift); }
 .figure-icon { position: absolute; right: 16px; top: 18px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(#0d62c9, #003a80); color: #fff; }
 .figures dt { color: var(--muted); }
@@ -245,10 +251,10 @@ tbody .date { white-space: nowrap; }
 .report.many tbody td.text { min-width: 140px; }
 .report.many thead th { white-space: normal; vertical-align: bottom; }
 .report.many tbody th { min-width: 150px; }
-@container (width >= 760px) {
+@container (width >= 900px) {
   .report.many tbody th { position: sticky; inset-inline-start: 0; background: var(--surface); box-shadow: 1px 0 var(--edge); }
 }
-@container (width < 760px) { .report td:empty { display: none; } }
+@container (width < 900px) { .report td:empty { display: none; } }
 
 @media (width < 560px) {
   .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
