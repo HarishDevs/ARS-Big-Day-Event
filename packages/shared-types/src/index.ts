@@ -168,6 +168,9 @@ export interface Collection {
 /** Where the buttons of the WhatsApp message lead. */
 export interface CustomerLinks { community: string | null; website: string | null }
 
+/** What the main page needs to open a campaign by its code. New campaigns have one dealer; older ones can have several. */
+export interface CampaignEntry { code: string; name: string; translations: Translations; dealers: { code: string; name: string; city: string | null }[] }
+
 /** One part of the customer's wheel. Quantities are not shown to customers. */
 export interface WheelSlice { name: string; names: Names; image: ImageRef | null; inStock: boolean }
 /** What anyone may see at a campaign's address for one dealer. */

@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { CAMPAIGN_NEXT, type CampaignDetail, type CampaignStatus, type CampaignSummary, type Page, type RegistrationField, type Translations, type WheelGift } from '@bigday/shared-types';
 import type { Campaign, Prisma } from '@bigday/database';
@@ -16,6 +16,9 @@ import { CampaignClock } from './campaign-clock.service.js';
 
 type Update = z.output<typeof campaignUpdateSchema>;
 type Wheel = z.output<typeof wheelSchema>;
+/** Customers type it from a poster: without letters and digits that look alike, and without vowels, so that no word appears. */
+const CODE_SIGNS = '23456789BCDFGHJKMNPQRTVWXYZ';
+const newCode = () => Array.from({ length: 6 }, () => CODE_SIGNS[randomInt(CODE_SIGNS.length)]).join('');
 const CLOSED: CampaignStatus[] = ['COMPLETED', 'ARCHIVED'];
 const conflict = (message: string, fields?: Record<string, string>) => new AppError('CONFLICT', 409, message, fields);
 
@@ -77,13 +80,19 @@ export class CampaignsService {
   }
 
   async create(input: z.output<typeof campaignCreateSchema>, admin: AdminAccess, req: Request): Promise<CampaignDetail> {
-    const { code, ...rest } = input;
-    const id = await uniqueCode(retryDeadlock(() => this.database.client.$transaction(async tx => {
+    const { code: chosen, ...rest } = input;
+    const make = (code: string) => uniqueCode(retryDeadlock(() => this.database.client.$transaction(async tx => {
       const c = await tx.campaign.create({ data: { code, ...toData(rest) } });
       await this.audit.record(tx, req, { action: 'campaign.create', entityType: 'campaign', entityId: c.id, actorUserId: admin.userId, after: auditView(c) });
       return c.id;
     })));
-    return this.one(id, admin);
+    if (chosen) return this.one(await make(chosen), admin);
+    for (let attempt = 1; ; attempt++) {
+      try { return await this.one(await make(newCode()), admin); } catch (error) {
+        // Somebody already has this code: make another one.
+        if (attempt >= 5 || !(error instanceof AppError && error.fields?.code)) throw error;
+      }
+    }
   }
 
   async update(id: string, input: Update, admin: AdminAccess, req: Request): Promise<CampaignDetail> {

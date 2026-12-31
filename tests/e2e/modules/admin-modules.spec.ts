@@ -109,7 +109,7 @@ test('campaign: from an empty form to a running campaign, then paused and comple
   await page.getByRole('button', { name: 'Add campaign' }).click();
   await expect(page.getByText('Choose a date and time.').first()).toBeVisible();
   await page.getByLabel('Campaign name').fill(`Pongal ${id}`);
-  await page.getByLabel('Code', { exact: true }).fill(`PONGAL-${id}`);
+  await page.getByLabel('Campaign code (optional)').fill(`PONGAL-${id}`);
   await page.getByLabel('Starts').fill('2026-01-01T09:00');
   await page.getByLabel('Ends').fill('2025-01-01T09:00');
   await page.getByRole('button', { name: 'Add campaign' }).click();

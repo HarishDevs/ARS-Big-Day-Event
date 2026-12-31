@@ -165,6 +165,7 @@ test('language: staff add translations to a campaign, a gift and the branding, a
   await expect(poster).toContainText(ta['Scan to Spin & Win']);
   await expect(poster.getByRole('heading')).toHaveText('பெரிய நாள்');
   if (process.env.QA_SHOTS) await poster.screenshot({ path: `${process.env.QA_SHOTS}/poster-ta.png` });
+  if (process.env.QA_SHOTS) { await page.getByLabel('Language of the posters').selectOption('en'); await poster.screenshot({ path: `${process.env.QA_SHOTS}/poster-en.png` }); await page.getByLabel('Language of the posters').selectOption('ta'); }
   const target = await poster.getByRole('link', { name: /Open/ }).getAttribute('href');
   expect(target).toMatch(/\?lang=ta$/);
   await page.goto(target!);

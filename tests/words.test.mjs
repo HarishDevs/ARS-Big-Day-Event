@@ -39,7 +39,7 @@ test('every message that the server can send to a customer is translated', () =>
   assert.deepEqual([...new Set(found)].filter(m => !known.has(m)), []);
 });
 
-for (const folder of ['apps/web/app/c/[campaign]/[dealer]', 'apps/web/app/(links)/join', 'apps/web/app/(links)/website']) test(`no English text is left in the customer screens: ${folder}`, () => {
+for (const folder of ['apps/web/app/c/[campaign]/[dealer]', 'apps/web/app/(links)', 'apps/web/app/(links)/join', 'apps/web/app/(links)/website']) test(`no English text is left in the customer screens: ${folder}`, () => {
   // Texts between tags. Names of the company stay as they are.
   const left = readdirSync(path.join(root, folder)).filter(f => f.endsWith('.tsx')).flatMap(f => [...read(`${folder}/${f}`).matchAll(/>([A-Z][A-Za-z ,.!&']{2,})</g)].map(m => `${f}: ${m[1]}`));
   assert.deepEqual(left.filter(t => !t.endsWith('ARS Green Steel')), []);

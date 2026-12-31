@@ -63,7 +63,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `apps/api/src/health/` | Health checks |
 | `apps/web/app/` | Pages, fonts and design tokens (`globals.css`) |
 | `apps/web/app/c/[campaign]/[dealer]/` | Customer page, one file per step, `journey.tsx` the three steps, `honours.tsx` ribbon, laurels, crown and rays, and `play.css` |
-| `apps/web/app/(links)/` | `/join` and `/website`, where the buttons of the WhatsApp message lead. Their addresses are in the approved template: never change them |
+| `apps/web/app/(links)/` | The main page, where customers type the campaign code (`code-entry.tsx`). `/join` and `/website`, where the buttons of the WhatsApp message lead. Their addresses are in the approved template: never change them |
 | `apps/web/app/admin/` | Admin screens and `admin.css` |
 | `apps/web/components/` | `icon.tsx` all icons, `phone-box.tsx` the +91 number box. Shared form, list with its filters in the address, dealer picker, daily chart and the wheel (`wheel-preview.tsx`), used by customers and admins |
 | `apps/web/lib/words/`, `translate.ts`, `language.tsx` | The four translations of the customer pages, looking a text up, and the choice of language |

@@ -47,6 +47,7 @@ The load test takes `PAST`, `AT_ONCE` and `POOL` (database connections) from the
 | 18.4 Admin | `access.test.ts` tries every route as every role; `auth`, `master-data` and `reports` tests |
 | Deleting (D32), settings (D33) | `deleting.test.ts`, `settings.test.ts`, `modules/super-admin.spec.ts` |
 | Languages (D35) | `tests/words.test.mjs`: every text in every language. `workflows/languages.spec.ts`: the whole journey in each, no English left over, 320 pixels wide, posters, and what staff type |
+| Campaign code (D45) | `workflows/campaign-code.spec.ts`, and the code tests in `play.test.ts` and `master-data.test.ts` |
 | WhatsApp message (D36) | `gift-messages.test.ts`, `gateways.test.ts`, `workflows/thanks.spec.ts` |
 | Gift stock, [specification](../BRD/GIFT_STOCK_SPEC.md) scenarios 1 to 8 | `central.test.ts`, `allocations.test.ts`, `returns.test.ts`, `stock-reports.test.ts`, `tests/given-file.test.mjs`; `workflows/buying`, `allocation` and `returns.spec.ts` |
 | 18.5 Salesforce | `salesforce.test.ts`, against a stand-in, including a restart |

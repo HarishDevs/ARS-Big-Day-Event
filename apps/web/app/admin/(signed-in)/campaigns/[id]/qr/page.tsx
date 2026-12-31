@@ -35,7 +35,7 @@ export default function QrPage() {
     <>
       <Link className="screen-only back" href={`/admin/campaigns/${id}`}>Back to {campaign.name}</Link>
       <div className="title-row screen-only">
-        <div><h1>QR codes</h1><p>Each code opens this campaign for one dealer. Print one page per dealer, or download the code for your own design.</p></div>
+        <div><h1>QR codes</h1><p>Each code opens this campaign directly. Customers can also type the campaign code on the main page. Print one page per dealer, or download the code for your own design.</p></div>
         {dealers.length > 0 && <button type="button" className="button" onClick={() => print()}><Icon name="print" />Print {dealers.length === 1 ? 'the page' : `all ${dealers.length} pages`}</button>}
       </div>
       {dealers.length > 0 && <label className="field narrow screen-only">Language of the posters<small>The code opens the page in this language. Customers can still choose another one.</small>
@@ -53,7 +53,7 @@ export default function QrPage() {
               <div className="poster-top"><img className="logo" src="/brand/ars-green-steel.svg" alt="" /><p className="call">{translate(language, 'Scan to Spin & Win')}</p><h2>{chosen(language, campaign.translations, 'name', campaign.name)}</h2><img className="poster-gifts" src="/brand/poster-gifts.webp" alt="" /></div>
               <img className="qr" src={picture} alt={`QR code for ${d.name}`} />
               <p className="poster-dealer"><Icon name="pin" /><b>{d.name}</b></p>
-              <p className="address">{address}</p>
+              <p className="address">{translate(language, 'Or enter this code at {address}', { address: location.host })}<b>{campaign.code}</b></p>
               <p className="screen-only"><button type="button" className="link" onClick={() => { flushSync(() => setOnly(d.id)); print(); }}><Icon name="print" />Print<span className="hidden"> the page for {d.name}</span></button> <button type="button" className="link" onClick={() => void copy(target, d.id)}><Icon name={copied === d.id ? 'check' : 'copy'} />Copy link<span className="hidden"> for {d.name}</span></button><small role="status">{copied === d.id && 'Copied'}</small> <a className="link" href={target} target="_blank" rel="noopener"><Icon name="open" />Open<span className="hidden"> the page for {d.name}</span></a> <a className="link" href={picture} download={`${campaign.code}-${d.code}${language === 'en' ? '' : `-${language}`}.svg`}><Icon name="download" />Download<span className="hidden"> the code for {d.name}</span></a></p>
             </article>
           );
