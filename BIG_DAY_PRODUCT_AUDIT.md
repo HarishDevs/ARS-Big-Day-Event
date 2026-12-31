@@ -1,6 +1,6 @@
 # Product audit of ARS Big Day
 
-Date: 2026-12-30. Based on version 0.19.0 (commit b1d7a8b). The work is on the branch `worktree-agent-af174ed6f6f3642b0`; it is not merged, not published and has no version number yet.
+Date: 2026-12-30. Based on version 0.19.0 (commit b1d7a8b). The work was merged into `main` on 2026-12-31 and released as version 0.20.0. When this was written it was not merged, not published and has no version number yet.
 
 Every screen was looked at in real pictures on a desktop (1366x768), a tablet (820x1180) and a phone (390x844), before and after the changes. The game rules, stored data, tables and the design of D34 are unchanged. Big missing features (bulk import, audiences, notifications) are in `documentation/TESTING/reports/FEATURE_COMPLETENESS.md` and are left out here.
 
