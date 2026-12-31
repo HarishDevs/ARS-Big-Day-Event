@@ -1,5 +1,5 @@
 'use client';
-import type { AdminProfile, PermissionCode } from '@bigday/shared-types';
+import type { AdminProfile, PermissionCode, StockAlerts } from '@bigday/shared-types';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -16,9 +16,10 @@ const GROUPS: { label: string; pages: NavPage[] }[] = [
   { label: 'Event', pages: [
     { href: '/admin', label: 'Home', icon: 'home' },
     { href: '/admin/collections', label: 'Gift collection', icon: 'gift', permission: 'collections.issue' },
+    { href: '/admin/given', label: 'Gifts without a spin', icon: 'person', permission: ['collections.issue', 'central.view'] },
     { href: '/admin/stock', label: 'Stock', icon: 'stock', permission: 'inventory.view' },
     { href: '/admin/stock-requests', label: 'Stock requests', icon: 'send', permission: 'stock_requests.view' },
-    { href: '/admin/reports', label: 'Reports', icon: 'report', permission: ['reports.view', 'salesforce.view', 'audit.view'] },
+    { href: '/admin/reports', label: 'Reports', icon: 'report', permission: ['reports.view', 'salesforce.view', 'audit.view', 'central.view'] },
   ] },
   { label: 'Set-up', pages: [
     { href: '/admin/campaigns', label: 'Campaigns', icon: 'campaign', permission: 'campaigns.view' },
@@ -27,6 +28,7 @@ const GROUPS: { label: string; pages: NavPage[] }[] = [
     { href: '/admin/branding', label: 'Branding', icon: 'brand', permission: 'branding.manage' },
   ] },
   { label: 'Gift buying', pages: [
+    { href: '/admin/overview', label: 'Stock overview', icon: 'report', permission: 'central.view' },
     { href: '/admin/in-house', label: 'In-house stock', icon: 'store', permission: 'central.view' },
     { href: '/admin/purchases', label: 'Purchases', icon: 'purchase', permission: 'central.view' },
     { href: '/admin/suppliers', label: 'Suppliers', icon: 'truck', permission: 'central.view' },
@@ -69,6 +71,16 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
     return () => stop.abort();
   }, [router, path, attempt]);
 
+  // How many requests wait for an answer, next to their name in the menu. Without it the menu still works.
+  const [requests, setRequests] = useState(0);
+  const answers = !!admin?.permissions.includes('central.manage');
+  useEffect(() => {
+    if (!answers) return;
+    const stop = new AbortController();
+    api<StockAlerts>('/admin/stock-alerts', { signal: stop.signal }).then(a => setRequests(a.requests), () => {});
+    return () => stop.abort();
+  }, [answers, path]);
+
   async function signOut() {
     if (!mayLeave()) return;
     try {
@@ -101,7 +113,7 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
             <nav aria-label="Admin">
               {groups.map(g => (
                 <div key={g.label} className="nav-group"><p>{g.label}</p>
-                  {g.pages.map(p => <Link key={p.href} href={p.href} aria-current={p === current ? 'page' : undefined}><Icon name={p.icon} />{p.label}</Link>)}
+                  {g.pages.map(p => <Link key={p.href} href={p.href} aria-current={p === current ? 'page' : undefined}><Icon name={p.icon} />{p.label}{p.href === '/admin/stock-requests' && requests > 0 && <span className="count"><span className="hidden">, waiting: </span>{requests}</span>}</Link>)}
                 </div>
               ))}
             </nav>

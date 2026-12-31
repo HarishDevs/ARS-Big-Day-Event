@@ -2,14 +2,14 @@
 import type { PurchaseDetail, PurchaseReceipt } from '@bigday/shared-types';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { useCallback, useEffect, useId, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Toast } from '@/components/form';
+import { Attachment } from '@/components/attachment';
 import { Icon } from '@/components/icon';
 import { ReasonDialog } from '@/components/reason-dialog';
 import { showMoney, showNumber } from '@/lib/amounts';
-import { api, ApiError, messageOf } from '@/lib/api';
+import { api, messageOf } from '@/lib/api';
 import { showDate, showDay } from '@/lib/dates';
-import { shrinkImage } from '@/lib/image';
 import { useAdmin } from '../../layout';
 import { PurchaseForm } from '../purchase-form';
 import { PurchaseBadge } from '../status';
@@ -51,7 +51,7 @@ export default function PurchasePage() {
             {([['Supplier', p.supplier.name], ['Purchase date', showDay(p.date)], ['Invoice number', p.invoiceNumber], ['Invoice date', p.invoiceDate && showDay(p.invoiceDate)], ['Your reference', p.reference], ['Entered by', p.by ?? 'Deleted user'], ['Remarks', p.remarks]] as const)
               .filter(([, value]) => value).map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
           </dl>
-          <Invoice purchase={p} manage={manage} onSaved={() => { setPurchase({ ...p, hasInvoice: true }); setNotice('Invoice saved.'); }} />
+          <Attachment path={`/admin/purchases/${p.id}/invoice`} has={p.hasInvoice} manage={manage} what="invoice" add="Copy of the invoice (optional)" onSaved={() => { setPurchase({ ...p, hasInvoice: true }); setNotice('Invoice saved.'); }} />
         </section>
         <h2>Gifts</h2>
         <div className="table-wrapper" role="region" aria-label="Gifts" tabIndex={0}>
@@ -90,38 +90,5 @@ export default function PurchasePage() {
       {open === 'cancel' && <ReasonDialog title={`Cancel ${p.number}?`} text="It stays in the list as cancelled. This cannot be undone." path={`/admin/purchases/${id}/cancel`} action="Cancel purchase" onClose={() => setOpen(null)} onSaved={saved('Purchase cancelled.')} />}
       {typeof open === 'object' && open && <ReasonDialog title={`Reverse delivery ${open.reference}?`} text="Its gifts are taken out of in-house stock again. Both entries stay in the history." path={`/admin/purchases/${id}/receipts/${open.id}/reverse`} action="Reverse delivery" onClose={() => setOpen(null)} onSaved={saved('Delivery reversed.')} />}
     </>
-  );
-}
-
-const LIMIT = 1_000_000;
-function Invoice({ purchase, manage, onSaved }: { purchase: PurchaseDetail; manage: boolean; onSaved: () => void }) {
-  const id = useId();
-  const path = `/admin/purchases/${purchase.id}/invoice`;
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  async function choose(input: HTMLInputElement) {
-    const file = input.files?.[0];
-    if (!file) return;
-    setBusy(true); setError('');
-    try {
-      const pdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-      if (pdf && file.size > LIMIT) throw new ApiError('VALIDATION_FAILED', 'This PDF is larger than 1 MB. Use a smaller one, or a photo of the invoice.');
-      const body = pdf ? new Blob([file], { type: 'application/pdf' })
-        : await shrinkImage(file, 2000).catch(() => { throw new ApiError('VALIDATION_FAILED', 'This file could not be read. Use a PDF, PNG, JPEG or WebP file.'); });
-      await api(path, { method: 'PUT', body });
-      onSaved();
-    } catch (e) { setError(messageOf(e)); }
-    setBusy(false);
-    // Lets the same file be chosen again.
-    input.value = '';
-  }
-  return (
-    <div className="field">
-      {purchase.hasInvoice && <a className="link" href={process.env.NEXT_PUBLIC_API_URL + path} download><Icon name="download" />Download the invoice</a>}
-      {manage && <><label htmlFor={id}>{purchase.hasInvoice ? 'Replace the invoice' : 'Copy of the invoice (optional)'}</label>
-        <input id={id} type="file" accept="application/pdf,image/png,image/jpeg,image/webp" disabled={busy} aria-describedby={`${id}-error`} onChange={e => void choose(e.currentTarget)} /></>}
-      <span role="status">{busy ? 'Uploading…' : ''}</span>
-      <span id={`${id}-error`} className="error" role="alert">{error}</span>
-    </div>
   );
 }

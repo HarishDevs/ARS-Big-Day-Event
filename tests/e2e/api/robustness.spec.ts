@@ -60,7 +60,7 @@ test('requests of the wrong shape get a 4xx and no technical details', async ({ 
   const boss = await bench.session('SUPER_ADMIN');
   const wrong: string[] = [];
   const bodies: [string, unknown][] = [['nothing', undefined], ['null', 'null'], ['a list', []], ['text', '"text"'], ['a number', '5'], ['broken JSON', '{"a":'], ['wrong types', { name: { $ne: null }, code: 5, mobile: [], roles: 'SUPER_ADMIN', status: 'BOSS' }], ['a prototype', '{"__proto__":{"admin":true}}'], ['too much', { name: 'x'.repeat(200_000) }]];
-  for (const path of ['/admin/users', '/admin/dealers', '/admin/gifts', '/admin/campaigns', '/admin/central/allocations', '/admin/stock-requests', '/admin/inventory/transfers', '/admin/auth/otp/send', '/admin/auth/otp/verify', '/admin/auth/firebase/verify', '/auth/otp/send', '/auth/otp/verify'])
+  for (const path of ['/admin/users', '/admin/dealers', '/admin/gifts', '/admin/campaigns', '/admin/central/allocations', '/admin/central/returns', '/admin/distributions', '/admin/stock-requests', '/admin/inventory/transfers', '/admin/auth/otp/send', '/admin/auth/otp/verify', '/admin/auth/firebase/verify', '/auth/otp/send', '/auth/otp/verify'])
     for (const [what, body] of bodies) {
       const { status, error, text } = await call('POST', path, boss, body);
       if (status < 400 || status >= 500 || !error?.message || /node_modules|prisma|SELECT |at \w+ \(/i.test(text)) wrong.push(`${path} with ${what}: ${status} ${text.slice(0, 120)}`);

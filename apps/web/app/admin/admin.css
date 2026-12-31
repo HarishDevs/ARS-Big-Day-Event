@@ -277,6 +277,24 @@ tbody .date { white-space: nowrap; }
   .filters input[type=date] { padding-inline: 8px; font-size: .92rem; }
 }
 
+.chart-key { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 22px; color: var(--muted); font-size: .93rem; }
+.chart-key span { display: inline-flex; align-items: center; gap: 8px; }
+.chart-key i { width: 12px; height: 12px; border-radius: 3px; }
+.day:has(.bar + .bar) { gap: 2px; }
+.day .bar + .bar, .day .bar:has(+ .bar) { width: min(16px, calc(50% - 2px)); }
+.lengths { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
+.lengths li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 14px; overflow-wrap: anywhere; }
+.lengths li > span { font-weight: 700; font-variant-numeric: tabular-nums; }
+.lengths div { grid-column: 1 / -1; display: flex; gap: 2px; height: 14px; }
+.lengths i { min-width: 3px; border-radius: 3px; }
+.count { margin-left: auto; min-width: 26px; padding: 1px 8px; border-radius: 13px; background: #fff; color: var(--navy); font-weight: 700; font-size: .88rem; text-align: center; }
+.return-gift { min-width: 0; margin: 0; padding: 12px 0 0; border: 0; border-top: 1px solid var(--edge); display: grid; gap: 8px; }
+.return-gift legend { float: left; padding: 0; font-weight: 700; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; align-items: end; }
+@media (width >= 1080px) { .figures.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.wrap thead th { white-space: normal; vertical-align: bottom; }
+.print-sheet { display: none; }
+
 /* Posters */
 .translations details + details { border-top: 1px solid var(--edge); }
 .translations summary { padding-block: 10px; font-weight: 700; cursor: pointer; }
@@ -313,4 +331,14 @@ tbody .date { white-space: nowrap; }
   .poster .qr { max-width: 96mm; margin-top: 2mm; }
   .poster-dealer { font-size: 19pt; }
   .poster .address { font-size: 12pt; }
+}
+/* A report on paper: only the sheet, with its heading again on every page. */
+@media print {
+  .side, .content:has(.print-sheet) > :not(.print-sheet) { display: none; }
+  @page report { size: A4 landscape; margin: 10mm; }
+  .print-sheet { page: report; display: block; font-size: 8.5pt; }
+  .print-sheet h1 { font-size: 15pt; }
+  .print-sheet :is(th, td) { padding: 3px 5px; border-bottom: 1px solid #999; white-space: normal; overflow-wrap: anywhere; font-size: inherit; }
+  .print-sheet td.number { text-align: right; }
+  .print-sheet tr { break-inside: avoid; }
 }

@@ -82,7 +82,7 @@ test('dashboard: everyone sees only what belongs to them', async () => {
 
 test('dashboard: campaigns that are not ready are named', async () => {
   const c = await db.campaign.create({ data: { code: 'NEW', name: 'New one', status: 'DRAFT', startsAt: new Date(Date.now() + DAY), endsAt: new Date(Date.now() + 2 * DAY), dealers: { create: [{ dealerId: A }] } } });
-  assert.deepEqual((await dashboard(branding)).setup.attention, [{ id: c.id, name: 'New one', problems: ['No terms and conditions.', 'No gifts for Dealer A.'] }]);
+  assert.deepEqual((await dashboard(branding)).setup.attention, [{ id: one, name: 'Campaign ONE', problems: ['No gifts in stock at Dealer B.'] }, { id: c.id, name: 'New one', problems: ['No terms and conditions.', 'No gifts for Dealer A.'] }]);
   await db.campaign.delete({ where: { id: c.id } }).catch(async () => { await db.campaignDealer.deleteMany({ where: { campaignId: c.id } }); await db.campaign.delete({ where: { id: c.id } }); });
 });
 
@@ -111,7 +111,7 @@ test('customers and gifts: status, dates, search, and full numbers', async () =>
 
 test('gift stock and Salesforce', async () => {
   const stock = await report('gifts', `dealerId=${A}&campaignId=${one}`);
-  assert.deepEqual(stock.items[0]!.slice(4), [10, 8, 1, 1, 20]);
+  assert.deepEqual(stock.items[0]!.slice(4), [10, 8, 1, 1, 0, 0, 20]);
   assert.equal((await report('gifts', 'choice=OUT')).total, 1);
   assert.deepEqual([(await report('salesforce')).total, (await report('salesforce', 'choice=WAITING')).total, (await report('salesforce', 'choice=FAILED')).total, (await report('salesforce', `from=${today}`)).total], [7, 7, 0, 5]);
 });
@@ -194,5 +194,5 @@ test('days start at midnight in India, and follow clock changes elsewhere', () =
   assert.equal(startOfDay('2026-12-31', ZONE, 1).toISOString(), '2026-12-31T18:30:00.000Z');
   assert.equal(startOfDay('2026-03-29', 'Europe/London', 1).toISOString(), '2026-03-29T23:00:00.000Z');
   assert.equal(dayOf(new Date('2026-12-24T18:30:00Z'), ZONE), '2026-12-25');
-  assert.equal(Object.keys(REPORTS).length, 6);
+  assert.equal(Object.keys(REPORTS).length, 16);
 });

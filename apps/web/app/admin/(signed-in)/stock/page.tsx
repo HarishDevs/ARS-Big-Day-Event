@@ -53,7 +53,7 @@ export default function StockPage() {
             <td data-label="Dealer">{r.dealer.name}</td>
             <td data-label="Available">{r.available ? <b>{r.available}</b> : <span className="badge bad">Out of stock</span>}</td>
             <td data-label="Reserved">{r.reserved}</td>
-            <td data-label="Given">{r.issued}</td>
+            <td data-label="Given">{r.issued + r.distributed}</td>
             <td className="actions">
               {manage && !finished && r.onWheel && act('ask', 'Ask for more')}
               {manage && act('count', 'Count')}

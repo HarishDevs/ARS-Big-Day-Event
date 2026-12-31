@@ -65,7 +65,7 @@ export default function CampaignPage() {
       {manage && <CampaignForm campaign={campaign} disabled={!editable} onSaved={saved('Details saved.')} />}
       {editable && <DealersPanel key={campaign.dealers.map(d => d.id + d.status).join()} campaign={campaign} onSaved={saved('Dealer saved.')} onReload={reload} />}
       <WheelEditor campaign={campaign} editable={editable} onSaved={() => { void api<CampaignDetail>(`/admin/campaigns/${id}`).then(saved('Gifts saved.'), e => setError(messageOf(e))); }} />
-      {permissions.includes('central.view') && <StockPanel campaign={campaign} manage={editable && permissions.includes('central.manage')} onSaved={message => { void api<CampaignDetail>(`/admin/campaigns/${id}`).then(saved(message), e => setError(messageOf(e))); }} />}
+      {permissions.includes('central.view') && <StockPanel campaign={campaign} manage={permissions.includes('central.manage')} onSaved={message => { void api<CampaignDetail>(`/admin/campaigns/${id}`).then(saved(message), e => setError(messageOf(e))); }} />}
       {next && <StatusDialog campaign={campaign} status={next} label={label(next)} onClose={() => setNext(null)} onSaved={c => { setNext(null); saved('Status changed.')(c); }} />}
       {deleting && <DeleteDialog kind="campaigns" id={id} onClose={() => setDeleting(false)} onDeleted={() => router.replace('/admin/campaigns')} />}
     </>

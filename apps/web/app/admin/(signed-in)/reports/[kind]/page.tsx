@@ -2,17 +2,20 @@
 import { reportInfo, REPORTS, type ReportCell, type ReportColumn, type ReportFile, type ReportKind, type ReportPage } from '@bigday/shared-types';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { Suspense, useCallback, useState } from 'react';
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import { DeleteDialog, useMayDelete, type Doomed } from '@/components/delete-dialog';
 import { Toast } from '@/components/form';
 import { Filter, Results, Search, useQuery } from '@/components/list';
 import { ScopeFilters } from '@/components/scope-filters';
 import { Icon } from '@/components/icon';
 import { api, messageOf } from '@/lib/api';
-import { showDate } from '@/lib/dates';
+import { showDate, showDay } from '@/lib/dates';
 import { useAdmin } from '../../layout';
 
-const show = (value: ReportCell, { type }: ReportColumn) => (value === null || value === '' ? '–' : type === 'date' ? showDate(String(value)) : typeof value === 'number' ? value.toLocaleString('en-IN') : value);
+const show = (value: ReportCell, { type }: ReportColumn) => (value === null || value === '' ? '–' : type === 'date' ? showDate(String(value)) : type === 'day' ? showDay(String(value)) : typeof value === 'number' ? value.toLocaleString('en-IN') : value);
+
+/** A browser cannot print much more at once, and nobody reads it. */
+const MAX_PRINT = 2000;
 
 function Report({ kind }: { kind: ReportKind }) {
   const info = reportInfo(kind);
@@ -42,12 +45,33 @@ function Report({ kind }: { kind: ReportKind }) {
     } catch (e) { setError(messageOf(e)); }
     setBusy(false);
   }
+  // All lines, not only those of this page. The browser can also save them as a PDF.
+  const [sheet, setSheet] = useState<ReportPage | null>(null);
+  useEffect(() => {
+    if (!sheet) return;
+    const done = () => setSheet(null);
+    window.addEventListener('afterprint', done);
+    window.print();
+    return () => window.removeEventListener('afterprint', done);
+  }, [sheet]);
+  async function print() {
+    if (list.result!.total > MAX_PRINT) { setError(`This is ${list.result!.total.toLocaleString('en-IN')} lines. At most ${MAX_PRINT.toLocaleString('en-IN')} can be printed. Choose a shorter period, or download it for Excel.`); return; }
+    setBusy(true); setError('');
+    try {
+      const filters = Object.fromEntries(Object.entries(list.query).filter(([k, v]) => v && k !== 'page')), items: ReportCell[][] = [];
+      let page: ReportPage;
+      do { page = await api<ReportPage>(`/admin/reports/${kind}?${new URLSearchParams({ ...filters, pageSize: '100', page: String(items.length / 100 + 1) })}`); items.push(...page.items); } while (page.items.length === 100 && items.length < page.total);
+      setSheet({ ...page, items });
+    } catch (e) { setError(messageOf(e)); }
+    setBusy(false);
+  }
   const columns = list.result?.columns ?? [];
   return (
     <>
       <Link className="back" href="/admin/reports">All reports</Link>
       <div className="title-row"><h1>{info.label}</h1>
-        <button type="button" className="button quiet" disabled={busy || !list.result?.total} onClick={() => void download()}>{busy ? 'Preparing…' : <><Icon name="download" />Download for Excel</>}</button></div>
+        <div className="dialog-actions"><button type="button" className="button quiet" disabled={busy || !list.result?.total} onClick={() => void print()}><Icon name="print" />Print or PDF</button>
+        <button type="button" className="button quiet" disabled={busy || !list.result?.total} onClick={() => void download()}>{busy ? 'Preparing…' : <><Icon name="download" />Download for Excel</>}</button></div></div>
       <p className="muted">{info.about}{info.mobiles && ' It has customers’ full mobile numbers, so share the download with care.'}</p>
       <div className="filters">
         <Search list={list} placeholder={info.search} />
@@ -70,6 +94,11 @@ function Report({ kind }: { kind: ReportKind }) {
           </tr>
         )} />
       </div>
+      {sheet && <div className="print-sheet" aria-hidden="true">
+        <h1>{info.label}</h1>
+        <p>ARS Big Day, {showDate(new Date().toISOString())}{list.query.from && `, from ${showDay(list.query.from)}`}{list.query.to && `, until ${showDay(list.query.to)}`}{list.query.choice && info.choice && `, ${info.choice.label}: ${info.choice.options[list.query.choice]}`}. {sheet.items.length.toLocaleString('en-IN')} lines.</p>
+        <table><thead><tr>{sheet.columns.map(c => <th key={c.label}>{c.label}</th>)}</tr></thead><tbody>{sheet.items.map((cells, i) => <tr key={i}>{cells.map((v, n) => <td key={sheet.columns[n]!.label} className={sheet.columns[n]!.type}>{show(v, sheet.columns[n]!)}</td>)}</tr>)}</tbody></table>
+      </div>}
       {doomed && <DeleteDialog {...doomed} onClose={() => setDoomed(null)} onDeleted={message => { setDoomed(null); setNotice(message); list.reload(); }} />}
     </>
   );
