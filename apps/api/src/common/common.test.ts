@@ -51,8 +51,8 @@ test('the log says once when visitors\' addresses are hidden behind a proxy', t 
   const fine = warnIfAddressHidden();
   for (const ip of ['203.0.113.9', '::ffff:203.0.113.9', '2001:db8::1', '172.32.0.1']) visit(fine, ip);
   assert.equal(warn.mock.callCount(), 0);
-  for (const ip of [undefined, '127.0.0.1', '::1', '::ffff:10.0.0.3', '172.16.0.1']) { const hidden = warnIfAddressHidden(); visit(hidden, ip, '203.0.113.9, 10.0.0.2'); visit(hidden, ip); }
+  for (const ip of [undefined, '127.0.0.1', '::1', '::ffff:10.0.0.3', '172.16.0.1']) { const hidden = warnIfAddressHidden(); visit(hidden, '127.0.0.1'); visit(hidden, ip, '203.0.113.9, 10.0.0.2'); visit(hidden, ip); }
   assert.equal(warn.mock.callCount(), 5);
   assert.match(String(warn.mock.calls[0]!.arguments[0]), /passed 2 known proxies/);
-  assert.equal(passed, 14);
+  assert.equal(passed, 19);
 });
