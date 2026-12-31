@@ -26,11 +26,12 @@ Last updated: 2026-12-31
 - Since 0.16.0 Super Admins can delete everything except the audit log (D32) and change the settings in the admin site (D33). Tested locally only.
 - Since 0.17.0 the site has the design of D34. Existing gifts keep their old picture until someone chooses a new one.
 - Since 0.18.0 the customer pages and posters work in five languages (D35). The translations are Claude's; nobody who speaks the languages has checked them (Q16).
-- Version 0.19.0 adds the WhatsApp message to customers who received a gift (D36). Tested against a stand-in only; off until its template is approved (Q17). Not yet on GoDaddy.
-- Version 0.20.0 has the improvements of the user experience audit, without a migration. It contains 0.19.0. On GitHub, not yet pulled on GoDaddy.
+- Version 0.19.0 adds the WhatsApp message to customers who received a gift (D36). Tested against a stand-in only; off until its template is approved (Q17). Live as part of 0.21.0.
+- Version 0.20.0 has the improvements of the user experience audit, without a migration. It contains 0.19.0. Live as part of 0.21.0.
 - Audit of missing features on 2026-12-30, from the code only: 9 gaps to close before a real campaign, 18 useful ones, 8 bugs. See the [report](documentation/TESTING/reports/FEATURE_COMPLETENESS.md), which also lists questions for the user (Q18).
-- Central gift stock (D37 to D41): all 5 steps are in version 0.21.0, tested locally: purchases, in-house stock, gifts to campaigns, gifts without a spin (also from a file), returns, closing, overview, alerts and 10 reports. It has 3 migrations that only add. On GitHub, not yet pulled on GoDaddy. In-house stock starts empty there: Branding has to enter the opening stock before gifts can be given to a campaign.
+- Central gift stock (D37 to D41): all 5 steps are in version 0.21.0, tested locally: purchases, in-house stock, gifts to campaigns, gifts without a spin (also from a file), returns, closing, overview, alerts and 10 reports. It has 3 migrations that only add. Live since 2026-12-31. In-house stock starts empty there: Branding has to enter the opening stock before gifts can be given to a campaign.
 - The WhatsApp message uses the user's text (D43) since 0.21.0. Versions 0.19.0 and 0.20.0 send other values: do not switch the message on with them.
+- Version 0.22.0: the main page asks for a campaign code and opens that campaign (D45), and a campaign without a code gets one. No migration.
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -121,3 +122,6 @@ Last updated: 2026-12-31
 - 2026-12-31: The user asked to build everything in one go. Built steps 3 to 5 of gift stock and four small gaps of the feature audit. Found while testing: nobody could take gifts back once a campaign had ended; fixed.
 - 2026-12-31: The user supplied the text of the WhatsApp message (D43). The app now sends four values instead of three. The user submitted the template and wants no group button (D44); the group link is now optional.
 - 2026-12-31: The user asked to release it when the tests pass. All 261 automated tests, the 170 Playwright runs (two failed at first, were corrected and passed when repeated), the browser test and the load test pass: version 0.21.0.
+- 2026-12-31: Right after 0.21.0 was pushed to GitHub (about 11:34), the live site answered mostly with an empty 404 that comes from the hosting, not from the app. Now and then an older version answered. Later that day GoDaddy's own page failed too: "Pull from GitHub failed" twice, and "Logs failed to load" for preview and published app, while the branch `live` could be cloned by anyone. This points to the hosting; not confirmed. The user was advised to contact GoDaddy and not to delete the app or database.
+- 2026-12-31: The live site is back and runs 0.21.0; what GoDaddy's fault was is not known. The user reported the QR code and link as wrong. Both were right, but the printed link broke in the middle of the dealer code. The user then asked for a main page where customers type a campaign code (D45). Built it, without a migration.
+- 2026-12-31: The user asked to release it: version 0.22.0. All 177 Playwright runs, the browser test and the load test pass, and 263 of 264 automated tests. One stock test failed while the computer was overloaded, in its own preparation (no free database connection for 5 seconds), and passed three times alone.

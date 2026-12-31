@@ -123,6 +123,23 @@ test('page: says whether the campaign is open, and hides drafts', async () => {
   assert.equal((await t.call('GET', `/play/campaigns/${draft.code}/NOPE`)).status, 404);
 });
 
+test('code: leads to the dealers of the campaign, in any case, and never to a draft', async () => {
+  const c = await setup([1]);
+  const found = await ok(t.call('GET', `/play/campaigns/${c.code.toLowerCase()}`));
+  assert.equal(found.code, c.code);
+  assert.deepEqual(found.dealers.map((d: { code: string }) => d.code).filter((code: string) => code === 'D-A'), ['D-A']);
+  assert.ok(found.dealers.every((d: object) => Object.keys(d).sort().join() === 'city,code,name'));
+  const draft = await setup([], [], { status: 'DRAFT' });
+  for (const code of [draft.code, 'NOPE']) {
+    const refused = await t.call('GET', `/play/campaigns/${code}`);
+    assert.deepEqual([refused.status, refused.error.fields?.code], [404, 'No campaign has this code. Please check it and try again.']);
+  }
+  await db.campaign.update({ where: { id: c.id }, data: { status: 'COMPLETED' } });
+  assert.equal((await t.call('GET', `/play/campaigns/${c.code}`)).status, 200);
+  await db.campaignDealer.updateMany({ where: { campaignId: c.id }, data: { status: 'INACTIVE' } });
+  assert.equal((await t.call('GET', `/play/campaigns/${c.code}`)).status, 404);
+});
+
 // ---------- The whole journey ----------
 
 test('journey: code, registration, spin, result, collection; then no second chance at any dealer', async () => {

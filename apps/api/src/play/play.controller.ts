@@ -18,6 +18,10 @@ export class PlayController {
     return { community: COMMUNITY_LINK ?? null, website: WEBSITE_LINK ?? null };
   }
 
+  /** For the main page, where customers type the code of the campaign. */
+  @Public() @Get('campaigns/:campaign')
+  find(@Param('campaign', new ZodPipe(codeSchema)) campaign: string) { return this.play.find(campaign); }
+
   @Public() @Get('campaigns/:campaign/:dealer')
   page(@Param('campaign', new ZodPipe(codeSchema)) campaign: string, @Param('dealer', new ZodPipe(codeSchema)) dealer: string) { return this.play.page(campaign, dealer); }
 

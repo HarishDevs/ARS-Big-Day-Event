@@ -96,7 +96,7 @@ export function CampaignForm({ campaign, disabled = false, onSaved }: { campaign
       <fieldset className="plain" disabled={disabled}>
         <h2>Details</h2>
         <Input form={form} name="name" label="Campaign name" defaultValue={campaign?.name} maxLength={160} />
-        {!campaign && <Input form={form} name="code" label="Code" hint="Used in links and QR codes, such as BIGDAY-2027. It cannot be changed later." maxLength={40} />}
+        {!campaign && <Input form={form} name="code" label="Campaign code (optional)" hint="Customers type it on the main page. Leave it empty and a short one is made for you. It cannot be changed later." maxLength={40} />}
         <div className="pair">
           <Input form={form} name="startsAt" type="datetime-local" label="Starts" hint={started ? 'Already started.' : 'India time'} defaultValue={campaign ? toInput(campaign.startsAt) : ''} disabled={started} />
           <Input form={form} name="endsAt" type="datetime-local" label="Ends" hint="India time" defaultValue={campaign ? toInput(campaign.endsAt) : ''} />

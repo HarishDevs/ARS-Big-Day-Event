@@ -87,7 +87,7 @@ test('the first box that is wrong takes the focus, and a long text says how much
   await expect(page.getByText('10 characters left.')).toBeVisible();
   await page.getByLabel('Terms and conditions').click();
   await page.getByRole('button', { name: 'Add campaign' }).click();
-  await expect(page.getByLabel('Code', { exact: true })).toBeFocused();
+  await expect(page.getByLabel('Starts')).toBeFocused();
 });
 
 test('after signing in, a person returns to the page they wanted; a made-up address leads nowhere else', async ({ page, call }) => {
@@ -151,6 +151,7 @@ test('QR codes: one page can be printed alone, and the link copied', async ({ pa
   expect(await page.evaluate(() => (window as any).shown)).toEqual([b.name]);
   await page.evaluate(() => window.dispatchEvent(new Event('afterprint')));
   await expect(page.locator('.poster.screen-only')).toHaveCount(0);
+  await expect(page.locator('.poster .address').first()).toHaveText(`Or enter this code at ${new URL(WEB).host}${campaign.code}`);
   if (browserName !== 'chromium') return;
   await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.getByRole('button', { name: `Copy link for ${a.name}` }).click();

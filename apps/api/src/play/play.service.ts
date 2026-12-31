@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { DEFAULT_CONSENT, DEFAULT_PRIVACY, OTHER_LANGUAGES, STANDARD_TEXTS, type Names, type PlayPage, type PlayState, type RegistrationField, type SpinReply, type Translations, type WheelSlice, type WinResult } from '@bigday/shared-types';
+import { type CampaignEntry, DEFAULT_CONSENT, DEFAULT_PRIVACY, OTHER_LANGUAGES, STANDARD_TEXTS, type Names, type PlayPage, type PlayState, type RegistrationField, type SpinReply, type Translations, type WheelSlice, type WinResult } from '@bigday/shared-types';
 import type { CustomerSession, Prisma } from '@bigday/database';
 import { registrationSchema } from '@bigday/validation';
 import { BrandingService } from '../branding/branding.service.js';
@@ -62,6 +62,19 @@ export class PlayService {
     private readonly database: DatabaseService, private readonly clock: CampaignClock, private readonly stock: StockService,
     private readonly branding: BrandingService, private readonly crypto: CryptoService, private readonly settings: SettingsService,
   ) {}
+
+  /** Where a campaign code leads. Finished campaigns are found too: their page says that they have ended. */
+  async find(campaignCode: string): Promise<CampaignEntry> {
+    const c = await this.database.client.campaign.findFirst({
+      where: { code: campaignCode, status: { not: 'DRAFT' } },
+      include: { dealers: { where: { status: 'ACTIVE', dealer: { status: 'ACTIVE' } }, select: { dealer: { select: { code: true, name: true, city: true } } }, orderBy: { dealer: { name: 'asc' } } } },
+    });
+    if (!c?.dealers.length) {
+      const message = 'No campaign has this code. Please check it and try again.';
+      throw new AppError('NOT_FOUND', 404, message, { code: message });
+    }
+    return { code: c.code, name: c.name, translations: (c.translations ?? {}) as Translations, dealers: c.dealers.map(d => d.dealer) };
+  }
 
   async page(campaignCode: string, dealerCode: string): Promise<PlayPage> {
     await Promise.all([this.clock.sync(), this.stock.expireDue()]);

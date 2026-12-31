@@ -32,6 +32,10 @@
 
 /* The choice of language: above the campaign name at first, then below each step. */
 .plate + .languages { margin-top: 12px; }
+/* The main page, where the campaign code is typed. */
+.code-box { min-height: 56px; font-size: 1.35rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.choices { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.choices .button { width: 100%; overflow-wrap: anywhere; }
 .languages { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; }
 .play > .languages { margin: 28px auto 0; }
 .languages button { min-height: 44px; min-width: 44px; padding: 4px 10px; border: 1px solid transparent; border-radius: 99px; background: none; color: #dbe9fb; font: inherit; font-size: .98rem; line-height: 1.5; cursor: pointer; text-shadow: 0 1px 8px #020c26; }

@@ -10,7 +10,7 @@ const S: RoleCode = 'SUPER_ADMIN', C: RoleCode = 'CENTRAL_COORDINATOR', D: RoleC
 const ROLES = [S, C, D, B];
 type Who = 'anyone' | 'customer' | RoleCode[];
 const TABLE: Record<string, Who> = {
-  'GET /health': 'anyone', 'GET /health/ready': 'anyone', 'GET /files/:id': 'anyone', 'GET /play/campaigns/:campaign/:dealer': 'anyone', 'GET /play/links': 'anyone',
+  'GET /health': 'anyone', 'GET /health/ready': 'anyone', 'GET /files/:id': 'anyone', 'GET /play/campaigns/:campaign': 'anyone', 'GET /play/campaigns/:campaign/:dealer': 'anyone', 'GET /play/links': 'anyone',
   'POST /auth/otp/send': 'anyone', 'POST /auth/otp/verify': 'anyone', 'POST /admin/auth/firebase/verify': 'anyone',
   'GET /admin/auth/ways': 'anyone', 'POST /admin/auth/otp/send': 'anyone', 'POST /admin/auth/otp/verify': 'anyone',
   'GET /auth/session': 'customer', 'POST /auth/logout': 'customer', 'GET /play/me': 'customer', 'POST /play/register': 'customer', 'POST /play/spin': 'customer',

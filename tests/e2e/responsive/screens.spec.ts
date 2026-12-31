@@ -19,6 +19,7 @@ for (const [width, height] of SIZES) test(`${width}x${height}: nothing sticks ou
   await customer.open(); await customer.start().waitFor(); await look('customer landing');
   await customer.toWheel(newMobile(), LONG); await look('customer wheel');
   await customer.spin(LONG); await look('customer result');
+  await page.goto('/'); await page.getByRole('textbox').waitFor(); await look('main page');
   await page.goto('/join'); await page.getByRole('heading', { level: 1 }).waitFor(); await look('join');
   await page.goto('/admin/login'); await page.getByLabel('Mobile number').waitFor(); await look('login');
   await as('SUPER_ADMIN');

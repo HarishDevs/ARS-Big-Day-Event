@@ -132,6 +132,13 @@ test('campaigns: bad details are refused', async () => {
   assert.equal((await call('POST', '/admin/campaigns', central, {})).status, 403);
 });
 
+test('campaigns: without a code, each gets a short one of its own', async () => {
+  const made = await Promise.all(['', undefined, '  ', undefined, undefined].map(c => ok(call('POST', '/admin/campaigns', boss, { code: c, name: 'No code', startsAt: iso(1), endsAt: iso(2) }), 201)));
+  for (const c of made) assert.match(c.code, /^[2-9BCDFGHJKMNPQRTVWXYZ]{6}$/);
+  assert.equal(new Set(made.map(c => c.code)).size, 5);
+  assert.equal((await call('POST', '/admin/campaigns', boss, { code: made[0].code.toLowerCase(), name: 'Again', startsAt: iso(1), endsAt: iso(2) })).status, 409);
+});
+
 test('campaigns: cannot go live until ready', async () => {
   const c = await newCampaign({ termsAndConditions: null });
   const path = `/admin/campaigns/${c.id}`;

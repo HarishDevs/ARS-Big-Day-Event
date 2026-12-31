@@ -11,6 +11,7 @@ Base path: `/api/v1`
 | GET | `/auth/session` | The verified customer, number masked |
 | POST | `/auth/logout` | End the customer session |
 | GET | `/play/campaigns/:campaign/:dealer` | Campaign page by code: details, branding, wheel with in-stock flags, no quantities; the texts of staff in all languages. Public |
+| GET | `/play/campaigns/:campaign` | Where a campaign code leads: name and active dealers. 404 for a draft or an unknown code. Public |
 | GET | `/play/links` | Where the buttons of the WhatsApp message lead: group and website. Public |
 | GET | `/play/me` | The verified customer's step (`REGISTER`, `SPIN`, `DONE`) and result. Customer cookie |
 | POST | `/play/register` | `name`, `consent` and one value per extra question. Customer cookie |

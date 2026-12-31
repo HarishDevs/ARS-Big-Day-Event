@@ -314,6 +314,7 @@ tbody .date { white-space: nowrap; }
 .poster-dealer { display: flex; align-items: center; gap: 8px; font-size: 1.1rem; }
 .poster-dealer .icon-art { color: var(--red); }
 .poster .address { font-size: .88rem; color: var(--muted); }
+.poster .address b { display: block; margin-top: 2px; font: 700 1.5rem/1.25 var(--heading); letter-spacing: .06em; color: var(--ink); }
 .poster .link { margin-inline: 6px; }
 @media print {
   @page { size: A4; margin: 0; }
@@ -330,7 +331,8 @@ tbody .date { white-space: nowrap; }
   .poster-gifts { width: 145mm; margin-bottom: -8mm; }
   .poster .qr { max-width: 96mm; margin-top: 2mm; }
   .poster-dealer { font-size: 19pt; }
-  .poster .address { font-size: 12pt; }
+  .poster .address { font-size: 14pt; }
+  .poster .address b { font-size: 28pt; }
 }
 /* A report on paper: only the sheet, with its heading again on every page. */
 @media print {
