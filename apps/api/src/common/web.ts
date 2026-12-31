@@ -21,8 +21,9 @@ export function warnIfAddressHidden() {
   let warned = false;
   return (req: Request, _res: Response, next: NextFunction): void => {
     const ip = (req.ip ?? '').replace(/^::ffff:/, '');
-    if (!warned && (!isIP(ip) || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$)/.test(ip))) {
-      const proxies = String(req.headers['x-forwarded-for'] ?? '').split(',').filter(part => part.trim()).length;
+    const proxies = String(req.headers['x-forwarded-for'] ?? '').split(',').filter(part => part.trim()).length;
+    // Without that header it is the host's own check from inside, not a visitor.
+    if (!warned && proxies && (!isIP(ip) || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$)/.test(ip))) {
       warned = true; hidden = { proxies };
       new Logger('Network').warn(`Visitors' addresses are hidden, so all of them share one limit. This request passed ${proxies} known proxies. Set TRUST_PROXY_HOPS to that number.`);
     }
