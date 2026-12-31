@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import type { CentralCheck, CentralLedgerRow, CentralMovement, CentralStockRow, Page, StockLevel } from '@bigday/shared-types';
+import type { CentralCheck, CentralLedger, CentralMovement, CentralStockRow, Page, StockLevel } from '@bigday/shared-types';
 import type { CentralStock, Prisma } from '@bigday/database';
 import type { centralChangeSchema, giftStockSchema } from '@bigday/validation';
 import type { Request } from 'express';
@@ -79,7 +79,7 @@ export class CentralStockService {
     return pageOf(q, rows, giftMaster.count({ where }));
   }
 
-  async ledger(q: Paging & { search: string; giftId?: string | undefined; type?: CentralMovement | undefined; from?: string | undefined; to?: string | undefined }): Promise<Page<CentralLedgerRow>> {
+  async ledger(q: Paging & { search: string; giftId?: string | undefined; type?: CentralMovement | undefined; from?: string | undefined; to?: string | undefined }): Promise<CentralLedger> {
     const zone = (await this.settings.current()).BUSINESS_TIMEZONE;
     const where: Prisma.CentralStockTransactionWhereInput = {
       ...(q.giftId && { giftId: q.giftId }), ...(q.type && { type: q.type }), ...(q.search && { OR: [{ reference: { contains: literal(q.search) } }, { campaignName: { contains: literal(q.search) } }, { stock: { gift: { name: { contains: literal(q.search) } } } }] }),
@@ -90,10 +90,17 @@ export class CentralStockService {
       where, ...slice(q), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: { actor: { select: { name: true } }, stock: { select: { gift: { select: { name: true } } } }, receipt: { select: { purchaseId: true } } },
     });
-    return pageOf(q, rows.then(list => list.map(({ createdAt, stock, receipt, actor, ...r }) => ({
+    const page = await pageOf(q, rows, centralStockTransaction.count({ where }));
+    // The same reference stands in the campaign's own record.
+    const references = page.items.filter(r => r.type === 'ALLOCATE' || r.type === 'RETURN').map(r => r.reference), find = { where: { reference: { in: references } }, select: { reference: true, campaignId: true } };
+    const campaigns = new Map(references.length ? [...await this.database.client.stockAllocation.findMany(find), ...await this.database.client.stockReturn.findMany(find)].map(r => [r.reference, r.campaignId]) : []);
+    // Of the gift or of all gifts; a movement or a search does not change what was there.
+    const sum = async (createdAt?: Prisma.DateTimeFilter) => (await centralStockTransaction.aggregate({ where: { ...(q.giftId && { giftId: q.giftId }), ...(createdAt && { createdAt }) }, _sum: { availableChange: true } }))._sum.availableChange ?? 0;
+    const balance = q.from || q.to ? { opening: q.from ? await sum({ lt: startOfDay(q.from, zone) }) : 0, closing: await sum(q.to ? { lt: startOfDay(q.to, zone, 1) } : undefined) } : null;
+    return { ...page, balance, items: page.items.map(({ createdAt, stock, receipt, actor, ...r }) => ({
       id: r.id, at: createdAt.toISOString(), gift: stock.gift.name, giftId: r.giftId, type: r.type, availableChange: r.availableChange, damagedChange: r.damagedChange, availableAfter: r.availableAfter, damagedAfter: r.damagedAfter,
-      reference: r.reference, purchaseId: receipt?.purchaseId ?? null, campaign: r.campaignName, by: actor?.name ?? null, reason: r.reason,
-    }))), centralStockTransaction.count({ where }));
+      reference: r.reference, purchaseId: receipt?.purchaseId ?? null, campaignId: campaigns.get(r.reference) ?? null, campaign: r.campaignName, by: actor?.name ?? null, reason: r.reason,
+    })) };
   }
 
   /** Opening stock, a count, damage, loss and disposal. */

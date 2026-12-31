@@ -8,6 +8,7 @@ import { ZodPipe } from '../common/zod.pipe.js';
 import { AllocationsService } from './allocations.service.js';
 import { sendFile } from './attachments.service.js';
 import { DistributionsService } from './distributions.service.js';
+import { OverviewService } from './overview.service.js';
 import { ReturnsService } from './returns.service.js';
 import { CentralStockService } from './central-stock.service.js';
 import { PurchasesService } from './purchases.service.js';
@@ -21,12 +22,13 @@ const purchasesSchema = pageSchema.extend({ search, supplierId: z.uuid().optiona
 const allocationsSchema = pageSchema.extend({ campaignId: z.uuid().optional() });
 const requestsSchema = allocationsSchema.extend({ status: z.enum(['OPEN', 'GIVEN', 'DECLINED', 'WITHDRAWN']).optional() });
 const distributionsSchema = allocationsSchema.extend({ search, dealerId: z.uuid().optional(), giftId: z.uuid().optional(), from: day, to: day, state: z.enum(['GIVEN', 'UNDONE']).optional() });
+const alertsSchema = z.object({ full: z.literal('1').optional() });
 type Of<S extends z.ZodType> = z.output<S>;
 
 /** In-house stock, suppliers, purchases and what campaigns get from it. For the people who buy gifts; coordinators only ask for more. */
 @Controller('admin')
 export class CentralController {
-  constructor(private readonly stock: CentralStockService, private readonly purchases: PurchasesService, private readonly allocations: AllocationsService, private readonly distributions: DistributionsService, private readonly returns: ReturnsService) {}
+  constructor(private readonly stock: CentralStockService, private readonly purchases: PurchasesService, private readonly allocations: AllocationsService, private readonly distributions: DistributionsService, private readonly returns: ReturnsService, private readonly overview: OverviewService) {}
 
   @RequirePermission('central.view') @Get('campaigns/:id/stock')
   campaignStock(@Id() id: string) { return this.allocations.campaign(id); }
@@ -35,6 +37,11 @@ export class CentralController {
   @RequirePermission('central.manage') @Post('central/allocations') @HttpCode(200)
   allocate(@Body(new ZodPipe(allocationSchema)) body: Of<typeof allocationSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.allocations.allocate(body, admin, req); }
 
+  @RequirePermission('central.view') @Get('central/overview')
+  atAGlance() { return this.overview.view(); }
+  /** Coordinators get only the low stock of their own dealers. */
+  @RequirePermission('stock_requests.view') @Get('stock-alerts')
+  alerts(@Query(new ZodPipe(alertsSchema)) { full }: Of<typeof alertsSchema>, @Admin() admin: AdminAccess) { return this.overview.alerts(admin, !!full); }
   @RequirePermission('central.view') @Get('central/returns')
   returnList(@Query(new ZodPipe(allocationsSchema)) q: Of<typeof allocationsSchema>) { return this.returns.list(q); }
   @RequirePermission('central.manage') @Post('central/returns') @HttpCode(200)

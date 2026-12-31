@@ -23,7 +23,7 @@ const TABLE: Record<string, Who> = {
   'GET /admin/branding/default': [S, B], 'PUT /admin/branding/default': [S, B], 'GET /admin/branding/campaigns/:id': [S, B], 'PUT /admin/branding/campaigns/:id': [S, B],
   'GET /admin/inventory': [S, C, D], 'GET /admin/inventory/ledger': [S, C, D], 'GET /admin/inventory/check': [S, C, D],
   'GET /admin/campaigns/:id/stock': [S, B], 'GET /admin/central/allocations': [S, B], 'POST /admin/central/allocations': [S, B],
-  'GET /admin/central/returns': [S, B], 'POST /admin/central/returns': [S, B], 'POST /admin/central/returns/:id/reverse': [S, B], 'GET /admin/central/returns/:id/file': [S, B], 'PUT /admin/central/returns/:id/file': [S, B], 'PUT /admin/campaigns/:id/stock/closed': [S, B],
+  'GET /admin/central/overview': [S, B], 'GET /admin/stock-alerts': ROLES, 'GET /admin/central/returns': [S, B], 'POST /admin/central/returns': [S, B], 'POST /admin/central/returns/:id/reverse': [S, B], 'GET /admin/central/returns/:id/file': [S, B], 'PUT /admin/central/returns/:id/file': [S, B], 'PUT /admin/campaigns/:id/stock/closed': [S, B],
   'GET /admin/distributions': ROLES, 'POST /admin/distributions': ROLES, 'POST /admin/distributions/:id/reverse': [S, B, C], 'GET /admin/distributions/:id/file': ROLES, 'PUT /admin/distributions/:id/file': ROLES,
   'GET /admin/stock-requests': ROLES, 'POST /admin/stock-requests': [S, C, D], 'POST /admin/stock-requests/:id/withdraw': [S, C, D], 'POST /admin/stock-requests/:id/decline': [S, B],
   'POST /admin/inventory/count': [S, C, D], 'POST /admin/inventory/transfers': [S, C],

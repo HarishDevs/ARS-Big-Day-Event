@@ -15,6 +15,8 @@ import { BrandingService } from './branding/branding.service.js';
 import { AllocationsService } from './central/allocations.service.js';
 import { AttachmentsService } from './central/attachments.service.js';
 import { DistributionsService } from './central/distributions.service.js';
+import { OverviewService } from './central/overview.service.js';
+import { StockReportsService } from './reports/stock-reports.service.js';
 import { ReturnsService } from './central/returns.service.js';
 import { CentralController } from './central/central.controller.js';
 import { CentralStockService } from './central/central-stock.service.js';
@@ -86,7 +88,7 @@ class AdminAuthModule {
 
 @Module({
   controllers: [UsersController, DealersController, FilesController, GiftsController, CampaignsController, BrandingController, InventoryController, CollectionsController, PlayController, SalesforceController, ReportsController, SettingsController, DeletingController, CentralController],
-  providers: [UsersService, CampaignsService, BrandingService, InventoryService, CollectionsService, GiftMessages, PlayService, SalesforceClient, SalesforceService, SalesforceSync, DashboardService, ReportsService, DeletingService, CentralStockService, PurchasesService, AllocationsService, AttachmentsService, DistributionsService, ReturnsService],
+  providers: [UsersService, CampaignsService, BrandingService, InventoryService, CollectionsService, GiftMessages, PlayService, SalesforceClient, SalesforceService, SalesforceSync, DashboardService, ReportsService, DeletingService, CentralStockService, PurchasesService, AllocationsService, AttachmentsService, DistributionsService, ReturnsService, OverviewService, StockReportsService],
 })
 class MainModule {}
 

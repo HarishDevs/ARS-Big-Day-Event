@@ -104,11 +104,13 @@ export class InventoryService {
     });
   }
 
+  /** For people who may see all in-house stock: every campaign, whatever dealers they have. */
+  async differences(): Promise<StockCheck['wrong']> { return (await this.compare({})).wrong; }
+  check(admin: AdminAccess): Promise<StockCheck> { return this.compare(this.scope(admin, {})); }
   /** Adds up the ledger again and compares it with the totals. */
-  async check(admin: AdminAccess): Promise<StockCheck> {
+  private async compare(where: Prisma.DealerGiftInventoryWhereInput): Promise<StockCheck> {
     const db = this.database.client;
     return db.$transaction(async tx => {
-      const where = this.scope(admin, {});
       const rows = await tx.dealerGiftInventory.findMany({ where, include: { campaignGift: { select: { gift: { select: { name: true } }, campaignDealer: { select: { campaign: { select: { name: true } }, dealer: { select: { name: true } } } } } } } });
       const sums = await tx.inventoryTransaction.groupBy({ by: ['inventoryId', 'type'], where: { inventory: where }, _sum: { quantity: true } });
       const sum = new Map(sums.map(s => [`${s.inventoryId}:${s.type}`, s._sum.quantity ?? 0]));

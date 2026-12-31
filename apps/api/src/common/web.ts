@@ -14,13 +14,16 @@ export function requireOwnOrigin(webOrigin: string) {
 }
 
 /** Limits count per visitor's address. If the host's proxy hides it, everyone shares one limit: say so in the log, once. */
+let hidden: { proxies: number } | null = null;
+/** For the home page of Super Admins. Known only once somebody has visited since the start. */
+export const addressHidden = () => hidden;
 export function warnIfAddressHidden() {
   let warned = false;
   return (req: Request, _res: Response, next: NextFunction): void => {
     const ip = (req.ip ?? '').replace(/^::ffff:/, '');
     if (!warned && (!isIP(ip) || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|::1$)/.test(ip))) {
-      warned = true;
       const proxies = String(req.headers['x-forwarded-for'] ?? '').split(',').filter(part => part.trim()).length;
+      warned = true; hidden = { proxies };
       new Logger('Network').warn(`Visitors' addresses are hidden, so all of them share one limit. This request passed ${proxies} known proxies. Set TRUST_PROXY_HOPS to that number.`);
     }
     next();

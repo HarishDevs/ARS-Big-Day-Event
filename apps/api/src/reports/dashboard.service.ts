@@ -5,6 +5,7 @@ import { dealerFilter, requireDealer, type AdminAccess } from '../access/access.
 import { CampaignClock } from '../campaigns/campaign-clock.service.js';
 import { CONFIG, type AppConfig } from '../common/config.js';
 import { dayOf, startOfDay } from '../common/days.js';
+import { addressHidden } from '../common/web.js';
 import { DatabaseService } from '../database/database.module.js';
 import { StockService } from '../inventory/stock.service.js';
 import { readSettings } from '../salesforce/settings.js';
@@ -83,11 +84,13 @@ export class DashboardService {
     const db = this.database.client;
     const campaigns = await db.campaign.findMany({
       where: { status: { in: ['DRAFT', 'SCHEDULED', 'ACTIVE', 'PAUSED'] } }, orderBy: [{ startsAt: 'asc' }, { id: 'asc' }], take: 100,
-      select: { id: true, name: true, termsAndConditions: true, dealers: { where: { status: 'ACTIVE' }, select: { dealer: { select: { name: true } }, _count: { select: { gifts: { where: { status: 'ACTIVE' } } } } } } },
+      select: { id: true, name: true, status: true, termsAndConditions: true, dealers: { where: { status: 'ACTIVE' }, select: { dealer: { select: { name: true } }, _count: { select: { gifts: { where: { status: 'ACTIVE' } } } }, gifts: { where: { status: 'ACTIVE', inventory: { is: { available: { gt: 0 } } } }, select: { id: true }, take: 1 } } } },
     });
-    const attention = campaigns.map(({ id, name, termsAndConditions, dealers }) => {
+    const attention = campaigns.map(({ id, name, status, termsAndConditions, dealers }) => {
       const bare = dealers.filter(d => !d._count.gifts).map(d => d.dealer.name);
-      return { id, name, problems: [...(termsAndConditions ? [] : ['No terms and conditions.']), ...(dealers.length ? [] : ['No dealers.']), ...(bare.length ? [`No gifts for ${bare.slice(0, 3).join(', ')}${bare.length > 3 ? ` and ${bare.length - 3} more` : ''}.`] : [])] };
+      // Without gifts nobody can spin. A draft is still being prepared.
+      const empty = status === 'DRAFT' ? [] : dealers.filter(d => d._count.gifts && !d.gifts.length).map(d => d.dealer.name);
+      return { id, name, problems: [...(termsAndConditions ? [] : ['No terms and conditions.']), ...(dealers.length ? [] : ['No dealers.']), ...(bare.length ? [`No gifts for ${bare.slice(0, 3).join(', ')}${bare.length > 3 ? ` and ${bare.length - 3} more` : ''}.`] : []), ...(empty.length ? [`No gifts in stock at ${empty.slice(0, 3).join(', ')}${empty.length > 3 ? ` and ${empty.length - 3} more` : ''}.`] : [])] };
     }).filter(c => c.problems.length);
     return {
       dealers: await db.dealer.count({ where: { status: 'ACTIVE' } }), gifts: await db.giftMaster.count({ where: { status: 'ACTIVE' } }),
@@ -98,7 +101,10 @@ export class DashboardService {
   private async system(): Promise<Dashboard['system']> {
     const db = this.database.client;
     const c = await this.settings.current();
+    const sms = await db.smsDeliveryLog.groupBy({ by: ['status'], _count: true, where: { createdAt: { gte: new Date(Date.now() - 86_400_000) } } });
+    const count = (status: string) => sms.find(x => x.status === status)?._count ?? 0;
     return {
+      sms: { sent: count('SENT') + count('DELIVERED'), failed: count('FAILED') }, hidden: addressHidden(),
       users: await db.user.count({ where: { status: 'ACTIVE' } }), adminSignIn: !!c.FIREBASE_PROJECT_ID && (c.ADMIN_GOOGLE || c.ADMIN_FIREBASE_PHONE), whatsapp: !!c.CEOITBOX_API_KEY && c.ADMIN_WHATSAPP,
       customerCodes: ({ none: 'OFF', file: 'TEST', smartping: 'ON', relay: 'ON' } as const)[c.SMS_PROVIDER], salesforce: (await readSettings(db)).settings.enabled,
     };
