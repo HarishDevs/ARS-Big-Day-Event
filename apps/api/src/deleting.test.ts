@@ -25,7 +25,7 @@ async function world() {
   const [cap, pen] = [await db.giftMaster.create({ data: { code: `CAP${k}`, name: `Cap ${k}`, imageId: pictures[0] } }), await db.giftMaster.create({ data: { code: `PEN${k}`, name: `Pen ${k}` } })];
   const campaign = await db.campaign.create({ data: { code: `C${k}`, name: `Campaign  ${k}`, status: 'ACTIVE', termsAndConditions: 'T', startsAt: new Date(Date.now() - DAY), endsAt: new Date(Date.now() + DAY), dealers: { create: [{ dealerId: a!.id }, { dealerId: b!.id }] }, branding: { create: { scopeKey: `scope-${k}`, bannerId: pictures[1] } } } });
   await db.campaignGift.createMany({ data: [a!, b!].flatMap(d => [cap, pen].map(g => ({ campaignId: campaign.id, dealerId: d.id, giftId: g.id, displayImageId: g === pen ? pictures[2] : null }))) });
-  for (const d of [a!, b!]) for (const g of [cap, pen]) await ok(post('/admin/inventory/add', { requestId: randomUUID(), campaignId: campaign.id, dealerId: d.id, giftId: g.id, quantity: 10 }));
+  for (const d of [a!, b!]) for (const g of [cap, pen]) await t.stockUp(boss, { campaignId: campaign.id, dealerId: d.id, giftId: g.id, quantity: 10 });
   await ok(post('/admin/inventory/transfers', { requestId: randomUUID(), campaignId: campaign.id, fromDealerId: a!.id, toDealerId: b!.id, items: [{ giftId: cap.id, quantity: 2 }], giftId: cap.id, quantity: 2, reason: null }));
   return { k, a: a!, b: b!, cap, pen, campaign, pictures };
 }
@@ -96,7 +96,7 @@ test('dealer: the other dealer keeps the stock that was moved, and the audit log
   await stockIsRight();
   const lines = await ok(t.call('GET', '/admin/reports/audit?pageSize=100', boss));
   assert.ok(lines.items.some((r: string[]) => r[2] === 'dealer.delete' && r[4] === w.a.name));
-  assert.ok(lines.items.filter((r: string[]) => r[2] === 'inventory.add' && r[4] === w.a.name).length >= 2, 'older lines still name the dealer');
+  assert.ok(lines.items.filter((r: string[]) => r[2] === 'central.allocate' && r[4] === w.a.name).length >= 2, 'older lines still name the dealer');
   assert.deepEqual((await ok(t.call('GET', '/admin/auth/me', helper))).dealers, []);
   assert.equal(await db.participation.count({ where: { campaignId: w.campaign.id } }), 1);
 });

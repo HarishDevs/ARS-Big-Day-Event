@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { Page, SalesforceOverview, SalesforceSettings, SyncLead, SyncStatus } from '@bigday/shared-types';
 import type { Prisma } from '@bigday/database';
+import { normalizeMobile } from '@bigday/validation';
 import type { Request } from 'express';
 import { dealerFilter, requireDealer, type AdminAccess } from '../access/access.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -46,9 +47,10 @@ export class SalesforceService {
   async leads(admin: AdminAccess, q: LeadQuery): Promise<Page<SyncLead>> {
     if (q.dealerId) requireDealer(admin, q.dealerId);
     const dealerId = q.dealerId ?? dealerFilter(admin);
+    const mobile = normalizeMobile(q.search);
     const where: Prisma.SalesforceSyncOutboxWhereInput = {
       ...(q.status && { status: q.status === 'WAITING' ? { in: ['PENDING', 'PROCESSING', 'RETRY_SCHEDULED'] } : q.status }),
-      lead: { participation: { ...(dealerId && { dealerId }), ...(q.campaignId && { campaignId: q.campaignId }), ...(q.created && { createdAt: q.created }) }, ...(q.search && { OR: [{ customerName: { contains: literal(q.search) } }, { participation: { reference: { contains: literal(q.search) } } }] }) },
+      lead: { participation: { ...(dealerId && { dealerId }), ...(q.campaignId && { campaignId: q.campaignId }), ...(q.created && { createdAt: q.created }), ...(mobile && { mobileLookupHash: this.crypto.lookupHash('mobile', mobile) }) }, ...(q.search && !mobile && { OR: [{ customerName: { contains: literal(q.search) } }, { participation: { reference: { contains: literal(q.search) } } }] }) },
     };
     const { salesforceSyncOutbox } = this.database.client;
     return pageOf(q, salesforceSyncOutbox.findMany({ where, include, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...slice(q) }).then(rows => rows.map(view(this.crypto))), salesforceSyncOutbox.count({ where }));

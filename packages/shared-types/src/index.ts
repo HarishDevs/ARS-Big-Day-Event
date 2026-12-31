@@ -28,6 +28,9 @@ export const PERMISSIONS = {
   'campaigns.manage': ['BRANDING_ADMIN'],
   'gifts.view': [...COORDINATORS, 'BRANDING_ADMIN'],
   'gifts.manage': ['BRANDING_ADMIN'],
+  'central.view': ['BRANDING_ADMIN'],
+  'central.manage': ['BRANDING_ADMIN'],
+  'stock_requests.view': [...COORDINATORS, 'BRANDING_ADMIN'],
   'inventory.view': COORDINATORS,
   'inventory.manage': COORDINATORS,
   'inventory.transfer': ['CENTRAL_COORDINATOR'],
@@ -138,11 +141,11 @@ export interface StockRow {
   dealer: { id: string; code: string; name: string };
   gift: { id: string; code: string; name: string; image: ImageRef | null };
   onWheel: boolean;
-  /** Everything that came in, less what was moved away, with corrections. */
+  /** Everything that came in, less what was moved to another dealer, with corrections. The seven numbers below add up to it. */
   total: number;
-  available: number; reserved: number; issued: number;
+  available: number; reserved: number; issued: number; distributed: number; returned: number; damaged: number; missing: number;
 }
-export type StockMovement = 'ALLOCATE' | 'RECEIVE' | 'ADJUST' | 'TRANSFER_IN' | 'TRANSFER_OUT' | 'RESERVE' | 'ISSUE' | 'RELEASE';
+export type StockMovement = 'ALLOCATE' | 'RECEIVE' | 'ADJUST' | 'TRANSFER_IN' | 'TRANSFER_OUT' | 'RESERVE' | 'ISSUE' | 'RELEASE' | 'GIVE' | 'RETURN' | 'DAMAGE' | 'MISSING';
 export interface LedgerRow {
   id: string; at: string; type: StockMovement; quantity: number; availableAfter: number; reservedAfter: number; issuedAfter: number;
   campaign: string; dealer: string; gift: string; by: string | null; reason: string | null;
@@ -213,27 +216,38 @@ export interface Dashboard {
   stock: { available: number; reserved: number; outOfStock: number } | null;
   salesforce: { waiting: number; failed: number } | null;
   setup: { dealers: number; gifts: number; giftsWithoutPicture: number; attention: { id: string; name: string; problems: string[] }[] } | null;
-  system: { users: number; adminSignIn: boolean; whatsapp: boolean; customerCodes: 'OFF' | 'TEST' | 'ON'; salesforce: boolean } | null;
+  system: { sms: { sent: number; failed: number }; /** Every visitor seems to come from the same address, so all share one limit. proxies: what TRUST_PROXY_HOPS should be. */ hidden: { proxies: number } | null; users: number; adminSignIn: boolean; whatsapp: boolean; customerCodes: 'OFF' | 'TEST' | 'ON'; salesforce: boolean } | null;
 }
 
 export const AUDIT_AREAS = {
-  auth: 'Sign-in', user: 'Users', dealer: 'Dealers', campaign: 'Campaigns', gift: 'Gifts and collection', inventory: 'Stock', branding: 'Branding', file: 'Pictures', customer: 'Customers', salesforce: 'Salesforce', report: 'Report downloads', settings: 'Settings',
+  auth: 'Sign-in', central: 'In-house stock', stock: 'Stock requests', purchase: 'Purchases', supplier: 'Suppliers', distribution: 'Gifts without a spin', return: 'Returns', user: 'Users', dealer: 'Dealers', campaign: 'Campaigns', gift: 'Gifts and collection', inventory: 'Stock', branding: 'Branding', file: 'Pictures', customer: 'Customers', salesforce: 'Salesforce', report: 'Report downloads', settings: 'Settings',
 } as const;
 interface ReportInfo { label: string; about: string; permission: PermissionCode; search: string; dates?: string; scope?: true; mobiles?: true; choice?: { label: string; all?: string; options: Record<string, string> } }
 /** mobiles: the report has customers' full mobile numbers. choice.all is the label for no choice. Without it the first option is the default. */
 export const REPORTS = {
   performance: { label: 'Campaigns and dealers', about: 'How many customers took part, and what happened to their gifts.', permission: 'reports.view', search: 'Campaign or dealer', dates: 'Registered', scope: true, choice: { label: 'One line for each', options: { both: 'Campaign and dealer', campaign: 'Campaign', dealer: 'Dealer' } } },
-  customers: { label: 'Customers and gifts', about: 'Every registration, with the gift won and its collection.', permission: 'reports.view', search: 'Name or reference', dates: 'Registered', scope: true, mobiles: true, choice: { label: 'Gift', all: 'All', options: { NONE: 'Has not spun', RESERVED: 'Waiting', ISSUED: 'Given', CANCELLED: 'Cancelled', EXPIRED: 'Not collected in time' } } },
+  customers: { label: 'Customers and gifts', about: 'Every registration, with the gift won and its collection.', permission: 'reports.view', search: 'Name, mobile or reference', dates: 'Registered', scope: true, mobiles: true, choice: { label: 'Gift', all: 'All', options: { NONE: 'Has not spun', RESERVED: 'Waiting', ISSUED: 'Given', CANCELLED: 'Cancelled', EXPIRED: 'Not collected in time' } } },
   gifts: { label: 'Gift stock', about: 'Stock at this moment, and how much of it has been won.', permission: 'reports.view', search: 'Gift name or code', scope: true, choice: { label: 'Stock', all: 'All', options: { IN: 'In stock', OUT: 'Out of stock' } } },
-  salesforce: { label: 'Salesforce', about: 'Leads sent, waiting and failed.', permission: 'salesforce.view', search: 'Name or reference', dates: 'Registered', scope: true, mobiles: true, choice: { label: 'Status', all: 'All', options: { WAITING: 'Waiting', SUCCESS: 'Sent', FAILED: 'Failed' } } },
+  salesforce: { label: 'Salesforce', about: 'Leads sent, waiting and failed.', permission: 'salesforce.view', search: 'Name, mobile or reference', dates: 'Registered', scope: true, mobiles: true, choice: { label: 'Status', all: 'All', options: { WAITING: 'Waiting', SUCCESS: 'Sent', FAILED: 'Failed' } } },
   users: { label: 'User activity', about: 'What each admin user did in the chosen period.', permission: 'audit.view', search: 'User name', dates: 'Active' },
   audit: { label: 'Audit log', about: 'Every important change, with who made it.', permission: 'audit.view', search: 'User name or record ID', dates: 'Changed', choice: { label: 'Area', all: 'All', options: AUDIT_AREAS } },
+  'stock-in-house': { label: 'In-house stock', about: 'What is in house now, its value, and what is low.', permission: 'central.view', search: 'Gift, code or category', choice: { label: 'Stock', all: 'All', options: { OK: 'Enough', LOW: 'Low or out', OUT: 'Out of stock' } } },
+  'stock-ledger': { label: 'Stock ledger', about: 'Every movement of every gift, in house and at campaigns, with counts, damage and losses.', permission: 'central.view', search: 'Gift, reference, campaign or user', dates: 'Moved', scope: true, choice: { label: 'Movement', all: 'All', options: { OPENING: 'Opening stock', BOUGHT: 'Bought or delivery reversed', ALLOCATED: 'To a campaign', GIVEN: 'Given to a person', RETURNED: 'Back from a campaign', MOVED: 'Between dealers', CORRECTED: 'Counted', LOST: 'Damaged, missing or thrown away' } } },
+  'stock-allocations': { label: 'Gifts to campaigns', about: 'What each campaign got from in-house stock, first and later.', permission: 'central.view', search: 'Gift or reference', dates: 'Given', scope: true, choice: { label: 'Kind', all: 'All', options: { FIRST: 'First gifts', ADDITIONAL: 'Additional gifts' } } },
+  'stock-given': { label: 'Gifts given without a spin', about: 'Who got a gift by hand, and which entries were undone.', permission: 'central.view', search: 'Person, mobile, gift or reference', dates: 'Given', scope: true, mobiles: true, choice: { label: 'Status', all: 'All', options: { GIVEN: 'Given', UNDONE: 'Undone' } } },
+  'stock-returns': { label: 'Returns from campaigns', about: 'What came back, and what was damaged or missing.', permission: 'central.view', search: 'Gift or reference', dates: 'Returned', scope: true, choice: { label: 'Show', all: 'All', options: { LOSS: 'Only damaged or missing' } } },
+  'stock-purchases': { label: 'Gifts bought', about: 'Every gift of every purchase, with prices and deliveries.', permission: 'central.view', search: 'Gift, supplier, purchase or invoice', dates: 'Purchased', choice: { label: 'Status', all: 'All', options: { ORDERED: 'Ordered', PARTLY_RECEIVED: 'Partly received', RECEIVED: 'Received', CANCELLED: 'Cancelled' } } },
+  'stock-suppliers': { label: 'Purchases by supplier', about: 'How much was bought from each supplier, without cancelled purchases.', permission: 'central.view', search: 'Supplier', dates: 'Purchased' },
+  'stock-months': { label: 'Stock by month', about: 'In-house stock of each gift at the start and end of each month, and why it changed.', permission: 'central.view', search: 'Gift, code or category', dates: 'Month' },
+  'stock-reconciliation': { label: 'Campaign stock check', about: 'For each campaign and gift: what it got, where it went, and what is still open.', permission: 'central.view', search: 'Gift, code or category', scope: true, choice: { label: 'State', all: 'All', options: { OPEN: 'Not closed', DUE: 'Ended, not closed', CLOSED: 'Closed' } } },
+  'stock-use': { label: 'Use of gifts', about: 'How much of what campaigns got reached people.', permission: 'central.view', search: 'Gift, code or category' },
 } as const satisfies Record<string, ReportInfo>;
 export type ReportKind = keyof typeof REPORTS;
+export type StockReportKind = Extract<ReportKind, `stock-${string}`>;
 export const reportInfo = (kind: ReportKind): ReportInfo => REPORTS[kind];
 export type ReportCell = string | number | null;
-/** Dates are sent as ISO text and shown in India time. */
-export interface ReportColumn { label: string; type: 'text' | 'number' | 'date' }
+/** Dates are sent as ISO text and shown in India time. A day has no time, such as 2026-12-30. */
+export interface ReportColumn { label: string; type: 'text' | 'number' | 'date' | 'day' }
 /** customers: the customer behind each line, for people who may delete them. */
 export interface ReportPage extends Page<ReportCell[]> { columns: ReportColumn[]; customers?: string[] }
 export interface ReportFile { fileName: string; rows: number; content: string }
@@ -292,3 +306,85 @@ export const STANDARD_TEXTS: Record<OtherLanguage, { consent: string; privacy: s
     privacy: 'ఈ కార్యక్రమాన్ని నిర్వహించడానికి, మీ బహుమతిని మీ కోసం ఉంచడానికి మరియు మీ విచారణ గురించి మిమ్మల్ని సంప్రదించడానికి ARS Green Steel మీ పేరు, మొబైల్ నంబర్ మరియు సమాధానాలను ఉపయోగిస్తుంది. డీలర్ సిబ్బంది మీ పేరు, మొబైల్ నంబర్ మరియు మీ సమాధానాలలో కొన్నింటిని చూడగలరు.',
   },
 };
+
+// ---------- In-house gift stock ----------
+
+/** Money is text with two decimals, such as "1250.50", so that nothing is rounded on the way. */
+export type Money = string;
+export type StockLevel = 'OK' | 'LOW' | 'OUT';
+export interface CentralStockRow {
+  gift: { id: string; code: string; name: string; category: string | null; sku: string | null; status: RecordStatus; image: ImageRef | null };
+  available: number; damaged: number;
+  /** Everything accepted from suppliers, less what was reversed. */
+  received: number;
+  /** Good ones that came back from campaigns. */
+  returned: number;
+  /** Everything given to campaigns. */
+  allocated: number;
+  minimum: number; level: StockLevel; unit: string; unitCost: Money | null; supplier: { id: string; name: string } | null;
+  /** Without any movement yet, the first number is the opening stock. */
+  isNew: boolean;
+}
+/** ADJUST: a count. DAMAGE: found broken. WRITE_OFF: lost. DISPOSE: broken ones thrown away. */
+export type CentralMovement = 'OPENING' | 'RECEIVE' | 'RECEIVE_REVERSAL' | 'ADJUST' | 'DAMAGE' | 'WRITE_OFF' | 'DISPOSE' | 'ALLOCATE' | 'RETURN';
+export interface CentralLedgerRow {
+  id: string; at: string; gift: string; giftId: string; type: CentralMovement; availableChange: number; damagedChange: number; availableAfter: number; damagedAfter: number;
+  reference: string; purchaseId: string | null; campaignId: string | null; campaign: string | null; by: string | null; reason: string | null;
+}
+/** balance: what was available before the first day and after the last one, when a period is chosen. */
+export interface CentralLedger extends Page<CentralLedgerRow> { balance: { opening: number; closing: number } | null }
+export interface CentralCheck { checked: number; wrong: string[] }
+type Named = { id: string; code: string; name: string };
+/** What a campaign has of each gift on its wheel, and what in-house stock could still give. */
+export interface CampaignStock {
+  status: CampaignStatus; closed: { at: string; by: string | null } | null;
+  dealers: { dealer: Named; active: boolean; gifts: { gift: Named & { image: ImageRef | null; status: RecordStatus }; onWheel: boolean; unit: string; inHouse: number; total: number; available: number; reserved: number; issued: number; distributed: number; returned: number; damaged: number; missing: number }[] }[];
+}
+export type AllocationKind = 'FIRST' | 'ADDITIONAL';
+export interface Allocation { id: string; reference: string; at: string; kind: AllocationKind; campaign: Named; dealer: Named; items: { gift: Named; quantity: number }[]; reason: string | null; by: string | null }
+export const RECIPIENT_TYPES = { CUSTOMER: 'Customer', EMPLOYEE: 'Employee', DEALER: 'Dealer staff', GUEST: 'Guest', OTHER: 'Other' } as const;
+export type RecipientType = keyof typeof RECIPIENT_TYPES;
+type Undone = { at: string; by: string | null; reason: string | null } | null;
+/** A gift given without a spin. givenOn is a day. mobile has all ten digits. closed: the stock of its campaign is closed, so it cannot be undone. */
+export interface Distribution {
+  id: string; reference: string; givenOn: string; at: string; campaign: Named; dealer: Named; gift: Named; quantity: number; recipientName: string; recipientType: RecipientType; recipientReference: string | null; mobile: string | null;
+  remarks: string | null; by: string | null; hasAttachment: boolean; closed: boolean; reversed: Undone;
+}
+export interface StockReturn {
+  id: string; reference: string; returnedOn: string; at: string; campaign: Named; dealer: Named; returnedBy: string | null; remarks: string | null; by: string | null; hasAttachment: boolean;
+  items: { gift: Named; expected: number; returned: number; damaged: number; missing: number }[]; reversed: Undone;
+}
+export type StockRequestStatus = 'OPEN' | 'GIVEN' | 'DECLINED' | 'WITHDRAWN';
+export interface StockRequest {
+  id: string; reference: string; at: string; status: StockRequestStatus; campaign: Named & { status: CampaignStatus }; dealer: Named; gift: Named; quantity: number; note: string | null; by: string | null;
+  /** In-house stock now. Only for those who may see it. */
+  inHouse: number | null;
+  answer: string | null; answeredBy: string | null; answeredAt: string | null;
+  /** What was given for it, which can be another number than was asked for. */
+  given: number | null;
+}
+export interface StockOverview {
+  /** given: won gifts handed over, and gifts given without a spin. remaining: at campaigns, with those reserved for winners. */
+  totals: { categories: number; gifts: number; inHouse: number; allocated: number; given: number; remaining: number; returned: number; damaged: number; missing: number; low: number };
+  /** Of everything campaigns got, how many percent reached people. */
+  used: number;
+  gifts: { id: string; name: string; available: number }[];
+  campaigns: { id: string; name: string; status: CampaignStatus; closed: boolean; allocated: number; given: number; remaining: number; returned: number; lost: number }[];
+  /** month: such as 2026-12. spent is in rupees. */
+  months: { month: string; bought: number; given: number; spent: number }[];
+}
+export interface StockAlert { kind: 'REQUESTS' | 'CAMPAIGN_LOW' | 'IN_HOUSE_LOW' | 'NOT_RETURNED' | 'WRONG'; name: string; text: string; href: string }
+/** requests: how many wait for this person's answer. */
+export interface StockAlerts { requests: number; items: StockAlert[] }
+export interface Supplier { id: string; name: string; contactPerson: string | null; phone: string | null; email: string | null; address: string | null; status: RecordStatus }
+export type PurchaseStatus = 'ORDERED' | 'PARTLY_RECEIVED' | 'RECEIVED' | 'CANCELLED';
+/** Dates of purchases are days, such as 2026-12-30. */
+export interface PurchaseSummary { id: string; number: string; date: string; supplier: { id: string; name: string }; invoiceNumber: string | null; status: PurchaseStatus; total: Money; ordered: number; accepted: number }
+export interface PurchaseItem { id: string; gift: { id: string; code: string; name: string }; quantity: number; unitPrice: Money; tax: Money; total: Money; received: number; damaged: number; accepted: number }
+export interface PurchaseReceipt {
+  id: string; reference: string; receivedOn: string; remarks: string | null; by: string | null; createdAt: string; items: { gift: string; received: number; damaged: number }[];
+  reversed: { at: string; by: string | null; reason: string | null } | null;
+}
+export interface PurchaseDetail extends PurchaseSummary {
+  invoiceDate: string | null; reference: string | null; remarks: string | null; cancelReason: string | null; by: string | null; hasInvoice: boolean; items: PurchaseItem[]; receipts: PurchaseReceipt[];
+}

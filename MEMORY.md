@@ -29,6 +29,8 @@ Last updated: 2026-12-31
 - Version 0.19.0 adds the WhatsApp message to customers who received a gift (D36). Tested against a stand-in only; off until its template is approved (Q17). Not yet on GoDaddy.
 - Version 0.20.0 has the improvements of the user experience audit, without a migration. It contains 0.19.0. On GitHub, not yet pulled on GoDaddy.
 - Audit of missing features on 2026-12-30, from the code only: 9 gaps to close before a real campaign, 18 useful ones, 8 bugs. See the [report](documentation/TESTING/reports/FEATURE_COMPLETENESS.md), which also lists questions for the user (Q18).
+- Central gift stock (D37 to D41): all 5 steps are in version 0.21.0, tested locally: purchases, in-house stock, gifts to campaigns, gifts without a spin (also from a file), returns, closing, overview, alerts and 10 reports. It has 3 migrations that only add. On GitHub, not yet pulled on GoDaddy. In-house stock starts empty there: Branding has to enter the opening stock before gifts can be given to a campaign.
+- The WhatsApp message uses the user's text (D43) since 0.21.0. Versions 0.19.0 and 0.20.0 send other values: do not switch the message on with them.
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -40,7 +42,7 @@ Last updated: 2026-12-31
 | Q2 | Firebase (D19): Google is on and free. Phone codes still need the Blaze plan (`BILLING_NOT_ENABLED`) and India allowed for SMS; does the user want that, now that SMS and WhatsApp exist? Anyone can make a user in that shared project, so: do the CMS, Power BI website and Approval System let in only people on their own user lists? | Firebase phone codes; safety of the other systems |
 | Q3 | SMS works on the live site through the relay on cPanel (D28): a real admin code arrived on 2026-12-26. SmartPing does not answer the hosting server itself. Will SmartPing allow it, so that the relay can go? Not confirmed: that the password shared in chat was changed. The DLT entity ID is not sent, because SmartPing's JSON document does not list it. | Removing the relay; safety of the SmartPing account |
 | Q15 | WhatsApp codes are switched on on the live site; a real one is not confirmed. Is `wa_login_otp_v1` fine for Big Day too (P33)? Its daily limit is shared with the other systems. | Admin codes on WhatsApp |
-| Q4 | Confirm or change defaults P1 to P12, P14 to P26, P28 to P30, P38 to P48 (the design, languages, WhatsApp message, saving and lists) in `DECISIONS.md` | P2, P4, P7, P8, P11, P12 and P14 to P22 affect Phases 2 to 5 |
+| Q4 | Confirm or change defaults P1 to P12, P14 to P26, P28 to P30, P38 to P49 (the design, languages, WhatsApp message, saving and lists, gift stock) in `DECISIONS.md` | P2, P4, P7, P8, P11, P12 and P14 to P22 affect Phases 2 to 5 |
 | Q5 | Keep the v3 form's influencer, influencer type, site address and immediate requirement fields? The spec does not list them. They can be added to a campaign as extra questions, without new code. | Phase 5 content |
 | Q6 | In Salesforce: a new unique external ID text field on Lead, and a connected app (steps in [SALESFORCE.md](documentation/DEPLOYMENT/SALESFORCE.md)). Lead field names were read on 2026-12-25. | Phase 6, live leads |
 | Q10 | Confirm the lead mapping (P24), and whether to also fill `Scheme_Event_Name__c`, `Lead_Type__c`, `Dealer_Code__c` or `Preferred_Dealers__c` | Phase 6, live leads |
@@ -51,8 +53,8 @@ Last updated: 2026-12-31
 | Q12 | How long to keep used SMS codes and ended customer sessions? They hold encrypted mobile numbers and go only when the customer, dealer or campaign is deleted. | Going live |
 | Q13 | Does GoDaddy back up the managed MySQL database, and how is it restored? If not, the app needs a backup of its own ([details](documentation/DEPLOYMENT/BACKUP.md)). | Going live |
 | Q14 | Test data on the live site can now be deleted by a Super Admin (D32), so a new database is not needed for that. Has it been deleted? The audit log keeps its lines. | Going live |
-| Q17 | For the WhatsApp message (D36): the approved template ([text and steps](documentation/DEPLOYMENT/WHATSAPP.md)), the link of the group or community, and which address is the ARS website? `www.arssteels.net` answers, but with a "Coming Soon" page. | Switching the message on |
-| Q18 | Which gaps of the feature audit to build, and its questions: how many dealers, gifts and users; CSV or Excel; whether a gift set to inactive should leave running wheels (today it can still be won, B2) | Setting up many dealers |
+| Q17 | For the WhatsApp message (D36): the approval of `bigday_gift_received_v1` (waiting on 2026-12-31), whether its button leads to `/website`, and which address is the ARS website? `www.arssteels.net` answers, but with a "Coming Soon" page. | Switching the message on |
+| Q18 | M1, M4, M6 and M7 are built. Which other gaps of the feature audit to build, and its questions: how many dealers, gifts and users; CSV or Excel; whether a gift set to inactive should leave running wheels (today it can still be won, B2) | Setting up many dealers |
 | Q7 | Campaign dates, dealers, gifts, quantities, terms | Phase 5 content |
 
 ## Log
@@ -110,5 +112,12 @@ Last updated: 2026-12-31
 - 2026-12-30: The user asked for a WhatsApp confirmation with thanks when a gift is received, with buttons for the group or community and the website (D36). Built it, version 0.19.0, with a migration that adds one table. All 203 tests and 125 browser runs pass, the 8 in Firefox in a container.
 - 2026-12-30: The user asked for two audits: missing features, and the whole experience with safe improvements. The first is done, as a report only.
 - 2026-12-30: The user asked for an audit of the whole user experience, with the safe improvements built. See [BIG_DAY_PRODUCT_AUDIT.md](BIG_DAY_PRODUCT_AUDIT.md). Fixed 12 defects, among them: "Start now" was refused on scheduled campaigns, two people could overwrite each other's campaign, and long texts in five languages could not be saved. Lists keep their filters, unsaved work is not lost without a question, and a campaign shows what it still needs. No migration, no version number yet, not published. Questions for the owner are in section 11 of that document.
+- 2026-12-30: The user asked for central gift stock with a ledger. Saved the specification, wrote the [plan](documentation/GIFT_STOCK_PLAN.md) and asked four questions (D37 to D41). Nothing built yet.
+- 2026-12-30: Built step 1 of central gift stock, with a migration that adds eight tables. Found while testing: many people changing one gift at the same moment sometimes got an error, though the stock stayed right; fixed by locking in another order.
 - 2026-12-31: The user agreed to merge the improvements of that audit into `main`. Not published: no version number yet.
+- 2026-12-31: The user decided that a person may play at several dealers (D42), which answers Q19.
+- 2026-12-31: Built step 2 of central gift stock, with a migration that adds three tables and two optional columns. Coordinators can no longer add stock; a count cannot create stock where nothing was ever given. While testing `main` after the merge, one WhatsApp queue test failed once after a 50-second wait for a database lock and passed four times after that. The cause of the wait was not found; the queue now repeats a status change after such a conflict. All 240 tests and 156 browser runs pass, and the load test gave 96 of 96 gifts with no stock error.
 - 2026-12-31: The user asked to release the audit improvements: version 0.20.0.
+- 2026-12-31: The user asked to build everything in one go. Built steps 3 to 5 of gift stock and four small gaps of the feature audit. Found while testing: nobody could take gifts back once a campaign had ended; fixed.
+- 2026-12-31: The user supplied the text of the WhatsApp message (D43). The app now sends four values instead of three. The user submitted the template and wants no group button (D44); the group link is now optional.
+- 2026-12-31: The user asked to release it when the tests pass. All 261 automated tests, the 170 Playwright runs (two failed at first, were corrected and passed when repeated), the browser test and the load test pass: version 0.21.0.

@@ -3,6 +3,7 @@ import { Prisma } from '@bigday/database';
 import type { DeleteKind, DeletePreview } from '@bigday/shared-types';
 import type { Request } from 'express';
 import type { AdminAccess } from '../access/access.js';
+import { settlePurchase } from '../central/purchases.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AppError } from '../common/app-error.js';
 import { retryDeadlock } from '../common/rate-limit.service.js';
@@ -54,6 +55,12 @@ export class DeletingService {
       const users = await db.dealerUser.count({ where: { dealerId: id } });
       if (users) counts.push({ label: 'Users who lose this dealer', count: users });
     }
+    if (kind === 'gifts') {
+      const own = await db.centralStock.findUnique({ where: { giftId: id } });
+      if (own) counts.push({ label: 'In-house stock, with its history', count: own.available + own.damaged });
+      const purchases = await db.giftPurchaseItem.count({ where: { giftId: id } });
+      if (purchases) counts.push({ label: 'Purchases it is taken out of', count: purchases });
+    } else if (kind !== 'customers' && await db.stockAllocation.count({ where: kind === 'campaigns' ? { campaignId: id } : { dealerId: id } })) notes.push('Gifts that came from in-house stock are not put back there. The in-house history keeps showing where they went.');
     if (kind === 'gifts') notes.push('It is taken off every campaign’s wheel, and the entries of customers who won it are deleted too. To only stop using it, set the gift to inactive instead.');
     if (kind === 'customers') notes.push('Waiting gifts go back to stock. Gifts already given stay counted as given.', 'Afterwards this mobile number can take part again.');
     if (n('sent')) notes.push(`${n('sent')} ${n('sent') === 1 ? 'lead was' : 'leads were'} already sent to Salesforce and must be deleted there.`);
@@ -142,9 +149,34 @@ export class DeletingService {
       await tx.$executeRaw`DELETE t FROM inventory_transfers t WHERE ${mine}`;
     }
     await tx.$executeRaw`DELETE i FROM dealer_gift_inventory i WHERE ${stock}`;
+    // Gifts given without a spin, and returns. Their lines in the stock history went above.
+    const own = kind === 'gifts' ? sql`gift_id = ${id}` : place;
+    const wanted = kind === 'gifts' ? sql`r.id IN (SELECT return_id FROM stock_return_items WHERE gift_id = ${id}) AND NOT EXISTS (SELECT 1 FROM stock_return_items o WHERE o.return_id = r.id AND o.gift_id <> ${id})` : sql`r.${place}`;
+    await tx.$executeRaw`DELETE a FROM stock_attachments a JOIN gift_distributions d ON d.id = a.distribution_id WHERE d.${own}`;
+    await tx.$executeRaw`DELETE FROM gift_distributions WHERE ${own}`;
+    const returns = (await tx.$queryRaw<{ id: string }[]>`SELECT r.id FROM stock_returns r WHERE ${wanted}`).map(r => r.id);
+    if (kind === 'gifts') await tx.stockReturnItem.deleteMany({ where: { giftId: id } });
+    await each(returns, async ids => {
+      await tx.$executeRaw`DELETE FROM stock_attachments WHERE return_id IN (${ids})`;
+      await tx.$executeRaw`DELETE FROM stock_return_items WHERE return_id IN (${ids})`;
+      await tx.$executeRaw`DELETE FROM stock_returns WHERE id IN (${ids})`;
+    });
+    // What was given out stays out, so the lines of in-house stock stay too. They name the campaign as text.
+    if (kind === 'gifts') {
+      await tx.stockRequest.deleteMany({ where: { giftId: id } });
+      const given = (await tx.stockAllocationItem.findMany({ where: { giftId: id }, select: { allocationId: true } })).map(a => a.allocationId);
+      await tx.stockAllocationItem.deleteMany({ where: { giftId: id } });
+      await each(given, ids => tx.$executeRaw`DELETE a FROM stock_allocations a LEFT JOIN stock_allocation_items i ON i.allocation_id = a.id WHERE a.id IN (${ids}) AND i.allocation_id IS NULL`);
+    } else {
+      await tx.$executeRaw`DELETE FROM stock_requests WHERE ${place}`;
+      await tx.$executeRaw`DELETE i FROM stock_allocation_items i JOIN stock_allocations a ON a.id = i.allocation_id WHERE a.${place}`;
+      await tx.$executeRaw`DELETE FROM stock_allocations WHERE ${place}`;
+    }
     await tx.$executeRaw`DELETE i FROM campaign_gifts i WHERE ${stock}`;
-    if (kind === 'gifts') await tx.giftMaster.delete({ where: { id } });
-    else {
+    if (kind === 'gifts') {
+      await this.purchasesOf(tx, id);
+      await tx.giftMaster.delete({ where: { id } });
+    } else {
       await tx.$executeRaw`DELETE FROM qr_codes WHERE ${place}`;
       await tx.$executeRaw`DELETE FROM campaign_dealers WHERE ${place}`;
       if (kind === 'campaigns') {
@@ -161,6 +193,23 @@ export class DeletingService {
     return { entries: found.length, customers, stockLines: inventory.length };
   }
 
+  /** Takes a gift out of in-house stock and its purchases. A purchase of nothing else goes too. */
+  private async purchasesOf(tx: Tx, giftId: string): Promise<void> {
+    const purchases = (await tx.giftPurchaseItem.findMany({ where: { giftId }, select: { purchaseId: true } })).map(p => p.purchaseId);
+    // Whoever receives a delivery locks the purchase first, so it is first here too.
+    if (purchases.length) await tx.$queryRaw`SELECT id FROM gift_purchases WHERE id IN (${Prisma.join(purchases)}) ORDER BY id FOR UPDATE`;
+    await tx.$executeRaw`DELETE FROM central_stock_transactions WHERE gift_id = ${giftId}`;
+    await tx.$executeRaw`DELETE FROM central_stock WHERE gift_id = ${giftId}`;
+    await tx.$executeRaw`DELETE r FROM gift_receipt_items r JOIN gift_purchase_items i ON i.id = r.purchase_item_id WHERE i.gift_id = ${giftId}`;
+    await tx.$executeRaw`DELETE FROM gift_purchase_items WHERE gift_id = ${giftId}`;
+    await each(purchases, async ids => {
+      await tx.$executeRaw`DELETE r FROM gift_receipts r LEFT JOIN gift_receipt_items i ON i.receipt_id = r.id WHERE r.purchase_id IN (${ids}) AND i.receipt_id IS NULL`;
+      await tx.$executeRaw`DELETE v FROM gift_invoices v LEFT JOIN gift_purchase_items i ON i.purchase_id = v.purchase_id WHERE v.purchase_id IN (${ids}) AND i.id IS NULL`;
+      await tx.$executeRaw`DELETE p FROM gift_purchases p LEFT JOIN gift_purchase_items i ON i.purchase_id = p.id WHERE p.id IN (${ids}) AND i.id IS NULL`;
+    });
+    for (const id of purchases) await settlePurchase(tx, id);
+  }
+
   private async customer(tx: Tx, id: string, admin: AdminAccess) {
     const found = await tx.$queryRaw<{ id: string }[]>`SELECT p.id FROM participations p WHERE p.customer_id = ${id} FOR UPDATE`;
     const spins = await tx.spinResult.findMany({ where: { participation: { customerId: id } }, select: { id: true, issuance: { select: { id: true, status: true } } } });
@@ -168,6 +217,12 @@ export class DeletingService {
     for (const { issuance } of spins) if (issuance?.status === 'RESERVED' && await this.stock.close(tx, issuance.id, 'CANCELLED', { actorUserId: admin.userId })) returned++;
     // The stock history has to add up, so its lines stay without the customer. A reason typed by staff could name them.
     await tx.inventoryTransaction.updateMany({ where: { spinResultId: { in: spins.map(s => s.id) } }, data: { spinResultId: null, reason: 'Customer deleted' } });
+    // Gifts given to the same number without a spin stay counted, but no longer say to whom.
+    const { mobileLookupHash } = await tx.customer.findUniqueOrThrow({ where: { id }, select: { mobileLookupHash: true } });
+    const given = (await tx.giftDistribution.findMany({ where: { mobileLookupHash }, select: { id: true } })).map(d => d.id);
+    await tx.stockAttachment.deleteMany({ where: { distributionId: { in: given } } });
+    await tx.inventoryTransaction.updateMany({ where: { distributionId: { in: given } }, data: { reason: null } });
+    await tx.giftDistribution.updateMany({ where: { id: { in: given } }, data: { recipientName: 'Customer deleted', recipientReference: null, mobileLookupHash: null, mobileEncrypted: null, mobileLast4: null, remarks: null, reverseReason: null } });
     await this.entriesGone(tx, found.map(p => p.id));
     await this.customersWithoutEntries(tx, [id]);
     return { entries: found.length, giftsReturned: returned };
@@ -178,6 +233,18 @@ export class DeletingService {
     await tx.inventoryTransaction.updateMany({ where: { actorUserId: id }, data: { actorUserId: null } });
     await tx.inventoryTransfer.updateMany({ where: { actorUserId: id }, data: { actorUserId: null } });
     await tx.giftIssuance.updateMany({ where: { closedById: id }, data: { closedById: null } });
+    await tx.centralStockTransaction.updateMany({ where: { actorUserId: id }, data: { actorUserId: null } });
+    await tx.stockAllocation.updateMany({ where: { actorUserId: id }, data: { actorUserId: null } });
+    await tx.stockRequest.updateMany({ where: { requestedById: id }, data: { requestedById: null } });
+    await tx.stockRequest.updateMany({ where: { closedById: id }, data: { closedById: null } });
+    await tx.giftDistribution.updateMany({ where: { actorUserId: id }, data: { actorUserId: null } });
+    await tx.giftDistribution.updateMany({ where: { reversedById: id }, data: { reversedById: null } });
+    await tx.stockReturn.updateMany({ where: { actorUserId: id }, data: { actorUserId: null } });
+    await tx.stockReturn.updateMany({ where: { reversedById: id }, data: { reversedById: null } });
+    await tx.campaign.updateMany({ where: { stockClosedById: id }, data: { stockClosedById: null } });
+    await tx.giftPurchase.updateMany({ where: { createdById: id }, data: { createdById: null } });
+    await tx.giftReceipt.updateMany({ where: { receivedById: id }, data: { receivedById: null } });
+    await tx.giftReceipt.updateMany({ where: { reversedById: id }, data: { reversedById: null } });
     await tx.fileAsset.updateMany({ where: { uploadedById: id }, data: { uploadedById: null } });
     await tx.auditLog.updateMany({ where: { actorUserId: id }, data: { actorUserId: null, actorName: name } });
     // Roles, dealers and sessions go with it.

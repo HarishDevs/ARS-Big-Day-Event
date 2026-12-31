@@ -4,26 +4,44 @@ When staff mark a gift as given, the customer gets one WhatsApp message through 
 
 ## 1. Submit the template
 
+**Submitted by the user, seen on 2026-12-31:** `bigday_gift_received_v1`, English (`en`), Utility, waiting for approval. Its places fit what the app sends. It differs from the text below: without bold text and without "Warm regards, Team ARS Green Steel", with the footer `ARS Green Steel`, and with the website button only. The user does not want a group button (D44), so `Join our group` below is not used. Not confirmed: that its button leads to `https://bigday.arssteels.net/website`.
+
 WhatsApp only delivers messages like this from an approved template. Submit it in CEOITBox, or in Meta's WhatsApp Manager for the same account:
 
 | Field | Enter |
 |---|---|
-| Name | `bigday_gift_received_v1` |
+| Name | `bigday_gift_received_v1`; for another version a new name |
 | Language | English (`en`) |
-| Category | Utility. WhatsApp may change it to Marketing because of the group button; that can cost more and has other rules |
-| Header, footer | None, or a footer such as `ARS Green Steel` |
+| Category | Marketing is the likely one: the text also speaks of future business, and one button leads to a group. Utility can be tried, but WhatsApp may refuse it or change it. Marketing can cost more, and customers can switch such messages off |
+| Header, footer | None. The text already ends with the name of the team |
 
-Body, exactly with these three places:
+Body, the user's text of 2026-12-31, exactly with these four places. WhatsApp makes text bold with one star on each side, not two:
 
 ```
-Hello {{1}}, thank you for taking part in ARS Big Day!
+Hello {{1}}! 🎉
 
-We confirm that you have received your gift: {{2}}, from {{3}}.
+Thank you for being a part of *{{2}}!*
 
-Thank you for choosing ARS Green Steel. We look forward to seeing you again.
+We are truly happy to have you as part of this wonderful celebration and delighted to confirm that you have received your gift – *{{3}}*, from *{{4}}*. 🎁
+
+Your association and trust mean a lot to us. We sincerely appreciate your connection with *ARS Green Steel*.
+
+We look forward to staying connected, strengthening our relationship and creating many more opportunities for successful business partnerships in the future.
+
+*We are happy to have you with us and look forward to growing together!* 💚
+
+Warm regards,
+*Team ARS Green Steel*
 ```
 
-Examples for the reviewer: `{{1}}` Kumar, `{{2}}` Steel bottle, `{{3}}` ARS Big Day.
+| Place | What the app fills in | Example for the reviewer |
+|---|---|---|
+| `{{1}}` | Name of the customer | Kumar |
+| `{{2}}` | Name of the campaign | ARS Big Day |
+| `{{3}}` | Name of the gift | Steel bottle |
+| `{{4}}` | Name of the campaign, again | ARS Big Day |
+
+The app sends these four values, in this order, only since version 0.21.0. Versions 0.19.0 and 0.20.0 send three in another order: do not switch the message on with them.
 
 Buttons, both of the kind "Visit website" with a fixed (static) address:
 
@@ -39,7 +57,7 @@ Do not put the WhatsApp group link in the button itself: WhatsApp is reported to
 In the admin site, **Settings**, as a Super Admin:
 
 1. **WhatsApp**: the CEOITBox API key must be there. It is the same one as for sign-in codes.
-2. **Thank-you message**: the template name and language as approved, the invitation link of the group or community, and the ARS website. Save.
+2. **Thank-you message**: the template name and language as approved, the ARS website and, if the template has a button for it, the invitation link of the group or community. Save.
 3. **Send me a test message**. Look at the text on the phone and press both buttons.
 4. Tick "Send a WhatsApp message when a gift is given" and save.
 

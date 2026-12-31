@@ -6,6 +6,7 @@ The model is `packages/database/prisma/schema.prisma`. MySQL 8.0.16 or later, or
 - Mobile numbers are stored as a keyed hash for lookup, an encrypted copy, and the last four digits, for the audit log.
 - `inventory_transactions` is the stock ledger. Rows are only ever added, and go only when their campaign, dealer or gift is deleted.
 - Change stock totals only in the same transaction as a ledger row.
+- `gift_distributions` and `stock_returns` are never changed except to mark them as undone. Their ledger rows point to them.
 - Foreign keys refuse to delete a record that others point to. Only `apps/api/src/deleting/`, for Super Admins, removes a record with everything below it (D32).
 - `audit_logs` is never deleted. `actor_name` and `dealer_name` are filled when that user or dealer is deleted.
 

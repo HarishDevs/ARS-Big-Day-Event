@@ -131,8 +131,8 @@ test('campaign: from an empty form to a running campaign, then paused and comple
   await expect(page.getByText('Details saved.')).toBeVisible();
   await page.getByLabel('Search dealers').fill(dealer.code);
   await page.getByLabel(new RegExp(dealer.code)).check();
-  await page.getByRole('button', { name: 'Save dealers' }).click();
-  await expect(page.getByText('Dealers saved.')).toBeVisible();
+  await page.getByRole('button', { name: 'Save dealer' }).click();
+  await expect(page.getByText('Dealer saved.')).toBeVisible();
   await page.getByLabel('Search gifts').fill(id);
   await page.getByRole('button', { name: `Add Prize 1 ${id}` }).click();
   await page.getByRole('button', { name: `Add Prize 2 ${id}` }).click();

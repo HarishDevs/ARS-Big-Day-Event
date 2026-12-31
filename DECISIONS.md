@@ -43,6 +43,14 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D34 | 2026-12-26 | The five customer screens follow the pictures the user supplied: ARS royal blue, dark navy, steel silver and electric blue, a plant and steel coils behind, a glowing wheel, and a result screen with a podium, copy button and screenshot reminder. All icons, pictures and browser icons are made for this project, with the user's logo as the source. Game rules, API and database stay as they are. Replaces the look of D30. |
 | D35 | 2026-12-27 | The customer pages and the printed QR posters work in English, Tamil, Malayalam, Kannada and Telugu. Customers choose at the top of the page. The admin site stays in English, and so does the SMS, because only the approved text may be sent. Staff can add translations of the campaign, its questions and terms, the gifts and the branding texts; where one is missing, customers see the English text. |
 | D36 | 2026-12-30 | Customers get a WhatsApp message when they have received their gift: a confirmation, thanks, a button to the WhatsApp group or community, and a button to the ARS website. |
+| D37 | 2026-12-30 | Build central gift stock following `documentation/BRD/GIFT_STOCK_SPEC.md`: purchases, in-house stock, allocation to campaigns, distribution, return and a ledger. The plan is `documentation/GIFT_STOCK_PLAN.md`. |
+| D38 | 2026-12-30 | Only Branding brings stock into a campaign, from in-house stock. Coordinators can still count and hand over gifts, and can ask for more. Changes D16 (coordinators adding stock) and P29 (Branding not seeing stock). |
+| D39 | 2026-12-30 | One campaign is for one dealer. Stock allocated to a campaign is therefore at that dealer. |
+| D40 | 2026-12-30 | No approvals in gift stock: entries count at once. The four roles stay; the specification's Branding User, Inventory Manager and Management are not added. |
+| D41 | 2026-12-30 | D32 also covers gift stock: Super Admins can delete campaigns, dealers and gifts with their stock history. Replaces the specification's rule that posted movements can never be deleted. |
+| D42 | 2026-12-31 | A person may play once at each dealer, also when the campaigns run at the same time. D5 stays: one entry per mobile number per campaign, and each campaign has one dealer (D39). |
+| D43 | 2026-12-31 | The WhatsApp message after a gift (D36) uses the user's own text, with four places: name, campaign, gift, campaign. It is in `documentation/DEPLOYMENT/WHATSAPP.md`. |
+| D44 | 2026-12-31 | The WhatsApp message has one button, to the ARS website. No button to a group or community. Changes D36. |
 
 ## Defaults awaiting confirmation
 
@@ -96,6 +104,9 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | P46 | Who saves over somebody else's change to a campaign, its dealers or its wheel is told first, keeps what they typed, and may still save their version. Other forms: the last save wins | Nobody should lose work without knowing |
 | P47 | The name shown for a won gift, and in its WhatsApp message, is the one given in that campaign, not a later one | Staff compare it with the person at the counter |
 | P48 | Filters and page of a list stand in the address; the search text does not | Back, refresh and links keep them. A search can be a name or number |
+| P49 | Gift stock follows the defaults in section 5 of the [plan](documentation/GIFT_STOCK_PLAN.md), among them: only good gifts of a delivery become available, prices are for Branding and Super Admins only, and a purchase needs no draft | The specification leaves these open |
+| P50 | Branding sees who got a gift without a spin, with the mobile number, and all gift stock reports, but not the customers who played. Changes P29 | Branding answers for these gifts; the specification asks for the reports |
+| P51 | Customers and Salesforce lists can be searched by mobile number, within a coordinator's own dealers. The home page shows failed customer codes of the last 24 hours, campaigns without gifts in stock, and a wrong `TRUST_PROXY_HOPS` | Gaps M1, M4, M6 and M7 of the feature audit, which need no decision |
 
 ## Old v3 page
 

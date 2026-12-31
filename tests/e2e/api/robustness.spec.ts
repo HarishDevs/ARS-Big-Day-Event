@@ -60,7 +60,7 @@ test('requests of the wrong shape get a 4xx and no technical details', async ({ 
   const boss = await bench.session('SUPER_ADMIN');
   const wrong: string[] = [];
   const bodies: [string, unknown][] = [['nothing', undefined], ['null', 'null'], ['a list', []], ['text', '"text"'], ['a number', '5'], ['broken JSON', '{"a":'], ['wrong types', { name: { $ne: null }, code: 5, mobile: [], roles: 'SUPER_ADMIN', status: 'BOSS' }], ['a prototype', '{"__proto__":{"admin":true}}'], ['too much', { name: 'x'.repeat(200_000) }]];
-  for (const path of ['/admin/users', '/admin/dealers', '/admin/gifts', '/admin/campaigns', '/admin/inventory/add', '/admin/inventory/transfers', '/admin/auth/otp/send', '/admin/auth/otp/verify', '/admin/auth/firebase/verify', '/auth/otp/send', '/auth/otp/verify'])
+  for (const path of ['/admin/users', '/admin/dealers', '/admin/gifts', '/admin/campaigns', '/admin/central/allocations', '/admin/central/returns', '/admin/distributions', '/admin/stock-requests', '/admin/inventory/transfers', '/admin/auth/otp/send', '/admin/auth/otp/verify', '/admin/auth/firebase/verify', '/auth/otp/send', '/auth/otp/verify'])
     for (const [what, body] of bodies) {
       const { status, error, text } = await call('POST', path, boss, body);
       if (status < 400 || status >= 500 || !error?.message || /node_modules|prisma|SELECT |at \w+ \(/i.test(text)) wrong.push(`${path} with ${what}: ${status} ${text.slice(0, 120)}`);
@@ -91,11 +91,9 @@ test('stock: a repeated request with another number is refused, so nobody is tol
   const campaign = await bench.campaign([a, b], [[10], [10]], ['Mug']);
   const boss = await bench.session('SUPER_ADMIN');
   const target = { requestId: randomUUID(), campaignId: campaign.id, dealerId: a.id, giftId: campaign.gifts[0]!.id };
-  expect((await call('POST', '/admin/inventory/add', boss, { ...target, quantity: 5 })).data.available).toBe(15);
-  expect((await call('POST', '/admin/inventory/add', boss, { ...target, quantity: 5 })).data.available, 'the same again changes nothing').toBe(15);
-  expect((await call('POST', '/admin/inventory/add', boss, { ...target, quantity: 50 })).status, 'a different quantity').toBe(409);
-  const count = { ...target, requestId: randomUUID(), expected: 15, reason: 'Counted' };
+  const count = { ...target, requestId: randomUUID(), expected: 10, reason: 'Counted' };
   expect((await call('POST', '/admin/inventory/count', boss, { ...count, counted: 12 })).data.available).toBe(12);
+  expect((await call('POST', '/admin/inventory/count', boss, { ...count, counted: 12 })).data.available, 'the same again changes nothing').toBe(12);
   expect((await call('POST', '/admin/inventory/count', boss, { ...count, counted: 3 })).status, 'a different count').toBe(409);
   const move = { requestId: randomUUID(), campaignId: campaign.id, fromDealerId: a.id, toDealerId: b.id };
   const items = (quantity: number) => ({ ...move, items: [{ giftId: target.giftId, quantity }] });

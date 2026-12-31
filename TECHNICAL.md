@@ -30,7 +30,7 @@ GoDaddy Node.js Hosting (D20): a container with Node.js 22 that runs install, bu
 |---|---|
 | Machine | Windows 11, Node.js 24.22.1, npm 11.17.0, Docker |
 | Database | Container `ars-big-day-mysql-dev`, MySQL 8.0, port 3310, database `bigday_dev` |
-| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_deleting_test`, `bigday_settings_test`, `bigday_gift_message_test`, `bigday_browser_test`, `bigday_migrate_test`, `bigday_start_test`, `bigday_website_test`, `bigday_reach_test`, `bigday_qa_test` and `bigday_load_test`, dropped and rebuilt by the tests |
+| Test database | `bigday_constraints_test`, `bigday_api_test`, `bigday_master_test`, `bigday_inventory_test`, `bigday_play_test`, `bigday_salesforce_test`, `bigday_reports_test`, `bigday_access_test`, `bigday_deleting_test`, `bigday_allocation_test`, `bigday_settings_test`, `bigday_gift_message_test`, `bigday_returns_test`, `bigday_stock_reports_test`, `bigday_central_test`, `bigday_browser_test`, `bigday_migrate_test`, `bigday_start_test`, `bigday_website_test`, `bigday_reach_test`, `bigday_qa_test` and `bigday_load_test`, dropped and rebuilt by the tests |
 | Other projects | Containers on ports 3306 and 3307 belong to other systems. Never touch them. |
 | Git | Branch `main`, remote `https://github.com/HarishDevs/ARS-Big-Day-Event.git` |
 | Ports | Web 3000, API 4000, Firebase emulator 9099, control port of the Playwright tests 4001 |
@@ -49,12 +49,13 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `apps/api/src/users/`, `dealers/`, `audit/` | User management, dealer list, audit records |
 | `apps/api/src/files/`, `gifts/`, `campaigns/`, `branding/` | Images, gift master, campaigns with wheel set-up, branding |
 | `apps/api/src/inventory/` | `stock.service.ts`: the only code that changes stock, reserves and closes gifts. `inventory.service.ts`: adding, counting, transfers, history, check |
+| `apps/api/src/central/` | In-house stock. `central-stock.service.ts`: the only code that changes it, with its ledger. `purchases.service.ts`: suppliers, purchases, deliveries, invoices. `allocations.service.ts`: gifts to campaigns, and requests for more. `distributions.service.ts`: gifts without a spin. `returns.service.ts`: returns and closing. `overview.service.ts`: overview and alerts. `attachments.service.ts`: documents |
 | `apps/api/src/collections/` | List, issue and cancel won gifts. `gift-messages.service.ts`: the WhatsApp message afterwards, a queue in `gift_messages` |
 | `apps/api/src/play/` | Customer pages: `play.service.ts` (page, registration, spin), `winner.ts` (picks the gift) |
 | `apps/api/src/salesforce/` | `client.ts` sign-in and requests, `lead.ts` mapping and field check, `sync.service.ts` queue, `queue.ts` marks a lead for sending |
 | `apps/api/src/deleting/` | Deleting for good: what goes with a record, and removing it in the right order |
 | `apps/api/src/settings/` | Settings of the admin site: saved values over those of the hosting page. In `system_settings`, key `app` |
-| `apps/api/src/reports/` | `dashboard.service.ts` home page totals, `reports.service.ts` the six reports and downloads, `csv.ts`, `sql.ts` limits for hand-written queries |
+| `apps/api/src/reports/` | `dashboard.service.ts` home page totals, `reports.service.ts` the reports and downloads, `stock-reports.service.ts` the ten of gift stock, `csv.ts`, `sql.ts` limits for hand-written queries |
 | `apps/api/src/testing.ts` | Starts the API for tests |
 | `apps/api/src/cli/` | For this computer: create a Super Admin; `run-jobs.ts` sends waiting leads once |
 | `apps/api/src/start.ts` | On the host: makes the tables and first Super Admin before the API answers, and sends leads every 5 minutes and waiting WhatsApp messages every minute. On when `SELF_SERVICE` is true, which the package sets |
@@ -98,6 +99,11 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - A new table that points to a campaign, dealer, gift, customer or user must be added to `deleting.service.ts`, or the database refuses the deletion. Stock history of stock that stays must stay too.
 - Records can vanish during a request. Customer routes run inside `PlayService.guarded`; the Salesforce queue skips a lead that is gone.
 - Change stock only through `StockService`, which writes the ledger row too. Call `expireDue()` before showing stock or drawing a winner.
+- Change in-house stock only through `CentralStockService.move`. Never run `createMany` with `skipDuplicates` on a row that may exist before changing it: it takes a shared lock, and people working at the same time then block each other (error 500). After waiting for a lock, use a locking read: a plain read may show what was there before the wait.
+- Stock reaches a campaign only through `AllocationsService.allocate`, which writes both histories with the same key and reference. It locks the campaign, then the gifts in the order of their IDs, then the stock. Keep that order. In tests use `stockUp`.
+- A campaign has one dealer (D39). Do not count on it when reading: older campaigns can have several.
+- Never insert with `skipDuplicates` a row that may exist and is changed next: the shared lock makes people block each other. Change it first, insert only if it is missing.
+- Prices, suppliers and invoices are only for `central.view`. Never add them to gifts, which coordinators read. Money is a decimal in the database, text in the API, and is added in whole paise (`paise`, `rupees`, `lineTotal`).
 - For a spin: `StockService.reserve` inside `StockService.transaction`. If it returns null the gift has run out; draw again.
 - The browser never sends or chooses a gift. `POST /play/spin` has no input, and repeating it returns the same result.
 - When an entry changes in a way Salesforce should know, call `sendAgain` in the same transaction. Never call Salesforce during a customer's request.
@@ -135,6 +141,11 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - Turn typed text into a number only if it is all digits: `Number(' ')` is 0.
 - Admin sections get their title from their own `layout.tsx`. When a reply says the session has ended, `lib/api.ts` tells the layout, which shows a link to sign in.
 - Add every new route to the table in `access.test.ts`.
+- The values of the gift message stand in `CeoitboxGiftSender` in the order of the approved template. Changing either means changing both, and a new approval.
+- A stock movement `GIVE`, `RETURN`, `DAMAGE` or `MISSING` is negative when it is undone. Never change or delete the first entry.
+- Refuse stock changes when `campaigns.stock_closed_at` is set (`requireStockOpen`). Lock in this order: campaign, central stock, dealer stock, each by gift ID.
+- A new kind of dealer stock total must be in `totals` (`inventory.service.ts`), the check rule of the database and the stock reports, or the check reports a difference.
+- `lib/given-file.ts` makes the ID of a line from its content. Changing how changes which lines count as already saved.
 - The website's security policy is in `next.config.ts`. A page that loads anything from a new address needs it added there.
 - When no database connection comes free, the API answers 503 with `Retry-After` (`isBusy` in `common/http.ts`).
 - Show the name of a won gift with `enteredName` and search it with `nameContains` (`common/list.ts`): `customers.name` holds the newest name, `customer_leads.customer_name` the one of that campaign.

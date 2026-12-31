@@ -4,6 +4,7 @@ import type { Collection } from '@bigday/shared-types';
 import type { GiftMessage, Prisma } from '@bigday/database';
 import { CryptoService } from '../common/crypto.service.js';
 import { enteredName } from '../common/list.js';
+import { retryDeadlock } from '../common/rate-limit.service.js';
 import { Gateways, NOT_REACHED, reasonOf, smsFailure, SmsRefused } from '../customer-auth/sms.js';
 import { DatabaseService } from '../database/database.module.js';
 import { SettingsService } from '../settings/settings.service.js';
@@ -49,9 +50,9 @@ export class GiftMessages implements OnApplicationShutdown {
   async run({ messages = 200, seconds = 50 } = {}): Promise<{ sent: number; failed: number; later: number }> {
     const result = { sent: 0, failed: 0, later: 0 };
     const db = this.database.client;
-    await db.giftMessage.updateMany({ where: { status: 'PROCESSING', lockedAt: { lt: new Date(Date.now() - ABANDONED) } }, data: { status: 'FAILED', lastError: NO_ANSWER, lockedAt: null, lockedBy: null } });
+    await retryDeadlock(() => db.giftMessage.updateMany({ where: { status: 'PROCESSING', lockedAt: { lt: new Date(Date.now() - ABANDONED) } }, data: { status: 'FAILED', lastError: NO_ANSWER, lockedAt: null, lockedBy: null } }));
     // Thanks that come days later, for example after sending was switched off for a while, would only confuse.
-    await db.giftMessage.updateMany({ where: { status: { in: ['PENDING', 'RETRY_SCHEDULED'] }, queuedAt: { lt: new Date(Date.now() - TOO_LATE) } }, data: { status: 'FAILED', lastError: 'too late' } });
+    await retryDeadlock(() => db.giftMessage.updateMany({ where: { status: { in: ['PENDING', 'RETRY_SCHEDULED'] }, queuedAt: { lt: new Date(Date.now() - TOO_LATE) } }, data: { status: 'FAILED', lastError: 'too late' } }));
     const until = Date.now() + seconds * 1000;
     for (let i = 0; i < messages && Date.now() < until; i++) {
       const sender = (await this.settings.current()).GIFT_MESSAGE ? await this.gateways.gifts() : null;
@@ -59,13 +60,13 @@ export class GiftMessages implements OnApplicationShutdown {
       const next = await db.giftMessage.findFirst({ where: { status: { in: ['PENDING', 'RETRY_SCHEDULED'] }, nextAttemptAt: { lte: new Date() } }, orderBy: [{ nextAttemptAt: 'asc' }, { id: 'asc' }] });
       if (!next) break;
       const attempts = next.attempts + 1, lockedBy = randomUUID();
-      const { count } = await db.giftMessage.updateMany({ where: { id: next.id, status: next.status, attempts: next.attempts }, data: { status: 'PROCESSING', attempts, lockedAt: new Date(), lockedBy } });
+      const { count } = await retryDeadlock(() => db.giftMessage.updateMany({ where: { id: next.id, status: next.status, attempts: next.attempts }, data: { status: 'PROCESSING', attempts, lockedAt: new Date(), lockedBy } }));
       if (!count) continue;
       const issuance = await db.giftIssuance.findUnique({ where: { id: next.issuanceId }, select: { spinResult: { select: { giftName: true, participation: { select: { lead: { select: { customerName: true } }, customer: { select: { name: true, mobileEncrypted: true } }, campaignDealer: { select: { campaign: { select: { name: true } } } } } } } } } });
       // The customer was deleted since.
       if (!issuance) continue;
       const { giftName, participation } = issuance.spinResult, { customer, campaignDealer } = participation;
-      const done = (data: Prisma.GiftMessageUpdateManyMutationInput) => db.giftMessage.updateMany({ where: { id: next.id, lockedBy }, data: { ...data, lockedAt: null, lockedBy: null } });
+      const done = (data: Prisma.GiftMessageUpdateManyMutationInput) => retryDeadlock(() => db.giftMessage.updateMany({ where: { id: next.id, lockedBy }, data: { ...data, lockedAt: null, lockedBy: null } }));
       let accepted: { providerMessageId?: string };
       try {
         accepted = await sender.send({ mobile: this.crypto.decrypt(customer.mobileEncrypted), name: enteredName(participation), gift: giftName, campaign: campaignDealer.campaign.name });

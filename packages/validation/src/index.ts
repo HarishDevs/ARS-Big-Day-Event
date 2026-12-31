@@ -1,4 +1,4 @@
-import { LANGUAGES, OTHER_LANGUAGES, ROLES, type RoleCode, SALESFORCE_SOURCES, type SalesforceSource } from '@bigday/shared-types';
+import { LANGUAGES, OTHER_LANGUAGES, RECIPIENT_TYPES, type RecipientType, ROLES, type RoleCode, SALESFORCE_SOURCES, type SalesforceSource } from '@bigday/shared-types';
 import { z } from 'zod';
 
 // Zod tries out eval to work faster. The website's security policy forbids it, and Firefox then reports an error on every page.
@@ -170,7 +170,36 @@ const stockTarget = {
   /** Made once per form, so sending the same form twice counts once. */
   requestId: z.uuid(), campaignId: z.uuid(), dealerId: z.uuid(), giftId: z.uuid(),
 };
-export const stockAddSchema = z.object({ ...stockTarget, quantity: quantity.min(1, 'Enter at least 1.'), reason: optionalText(500) });
+const giftQuantities = z.array(z.object({ giftId: z.uuid(), quantity: quantity.min(1, 'Enter at least 1.') })).min(1, 'Enter how many to give.').max(50, 'Use at most 50 gifts at once.')
+  .refine(items => new Set(items.map(i => i.giftId)).size === items.length, 'List each gift once.');
+/** From in-house stock to a campaign. requestIds: the requests of coordinators that this answers. */
+export const allocationSchema = z.object({
+  requestId: z.uuid(), campaignId: z.uuid(), dealerId: z.uuid('Choose a dealer.'), items: giftQuantities, reason: optionalText(500), requestIds: z.array(z.uuid()).max(50).transform(v => [...new Set(v)]).default([]),
+});
+/** Gifts given without a spin. Each entry has an ID of its own, so that sending it again counts once. */
+const distributionItem = z.object({
+  requestId: z.uuid(), giftId: z.uuid('Choose a gift.'), quantity: quantity.min(1, 'Enter at least 1.'), givenOn: z.iso.date('Enter a valid date.').refine(d => d >= '2020-01-01', 'Enter a valid date.'),
+  recipientName: z.string().trim().min(2, 'Enter a name.').max(120, 'Use at most 120 characters.'), recipientType: z.enum(Object.keys(RECIPIENT_TYPES) as [RecipientType, ...RecipientType[]], 'Choose from the list.'),
+  recipientReference: optionalText(80), mobile: z.string().trim().nullable().default(null).transform(v => v || null).pipe(mobileSchema.nullable()), remarks: optionalText(500),
+});
+export const MAX_DISTRIBUTIONS = 100;
+export const distributionSchema = z.object({
+  campaignId: z.uuid('Choose a campaign.'), dealerId: z.uuid('Choose a dealer.'),
+  items: z.array(distributionItem).min(1).max(MAX_DISTRIBUTIONS).refine(items => new Set(items.map(i => i.requestId)).size === items.length, 'Each entry needs an ID of its own.'),
+});
+const counted = quantity.min(0, 'Enter 0 or more.');
+/** expected: what should be there. Fewer in total is a partial return. */
+export const stockReturnSchema = z.object({
+  requestId: z.uuid(), campaignId: z.uuid(), dealerId: z.uuid(), returnedOn: z.iso.date('Enter a valid date.'), returnedBy: optionalText(120), remarks: optionalText(500),
+  items: z.array(z.object({ giftId: z.uuid(), expected: z.number().int().min(0), returned: counted, damaged: counted, missing: counted })).min(1).max(50)
+    .refine(items => new Set(items.map(i => i.giftId)).size === items.length, 'List each gift once.'),
+}).superRefine((r, ctx) => {
+  r.items.forEach((i, n) => { if (i.returned + i.damaged + i.missing > i.expected) ctx.addIssue({ code: 'custom', path: ['items', n, 'returned'], message: `Together at most ${i.expected}.` }); });
+  if (!r.items.some(i => i.returned + i.damaged + i.missing > 0)) ctx.addIssue({ code: 'custom', path: ['items', 0, 'returned'], message: 'Enter how many came back.' });
+  if (r.items.some(i => i.damaged || i.missing) && !r.remarks) ctx.addIssue({ code: 'custom', path: ['remarks'], message: 'Say what happened to the damaged or missing gifts.' });
+});
+export const stockCloseSchema = z.object({ closed: z.boolean(), reason: optionalText(500) }).refine(c => c.closed || (c.reason?.length ?? 0) >= 3, { path: ['reason'], message: 'Say why it is opened again.' });
+export const stockRequestSchema = z.object({ ...stockTarget, quantity: quantity.min(1, 'Enter at least 1.'), note: optionalText(500) });
 /** counted and expected cover everything physically at the dealer: available and reserved. */
 export const stockCountSchema = z.object({
   ...stockTarget, counted: quantity.min(0, 'Enter 0 or more.'), expected: z.number().int().min(0),
@@ -223,3 +252,49 @@ const day = z.preprocess(v => v || undefined, z.iso.date('Enter a valid date.').
 const reportFilters = { search: z.string().trim().max(100).default(''), from: day, to: day, campaignId: z.uuid().optional(), dealerId: z.uuid().optional(), choice: z.string().max(40).optional() };
 export const reportQuerySchema = pageSchema.extend(reportFilters);
 export const reportExportSchema = z.object(reportFilters);
+
+// ---------- In-house gift stock ----------
+
+const date = z.iso.date('Choose a date.').refine(d => d >= '2000' && d < '2100', 'Choose a year from 2000 to 2099.');
+const optionalDate = z.preprocess(v => v || null, date.nullable());
+/** Rupees with at most two decimals. It stays text: numbers in a computer cannot hold 0.10 exactly. */
+const money = z.union([z.string(), z.number()]).transform(v => String(v).trim().replaceAll(',', '')).pipe(z.string().regex(/^\d{1,8}(\.\d{1,2})?$/, 'Enter an amount, such as 125.50.'));
+const optionalMoney = z.preprocess(v => (v === '' || v === undefined ? null : v), money.nullable());
+const reason = z.string().trim().min(3, 'Say why.').max(500);
+
+/** Whole paise, for exact sums. */
+export const paise = (amount: string): bigint => { const [rupees, part = ''] = amount.split('.'); return BigInt(rupees!) * 100n + BigInt(part.padEnd(2, '0')); };
+export const rupees = (amount: bigint): string => `${amount / 100n}.${String(amount % 100n).padStart(2, '0')}`;
+export const lineTotal = (i: { quantity: number; unitPrice: string; tax: string }): bigint => BigInt(i.quantity) * paise(i.unitPrice) + paise(i.tax);
+
+export const supplierSchema = z.object({
+  name: nameSchema(160), contactPerson: optionalText(120), email: userFields.email, address: optionalText(500), status: statusSchema,
+  phone: z.preprocess(v => v || null, z.string().trim().regex(/^\+?[\d\s()-]{6,24}$/, 'Enter a valid phone number.').nullable()),
+});
+export const giftStockSchema = z.object({ unit: z.string().trim().min(1, 'Enter a unit, such as Nos or Box.').max(20), unitCost: optionalMoney, supplierId: z.preprocess(v => v || null, z.uuid().nullable()), minimum: quantity.min(0, 'Enter 0 or more.') });
+/** requestId is made once per form, so sending the same form twice counts once. */
+export const centralChangeSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('OPENING'), requestId: z.uuid(), giftId: z.uuid(), quantity: quantity.min(1, 'Enter at least 1.'), reason: optionalText(500) }),
+  z.object({ kind: z.literal('ADJUST'), requestId: z.uuid(), giftId: z.uuid(), quantity: quantity.min(0, 'Enter 0 or more.'), expected: z.number().int().min(0), reason }),
+  z.object({ kind: z.enum(['DAMAGE', 'WRITE_OFF', 'DISPOSE']), requestId: z.uuid(), giftId: z.uuid(), quantity: quantity.min(1, 'Enter at least 1.'), reason }),
+]);
+
+const purchaseFields = {
+  supplierId: z.uuid('Choose a supplier.'), purchaseDate: date, invoiceNumber: optionalText(80), invoiceDate: optionalDate, reference: optionalText(120), remarks: optionalText(500),
+  items: z.array(z.object({ giftId: z.uuid('Choose a gift.'), quantity: quantity.min(1, 'Enter at least 1.'), unitPrice: money, tax: z.preprocess(v => (v === '' || v == null ? '0' : v), money) })).min(1, 'Add at least one gift.').max(50, 'Use at most 50 gifts in one purchase.'),
+};
+const onceEach = (p: { items: { giftId: string }[] }, ctx: z.RefinementCtx) => p.items.forEach((item, i) => {
+  if (p.items.findIndex(x => x.giftId === item.giftId) !== i) ctx.addIssue({ code: 'custom', path: ['items', i, 'giftId'], message: 'This gift is already in the list.' });
+});
+export const purchaseCreateSchema = z.object({ requestId: z.uuid(), ...purchaseFields }).superRefine(onceEach);
+export const purchaseUpdateSchema = z.object(purchaseFields).superRefine(onceEach);
+/** received is everything that arrived, also what is damaged. */
+export const receiptSchema = z.object({
+  requestId: z.uuid(), receivedOn: date, remarks: optionalText(500),
+  items: z.array(z.object({ itemId: z.uuid(), received: quantity.min(0, 'Enter 0 or more.'), damaged: quantity.min(0, 'Enter 0 or more.').default(0) })).min(1).max(50),
+}).superRefine((r, ctx) => {
+  r.items.forEach((item, i) => { if (item.damaged > item.received) ctx.addIssue({ code: 'custom', path: ['items', i, 'damaged'], message: 'More than what arrived.' }); });
+  if (new Set(r.items.map(i => i.itemId)).size !== r.items.length) ctx.addIssue({ code: 'custom', path: ['items'], message: 'List each gift once.' });
+  if (r.items.every(i => !i.received)) ctx.addIssue({ code: 'custom', path: ['items'], message: 'Enter how many arrived.' });
+});
+export const reasonSchema = z.object({ reason });

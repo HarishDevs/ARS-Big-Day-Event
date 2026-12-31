@@ -1,10 +1,12 @@
 'use client';
-import { ROLES, type Dashboard } from '@bigday/shared-types';
+import { ROLES, type Dashboard, type StockAlerts } from '@bigday/shared-types';
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { Icon, type IconName } from '@/components/icon';
 import { DailyChart } from '@/components/daily-chart';
 import { useQuery } from '@/components/list';
 import { ScopeFilters } from '@/components/scope-filters';
+import { api, messageOf } from '@/lib/api';
 import { useAdmin } from './layout';
 
 function Tile({ label, value, href, alert, icon }: { label: string; value: number; href?: string; alert?: boolean; icon?: IconName }) {
@@ -29,6 +31,23 @@ function WonGifts({ activity: { spins, waiting, given, returned }, to }: { activ
       <dl className="split-key">{parts.map(p => (
         <div key={p.label}><i aria-hidden="true" style={{ background: p.colour }} /><dd>{p.value.toLocaleString('en-IN')}</dd><dt><Link href={p.href}>{p.label}</Link></dt></div>
       ))}</dl>
+    </section>
+  );
+}
+/** What needs somebody's attention in the stock. Works by itself, so that the rest of the page does not wait for it. */
+function Alerts() {
+  const [alerts, setAlerts] = useState<StockAlerts | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    const stop = new AbortController();
+    api<StockAlerts>('/admin/stock-alerts?full=1', { signal: stop.signal }).then(setAlerts, e => { if (!stop.signal.aborted) setError(messageOf(e)); });
+    return () => stop.abort();
+  }, []);
+  if (error) return <p className="error" role="alert">{error}</p>;
+  if (!alerts?.items.length) return null;
+  return (
+    <section className="panel" aria-labelledby="alerts"><h2 id="alerts"><Icon name="alert" />Stock needs attention</h2>
+      <ul className="attention">{alerts.items.map(a => <li key={`${a.kind} ${a.href} ${a.text}`}><Link href={a.href}>{a.name}</Link><span>{a.text}</span></li>)}</ul>
     </section>
   );
 }
@@ -61,6 +80,7 @@ export default function AdminHome() {
               <Tile icon="gift" label="Active gifts" value={d.setup.gifts} href="/admin/gifts?status=ACTIVE" />
             </>}
           </dl>
+          <Alerts />
           {d.activity && <WonGifts activity={d.activity} to={to} />}
           {(d.activity || d.setup) && <div className="columns lead">
             {d.activity && <DailyChart days={d.activity.daily} />}
@@ -107,8 +127,10 @@ export default function AdminHome() {
                   <div><dt>Admin sign-in with Google and Firebase</dt><dd>{d.system.adminSignIn ? 'Set up' : 'Not set up'}</dd></div>
                   <div><dt>Admin codes on WhatsApp</dt><dd>{d.system.whatsapp ? 'On' : 'Off'}</dd></div>
                   <div><dt>Codes by SMS, for customers and admins</dt><dd>{CODES[d.system.customerCodes]}</dd></div>
+                  {(d.system.sms.sent > 0 || d.system.sms.failed > 0) && <div className={d.system.sms.failed ? 'alert' : undefined}><dt>Customer codes in the last 24 hours</dt><dd>{d.system.sms.sent.toLocaleString('en-IN')} sent, {d.system.sms.failed.toLocaleString('en-IN')} failed</dd></div>}
                   <div><dt>Salesforce sending</dt><dd>{d.system.salesforce ? 'On' : 'Off'}</dd></div>
                 </dl>
+                {d.system.hidden && <p className="notice-line bad">All visitors seem to come from one address, so they share the limits against misuse. At a busy hour, customers can read “Too many attempts”. On the hosting page, set <code>TRUST_PROXY_HOPS</code> to {d.system.hidden.proxies}.</p>}
               </section>
             )}
           </div>

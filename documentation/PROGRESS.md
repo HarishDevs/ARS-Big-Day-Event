@@ -201,3 +201,5 @@ Version 0.11.0 added SmartPing, CEOITBox and Google sign-in, tested against stan
 Version 0.19.0 has the WhatsApp message to customers who received a gift (D36), tested against a stand-in; no real message has been sent, because the template is not approved yet.
 
 Version 0.20.0 has the improvements of the [user experience audit](../BIG_DAY_PRODUCT_AUDIT.md): 12 defects fixed, no migration. Not yet pulled on GoDaddy.
+
+Gift stock ([plan](GIFT_STOCK_PLAN.md)) is in version 0.21.0, tested locally only. Not yet pulled on GoDaddy.

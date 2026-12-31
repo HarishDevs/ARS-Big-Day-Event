@@ -27,6 +27,26 @@ Base path: `/api/v1`
 | GET | `/files/:id` | Show an image. Public |
 | GET, POST | `/admin/gifts` | List and add. Needs `gifts.view`, `gifts.manage` |
 | PUT | `/admin/gifts/:id` | Replace. Needs `gifts.manage`. For gifts, campaigns and branding, `translations` that are left out stay as they were |
+| GET | `/admin/central/stock`, `/admin/central/ledger`, `/admin/central/check` | In-house stock per gift, its history, and a check that adds the history up again. This and the next lines need `central.view` to read and `central.manage` to change |
+| POST | `/admin/central/change` | `kind`: `OPENING`, `ADJUST` (a count, with the `expected` number), `DAMAGE`, `WRITE_OFF` or `DISPOSE`; `requestId`, `giftId`, `quantity`, `reason` |
+| PUT | `/admin/central/gifts/:id` | Unit, usual price and supplier, warning level |
+| GET | `/admin/campaigns/:id/stock`, `/admin/central/allocations` | What a campaign has of each gift, with what is in house; what was given |
+| POST | `/admin/central/allocations` | Give gifts to a campaign, all or none: `requestId`, `campaignId`, `dealerId`, `items` (`giftId`, `quantity`), `reason`, `requestIds` (the requests it answers) |
+| GET, POST | `/admin/stock-requests` | Requests for more. Branding sees all; coordinators see those of their dealers, without the in-house number. Asking needs `inventory.manage` |
+| POST | `/admin/stock-requests/:id/decline`, `/admin/stock-requests/:id/withdraw` | Decline with a `reason` (`central.manage`); withdraw (`inventory.manage`) |
+| GET | `/admin/central/overview` | Totals, campaigns and 12 months of gift stock |
+| GET | `/admin/stock-alerts` | What needs attention; `full=1` also adds up both histories. Needs `stock_requests.view`; coordinators get their own dealers only |
+| GET, POST | `/admin/distributions` | Gifts without a spin, 1 to 100 at once, all or none; each item has its own `requestId`. Needs `collections.issue` or `central.view` to read, `collections.issue` or `central.manage` to add |
+| POST | `/admin/distributions/:id/reverse` | Undo with a `reason`. Needs `collections.cancel` or `central.manage` |
+| GET, POST | `/admin/central/returns` | What came back from a campaign: per gift `expected`, `returned`, `damaged`, `missing` |
+| POST | `/admin/central/returns/:id/reverse` | Undo with a `reason` |
+| GET, PUT | `/admin/distributions/:id/file`, `/admin/central/returns/:id/file` | A document or photo, up to 1 MB. Never public |
+| PUT | `/admin/campaigns/:id/stock/closed` | Close the stock (`closed`), or open it again with a `reason` |
+| GET, POST, PUT | `/admin/suppliers`, `/admin/suppliers/:id` | Suppliers |
+| GET, POST, PUT | `/admin/purchases`, `/admin/purchases/:id` | Purchases. After a delivery the goods and prices can no longer change |
+| POST | `/admin/purchases/:id/cancel` | With a `reason`; not while its gifts are in stock |
+| POST | `/admin/purchases/:id/receipts`, `…/receipts/:receiptId/reverse` | A delivery: `requestId`, `receivedOn`, and `received` and `damaged` per item. Reversing it needs a `reason` |
+| GET, PUT | `/admin/purchases/:id/invoice` | The invoice: the body is the file itself, PDF or picture, up to 1 MB. Never public |
 | GET, POST | `/admin/campaigns` | List and add. Needs `campaigns.view`, `campaigns.manage` |
 | GET, PUT | `/admin/campaigns/:id` | Read and replace. Optional `seenVersion`: the `version` that was read; 409 if it changed since |
 | PUT | `/admin/campaigns/:id/status`, `/admin/campaigns/:id/dealers` | Change status; replace the dealer list. Optional `seenIds`: the active dealers that were shown |
@@ -34,7 +54,7 @@ Base path: `/api/v1`
 | GET, PUT | `/admin/branding/default`, `/admin/branding/campaigns/:id` | Branding. Needs `branding.manage` |
 | GET | `/admin/inventory` | Stock (`campaignId`, `dealerId`, `giftId`, `search`, `stock`). Needs `inventory.view` |
 | GET | `/admin/inventory/ledger` | Stock history, also by `type`. Needs `inventory.view` |
-| POST | `/admin/inventory/add`, `/admin/inventory/count` | Add stock; correct it to a count. Needs `inventory.manage` |
+| POST | `/admin/inventory/count` | Correct stock to a count. Needs `inventory.manage`. Stock is no longer added here: it comes from `/admin/central/allocations` |
 | POST | `/admin/inventory/transfers` | Move stock between dealers of a campaign. Needs `inventory.transfer` |
 | GET | `/admin/inventory/check` | Compare totals with the history. Needs `inventory.manage` |
 | GET | `/admin/collections` | Won gifts, with full mobile numbers. Needs `collections.issue` |

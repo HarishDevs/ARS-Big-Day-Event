@@ -1,9 +1,11 @@
 // For tests only: the real API over HTTP with a database of its own.
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { createDatabase, seedRoles } from '@bigday/database';
 import { createTestDatabase } from '@bigday/database/testing';
 import type { RoleCode } from '@bigday/shared-types';
 import { createApp } from './app.js';
+import { CentralStockService } from './central/central-stock.service.js';
 import { loadConfig } from './common/config.js';
 import { CryptoService } from './common/crypto.service.js';
 import type { GiftSender, SmsSender } from './customer-auth/sms.js';
@@ -53,6 +55,12 @@ export async function startTestApi(database: string, sms?: SmsSender, env: NodeJ
     } });
     return `bigday_admin=${token}`;
   }
+  /** Buys gifts and gives them to a campaign, the only way stock gets there. */
+  async function stockUp(cookie: string, { giftId, quantity, ...to }: { campaignId: string; dealerId: string; giftId: string; quantity: number }): Promise<any> {
+    const central = app.get(CentralStockService, { strict: false }), { userId } = await db.adminSession.findUniqueOrThrow({ where: { tokenHash: hashToken(cookie.split('=')[1]!) } });
+    await central.transaction(tx => central.move(tx, { giftId, type: 'ADJUST', available: quantity, key: randomUUID(), reference: 'TEST', actorUserId: userId }));
+    return ok(call('POST', '/admin/central/allocations', cookie, { requestId: randomUUID(), ...to, items: [{ giftId, quantity }] }));
+  }
   const stop = async () => { await app.close(); await db.$disconnect(); };
-  return { app, base, config, crypto, db, call, sessionFor, stop };
+  return { app, base, config, crypto, db, call, sessionFor, stockUp, stop };
 }

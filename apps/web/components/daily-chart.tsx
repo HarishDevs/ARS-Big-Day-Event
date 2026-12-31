@@ -5,7 +5,7 @@ const short = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short',
 const full = new Intl.DateTimeFormat('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 const number = (n: number) => n.toLocaleString('en-IN');
 /** The next round number, always even so that the middle line is a whole number too. */
-function ceiling(max: number): number {
+export function ceiling(max: number): number {
   if (max <= 2) return 2;
   const unit = 10 ** Math.floor(Math.log10(max));
   return [1, 2, 4, 6, 8, 10].map(n => n * unit).find(n => n >= max && n % 2 === 0) ?? 10 * unit;

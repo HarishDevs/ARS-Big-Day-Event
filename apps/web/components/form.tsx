@@ -30,7 +30,8 @@ export function useForm() {
     const result = schema.safeParse(input);
     if (result.success) return result.data;
     const found: Record<string, string> = {};
-    for (const issue of result.error.issues) found[String(issue.path[0])] ??= issue.message;
+    // Also by the full place, such as items.0.quantity, as the API names them.
+    for (const issue of result.error.issues) for (const place of [String(issue.path[0]), issue.path.join('.')]) found[place] ??= issue.message;
     fail(found);
     return null;
   }

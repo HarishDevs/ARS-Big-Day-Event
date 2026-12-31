@@ -15,7 +15,7 @@ const today = dayOf(new Date(), ZONE);
 let n = 0;
 
 before(async () => {
-  t = await startTestApi('bigday_reports_test');
+  t = await startTestApi('bigday_reports_test', undefined, { SMS_PROVIDER: 'file' });
   ({ db } = t);
   [A, B, C] = await Promise.all(['A', 'B', 'C'].map(async c => (await db.dealer.create({ data: { code: `D-${c}`, name: `Dealer ${c}` } })).id)) as [string, string, string];
   boss = await t.sessionFor('SUPER_ADMIN'); central = await t.sessionFor('CENTRAL_COORDINATOR', [A, B]); dealerUser = await t.sessionFor('DEALER_COORDINATOR', [A]); branding = await t.sessionFor('BRANDING_ADMIN');
@@ -26,7 +26,7 @@ before(async () => {
     return c.id;
   };
   [one, two] = [await campaign('ONE', [A, B, C], 'ACTIVE'), await campaign('TWO', [A], 'PAUSED')];
-  for (const [campaignId, dealerId] of [[one, A], [one, C], [two, A]] as [string, string][]) await ok(t.call('POST', '/admin/inventory/add', boss, { requestId: crypto.randomUUID(), campaignId, dealerId, giftId: gift, quantity: 10 }));
+  for (const [campaignId, dealerId] of [[one, A], [one, C], [two, A]] as [string, string][]) await t.stockUp(boss, { campaignId, dealerId, giftId: gift, quantity: 10 });
   // Campaign ONE. A: 4 customers, 3 spins (1 given, 1 cancelled, 1 waiting). C: 2 customers, 1 waiting. B: nobody.
   await visit(one, A, 'Asha', 'ISSUED'); await visit(one, A, 'Bala', 'CANCELLED'); await visit(one, A, '=HYPERLINK("http://x")', 'RESERVED'); await visit(one, A, 'Devi, "D"', null, 1);
   await visit(one, C, 'Hidden from others', 'RESERVED'); await visit(one, C, 'Esha', null, 20);
@@ -82,7 +82,7 @@ test('dashboard: everyone sees only what belongs to them', async () => {
 
 test('dashboard: campaigns that are not ready are named', async () => {
   const c = await db.campaign.create({ data: { code: 'NEW', name: 'New one', status: 'DRAFT', startsAt: new Date(Date.now() + DAY), endsAt: new Date(Date.now() + 2 * DAY), dealers: { create: [{ dealerId: A }] } } });
-  assert.deepEqual((await dashboard(branding)).setup.attention, [{ id: c.id, name: 'New one', problems: ['No terms and conditions.', 'No gifts for Dealer A.'] }]);
+  assert.deepEqual((await dashboard(branding)).setup.attention, [{ id: one, name: 'Campaign ONE', problems: ['No gifts in stock at Dealer B.'] }, { id: c.id, name: 'New one', problems: ['No terms and conditions.', 'No gifts for Dealer A.'] }]);
   await db.campaign.delete({ where: { id: c.id } }).catch(async () => { await db.campaignDealer.deleteMany({ where: { campaignId: c.id } }); await db.campaign.delete({ where: { id: c.id } }); });
 });
 
@@ -111,7 +111,7 @@ test('customers and gifts: status, dates, search, and full numbers', async () =>
 
 test('gift stock and Salesforce', async () => {
   const stock = await report('gifts', `dealerId=${A}&campaignId=${one}`);
-  assert.deepEqual(stock.items[0]!.slice(4), [10, 8, 1, 1, 20]);
+  assert.deepEqual(stock.items[0]!.slice(4), [10, 8, 1, 1, 0, 0, 20]);
   assert.equal((await report('gifts', 'choice=OUT')).total, 1);
   assert.deepEqual([(await report('salesforce')).total, (await report('salesforce', 'choice=WAITING')).total, (await report('salesforce', 'choice=FAILED')).total, (await report('salesforce', `from=${today}`)).total], [7, 7, 0, 5]);
 });
@@ -194,5 +194,5 @@ test('days start at midnight in India, and follow clock changes elsewhere', () =
   assert.equal(startOfDay('2026-12-31', ZONE, 1).toISOString(), '2026-12-31T18:30:00.000Z');
   assert.equal(startOfDay('2026-03-29', 'Europe/London', 1).toISOString(), '2026-03-29T23:00:00.000Z');
   assert.equal(dayOf(new Date('2026-12-24T18:30:00Z'), ZONE), '2026-12-25');
-  assert.equal(Object.keys(REPORTS).length, 6);
+  assert.equal(Object.keys(REPORTS).length, 16);
 });

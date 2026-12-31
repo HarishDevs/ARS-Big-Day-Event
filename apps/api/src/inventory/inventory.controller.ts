@@ -1,5 +1,5 @@
 import { Body, Controller, Get, HttpCode, Post, Query, Req } from '@nestjs/common';
-import { pageSchema, stockAddSchema, stockCountSchema, stockTransferSchema } from '@bigday/validation';
+import { pageSchema, stockCountSchema, stockTransferSchema } from '@bigday/validation';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { Admin, RequirePermission, type AdminAccess } from '../access/access.js';
@@ -8,7 +8,7 @@ import { InventoryService } from './inventory.service.js';
 
 const paging = pageSchema.extend({ campaignId: z.uuid().optional(), dealerId: z.uuid().optional(), giftId: z.uuid().optional() });
 const listSchema = paging.extend({ search: z.string().trim().max(100).default(''), stock: z.enum(['IN', 'OUT']).optional() });
-const ledgerSchema = paging.extend({ type: z.enum(['ALLOCATE', 'RECEIVE', 'ADJUST', 'TRANSFER_IN', 'TRANSFER_OUT', 'RESERVE', 'ISSUE', 'RELEASE']).optional() });
+const ledgerSchema = paging.extend({ type: z.enum(['ALLOCATE', 'RECEIVE', 'ADJUST', 'TRANSFER_IN', 'TRANSFER_OUT', 'RESERVE', 'ISSUE', 'RELEASE', 'GIVE', 'RETURN', 'DAMAGE', 'MISSING']).optional() });
 
 @Controller('admin/inventory')
 export class InventoryController {
@@ -21,8 +21,6 @@ export class InventoryController {
   @RequirePermission('inventory.manage') @Get('check')
   check(@Admin() admin: AdminAccess) { return this.inventory.check(admin); }
 
-  @RequirePermission('inventory.manage') @Post('add') @HttpCode(200)
-  add(@Body(new ZodPipe(stockAddSchema)) body: z.output<typeof stockAddSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.inventory.add(body, admin, req); }
   @RequirePermission('inventory.manage') @Post('count') @HttpCode(200)
   count(@Body(new ZodPipe(stockCountSchema)) body: z.output<typeof stockCountSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.inventory.count(body, admin, req); }
   @RequirePermission('inventory.transfer') @Post('transfers') @HttpCode(200)

@@ -53,9 +53,9 @@ export default function StockPage() {
             <td data-label="Dealer">{r.dealer.name}</td>
             <td data-label="Available">{r.available ? <b>{r.available}</b> : <span className="badge bad">Out of stock</span>}</td>
             <td data-label="Reserved">{r.reserved}</td>
-            <td data-label="Given">{r.issued}</td>
+            <td data-label="Given">{r.issued + r.distributed}</td>
             <td className="actions">
-              {manage && !finished && act('add', 'Add')}
+              {manage && !finished && r.onWheel && act('ask', 'Ask for more')}
               {manage && act('count', 'Count')}
               {permissions.includes('inventory.transfer') && !finished && r.available > 0 && act('transfer', 'Move')}
               <Link className="link" aria-label={`History: ${r.gift.name} at ${r.dealer.name}`} href={`/admin/stock/history?${new URLSearchParams({ campaignId: r.campaign.id, dealerId: r.dealer.id, giftId: r.gift.id })}`}><Icon name="calendar" />History</Link>

@@ -6,7 +6,9 @@ import { DatabaseService } from '../database/database.module.js';
 
 type Tx = Prisma.TransactionClient;
 type Change = { type: InventoryTransactionType; quantity: number };
-interface Why { key: string; actorUserId?: string; reason?: string | null; spinResultId?: string; transferId?: string }
+interface Why { key: string; actorUserId?: string; reason?: string | null; spinResultId?: string; transferId?: string; allocationId?: string; distributionId?: string; returnId?: string }
+/** These may be negative: a count can be lower, and the others can be undone. */
+const SIGNED = new Set<InventoryTransactionType>(['ADJUST', 'GIVE', 'RETURN', 'DAMAGE', 'MISSING']);
 
 const inc = (increment: number) => ({ increment });
 /** What each movement does to the totals. The database refuses any other combination. */
@@ -21,12 +23,18 @@ function effect({ type, quantity: q }: Change): Prisma.DealerGiftInventoryUpdate
     // The unit left "available" when it was reserved, so collection does not touch it.
     case 'ISSUE': return { reserved: inc(-q), issued: inc(q) };
     case 'RELEASE': return { reserved: inc(-q), available: inc(q) };
+    case 'GIVE': return { distributed: inc(q), available: inc(-q) };
+    case 'RETURN': return { returned: inc(q), available: inc(-q) };
+    case 'DAMAGE': return { damaged: inc(q), available: inc(-q) };
+    case 'MISSING': return { missing: inc(q), available: inc(-q) };
   }
 }
 /** The stock that must be there for the movement to be possible. */
 function needs({ type, quantity: q }: Change): Prisma.DealerGiftInventoryWhereInput {
   if (type === 'RESERVE' || type === 'TRANSFER_OUT') return { available: { gte: q } };
   if (type === 'ISSUE' || type === 'RELEASE') return { reserved: { gte: q } };
+  const left = { GIVE: 'distributed', RETURN: 'returned', DAMAGE: 'damaged', MISSING: 'missing' } as const;
+  if (type in left) return q > 0 ? { available: { gte: q } } : { [left[type as keyof typeof left]]: { gte: -q } };
   return type === 'ADJUST' && q < 0 ? { available: { gte: -q } } : {};
 }
 
@@ -96,7 +104,7 @@ export class StockService {
   }
 
   private async apply(tx: Tx, id: string, change: Change): Promise<DealerGiftInventory | null> {
-    if (!Number.isSafeInteger(change.quantity) || change.quantity === 0 || (change.quantity < 0 && change.type !== 'ADJUST')) throw new AppError('VALIDATION_FAILED', 422, 'Enter a whole number.');
+    if (!Number.isSafeInteger(change.quantity) || change.quantity === 0 || (change.quantity < 0 && !SIGNED.has(change.type))) throw new AppError('VALIDATION_FAILED', 422, 'Enter a whole number.');
     // Checks and changes in a single statement, so two requests cannot both take the last unit.
     const { count } = await tx.dealerGiftInventory.updateMany({ where: { id, ...needs(change) }, data: effect(change) });
     return count ? tx.dealerGiftInventory.findUniqueOrThrow({ where: { id } }) : null;

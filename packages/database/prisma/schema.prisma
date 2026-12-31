@@ -33,15 +33,27 @@ model User {
   createdAt        DateTime     @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt        DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
 
-  roles         UserRole[]
-  dealers       DealerUser[]
-  sessions      AdminSession[]
-  codes         AdminCode[]
-  auditLogs     AuditLog[]
-  ledgerEntries InventoryTransaction[]
-  issuances     GiftIssuance[]
-  transfers     InventoryTransfer[]
-  files         FileAsset[]
+  roles               UserRole[]
+  dealers             DealerUser[]
+  sessions            AdminSession[]
+  codes               AdminCode[]
+  auditLogs           AuditLog[]
+  ledgerEntries       InventoryTransaction[]
+  issuances           GiftIssuance[]
+  transfers           InventoryTransfer[]
+  files               FileAsset[]
+  centralMoves        CentralStockTransaction[]
+  purchases           GiftPurchase[]
+  receipts            GiftReceipt[]             @relation("ReceivedBy")
+  reversals           GiftReceipt[]             @relation("ReversedBy")
+  allocations         StockAllocation[]
+  requests            StockRequest[]            @relation("RequestedBy")
+  answers             StockRequest[]            @relation("RequestClosedBy")
+  distributions       GiftDistribution[]        @relation("DistributedBy")
+  distributionsUndone GiftDistribution[]        @relation("DistributionReversedBy")
+  stockReturns        StockReturn[]             @relation("ReturnSavedBy")
+  returnsUndone       StockReturn[]             @relation("ReturnReversedBy")
+  stocksClosed        Campaign[]                @relation("StockClosedBy")
 
   @@index([status])
   @@map("users")
@@ -231,6 +243,10 @@ model Dealer {
   auditLogs        AuditLog[]
   transfersOut     InventoryTransfer[] @relation("TransferFrom")
   transfersIn      InventoryTransfer[] @relation("TransferTo")
+  allocations      StockAllocation[]
+  stockRequests    StockRequest[]
+  distributions    GiftDistribution[]
+  stockReturns     StockReturn[]
 
   @@index([status, name])
   @@map("dealers")
@@ -251,28 +267,36 @@ enum WinningStrategy {
 }
 
 model Campaign {
-  id                  String          @id @default(uuid(7)) @db.Char(36)
-  code                String          @unique @db.VarChar(40)
-  name                String          @db.VarChar(160)
-  description         String?         @db.Text
-  startsAt            DateTime        @map("starts_at") @db.DateTime(3)
-  endsAt              DateTime        @map("ends_at") @db.DateTime(3)
-  status              CampaignStatus  @default(DRAFT)
-  winningStrategy     WinningStrategy @default(UNIFORM_ELIGIBLE) @map("winning_strategy")
+  id                 String          @id @default(uuid(7)) @db.Char(36)
+  code               String          @unique @db.VarChar(40)
+  name               String          @db.VarChar(160)
+  description        String?         @db.Text
+  startsAt           DateTime        @map("starts_at") @db.DateTime(3)
+  endsAt             DateTime        @map("ends_at") @db.DateTime(3)
+  status             CampaignStatus  @default(DRAFT)
+  winningStrategy    WinningStrategy @default(UNIFORM_ELIGIBLE) @map("winning_strategy")
   /// Which registration fields are shown and required. Validated by the API.
-  registrationConfig  Json?           @map("registration_config")
-  reservationDays     Int?            @map("reservation_days") @db.UnsignedInt
-  termsAndConditions  String?         @map("terms_and_conditions") @db.Text
+  registrationConfig Json?           @map("registration_config")
+  reservationDays    Int?            @map("reservation_days") @db.UnsignedInt
+  termsAndConditions String?         @map("terms_and_conditions") @db.Text
   /// The same texts in other languages, by language and field. Validated by the API.
-  translations        Json?
-  createdAt           DateTime        @default(now()) @map("created_at") @db.DateTime(3)
-  updatedAt           DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
+  translations       Json?
+  /// Set when every gift of the campaign is accounted for.
+  stockClosedAt      DateTime?       @map("stock_closed_at") @db.DateTime(3)
+  stockClosedById    String?         @map("stock_closed_by_id") @db.Char(36)
+  createdAt          DateTime        @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt          DateTime        @updatedAt @map("updated_at") @db.DateTime(3)
 
+  stockClosedBy    User?               @relation("StockClosedBy", fields: [stockClosedById], references: [id], onDelete: Restrict)
+  distributions    GiftDistribution[]
+  stockReturns     StockReturn[]
   dealers          CampaignDealer[]
   branding         BrandingSetting?
   otps             OtpVerification[]
   customerSessions CustomerSession[]
   transfers        InventoryTransfer[]
+  allocations      StockAllocation[]
+  stockRequests    StockRequest[]
 
   @@index([status, startsAt, endsAt])
   @@map("campaigns")
@@ -311,15 +335,15 @@ model BoothDevice {
 }
 
 model QrCode {
-  id            String         @id @default(uuid(7)) @db.Char(36)
-  code          String         @unique @db.VarChar(60)
-  campaignId    String         @map("campaign_id") @db.Char(36)
-  dealerId      String         @map("dealer_id") @db.Char(36)
-  boothDeviceId String?        @map("booth_device_id") @db.Char(36)
-  status        RecordStatus   @default(ACTIVE)
-  createdAt     DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+  id             String         @id @default(uuid(7)) @db.Char(36)
+  code           String         @unique @db.VarChar(60)
+  campaignId     String         @map("campaign_id") @db.Char(36)
+  dealerId       String         @map("dealer_id") @db.Char(36)
+  boothDeviceId  String?        @map("booth_device_id") @db.Char(36)
+  status         RecordStatus   @default(ACTIVE)
+  createdAt      DateTime       @default(now()) @map("created_at") @db.DateTime(3)
   campaignDealer CampaignDealer @relation(fields: [campaignId, dealerId], references: [campaignId, dealerId], onDelete: Restrict)
-  boothDevice   BoothDevice?   @relation(fields: [boothDeviceId], references: [id], onDelete: Restrict)
+  boothDevice    BoothDevice?   @relation(fields: [boothDeviceId], references: [id], onDelete: Restrict)
 
   @@index([campaignId, dealerId])
   @@map("qr_codes")
@@ -344,8 +368,15 @@ model GiftMaster {
   image             FileAsset?   @relation("GiftImage", fields: [imageId], references: [id], onDelete: Restrict)
 
   campaignGifts CampaignGift[]
+  centralStock  CentralStock?
+  purchaseItems GiftPurchaseItem[]
+  allocations   StockAllocationItem[]
+  stockRequests StockRequest[]
+  distributions GiftDistribution[]
+  returnItems   StockReturnItem[]
 
   @@index([status, name])
+  @@index([sku])
   @@map("gift_master")
 }
 
@@ -390,6 +421,13 @@ model DealerGiftInventory {
   reserved    Int      @default(0)
   issued      Int      @default(0)
   available   Int      @default(0)
+  /// Given to people without a spin.
+  distributed Int      @default(0)
+  /// Back in house, in good order.
+  returned    Int      @default(0)
+  /// Back in house, but broken.
+  damaged     Int      @default(0)
+  missing     Int      @default(0)
   createdAt   DateTime @default(now()) @map("created_at") @db.DateTime(3)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.DateTime(3)
 
@@ -412,6 +450,11 @@ enum InventoryTransactionType {
   RESERVE
   ISSUE
   RELEASE
+  /// Given without a spin. This and the three below are negative when they are undone.
+  GIVE
+  RETURN
+  DAMAGE
+  MISSING
 }
 
 /// The stock ledger. Rows are added, never changed or removed.
@@ -419,7 +462,7 @@ model InventoryTransaction {
   id             String                   @id @default(uuid(7)) @db.Char(36)
   inventoryId    String                   @map("inventory_id") @db.Char(36)
   type           InventoryTransactionType
-  /// Signed only for ADJUST; otherwise positive.
+  /// Negative only for ADJUST, and to undo GIVE, RETURN, DAMAGE and MISSING.
   quantity       Int
   availableAfter Int                      @map("available_after")
   reservedAfter  Int                      @map("reserved_after")
@@ -428,14 +471,20 @@ model InventoryTransaction {
   idempotencyKey String                   @unique @map("idempotency_key") @db.VarChar(120)
   spinResultId   String?                  @map("spin_result_id") @db.Char(36)
   transferId     String?                  @map("transfer_id") @db.Char(36)
+  allocationId   String?                  @map("allocation_id") @db.Char(36)
+  distributionId String?                  @map("distribution_id") @db.Char(36)
+  returnId       String?                  @map("return_id") @db.Char(36)
   actorUserId    String?                  @map("actor_user_id") @db.Char(36)
   reason         String?                  @db.VarChar(500)
   createdAt      DateTime                 @default(now()) @map("created_at") @db.DateTime(3)
 
-  inventory  DealerGiftInventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
-  spinResult SpinResult?         @relation(fields: [spinResultId], references: [id], onDelete: Restrict)
-  transfer   InventoryTransfer?  @relation(fields: [transferId], references: [id], onDelete: Restrict)
-  actor      User?               @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  inventory    DealerGiftInventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
+  spinResult   SpinResult?         @relation(fields: [spinResultId], references: [id], onDelete: Restrict)
+  transfer     InventoryTransfer?  @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  allocation   StockAllocation?    @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+  distribution GiftDistribution?   @relation(fields: [distributionId], references: [id], onDelete: Restrict)
+  stockReturn  StockReturn?        @relation(fields: [returnId], references: [id], onDelete: Restrict)
+  actor        User?               @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
 
   @@index([inventoryId, createdAt])
   @@index([type, createdAt])
@@ -537,13 +586,13 @@ model CustomerLead {
 }
 
 model SpinResult {
-  id              String   @id @default(uuid(7)) @db.Char(36)
-  participationId String   @unique @map("participation_id") @db.Char(36)
-  inventoryId     String   @map("inventory_id") @db.Char(36)
+  id              String          @id @default(uuid(7)) @db.Char(36)
+  participationId String          @unique @map("participation_id") @db.Char(36)
+  inventoryId     String          @map("inventory_id") @db.Char(36)
   /// What the customer was shown, in case the gift is renamed later.
-  giftName        String   @map("gift_name") @db.VarChar(120)
+  giftName        String          @map("gift_name") @db.VarChar(120)
   strategy        WinningStrategy
-  createdAt       DateTime @default(now()) @map("created_at") @db.DateTime(3)
+  createdAt       DateTime        @default(now()) @map("created_at") @db.DateTime(3)
 
   participation Participation          @relation(fields: [participationId], references: [id], onDelete: Restrict)
   inventory     DealerGiftInventory    @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
@@ -674,6 +723,7 @@ model SmsDeliveryLog {
 
   @@index([otpVerificationId])
   @@index([providerMessageId])
+  @@index([createdAt])
   @@map("sms_delivery_logs")
 }
 
@@ -777,4 +827,372 @@ model AuditLog {
   @@index([dealerId, createdAt])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+// ---------- Central gift stock ----------
+// Gifts that belong to no campaign yet. What a campaign has is in dealer_gift_inventory.
+
+model GiftSupplier {
+  id             String       @id @default(uuid(7)) @db.Char(36)
+  name           String       @unique @db.VarChar(160)
+  contactPerson  String?      @map("contact_person") @db.VarChar(120)
+  phoneEncrypted String?      @map("phone_encrypted") @db.VarChar(255)
+  email          String?      @db.VarChar(190)
+  address        String?      @db.VarChar(500)
+  status         RecordStatus @default(ACTIVE)
+  createdAt      DateTime     @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt      DateTime     @updatedAt @map("updated_at") @db.DateTime(3)
+
+  purchases GiftPurchase[]
+  preferred CentralStock[]
+
+  @@map("gift_suppliers")
+}
+
+/// One row per gift, made when it is first needed. Only CentralStockService changes the two totals.
+model CentralStock {
+  giftId     String   @id @map("gift_id") @db.Char(36)
+  available  Int      @default(0)
+  /// In the store, but not fit to be given.
+  damaged    Int      @default(0)
+  unit       String   @default("Nos") @db.VarChar(20)
+  unitCost   Decimal? @map("unit_cost") @db.Decimal(12, 2)
+  supplierId String?  @map("supplier_id") @db.Char(36)
+  /// At this number or below, the gift is shown as low. 0 switches it off.
+  minimum    Int      @default(0) @db.UnsignedInt
+  updatedAt  DateTime @updatedAt @map("updated_at") @db.DateTime(3)
+
+  gift         GiftMaster                @relation(fields: [giftId], references: [id], onDelete: Restrict)
+  supplier     GiftSupplier?             @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  transactions CentralStockTransaction[]
+
+  @@index([available])
+  @@map("central_stock")
+}
+
+enum CentralStockMovement {
+  OPENING
+  RECEIVE
+  RECEIVE_REVERSAL
+  ADJUST
+  DAMAGE
+  WRITE_OFF
+  DISPOSE
+  /// Given to a campaign.
+  ALLOCATE
+  /// Back from a campaign. Negative when undone.
+  RETURN
+}
+
+enum AllocationKind {
+  FIRST
+  ADDITIONAL
+}
+
+/// Gifts that went from in-house stock to a campaign. Its ID is the request ID, so it cannot be saved twice.
+model StockAllocation {
+  id          String         @id @db.Char(36)
+  reference   String         @unique @db.VarChar(40)
+  campaignId  String         @map("campaign_id") @db.Char(36)
+  dealerId    String         @map("dealer_id") @db.Char(36)
+  kind        AllocationKind
+  reason      String?        @db.VarChar(500)
+  actorUserId String?        @map("actor_user_id") @db.Char(36)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+
+  campaign     Campaign               @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  dealer       Dealer                 @relation(fields: [dealerId], references: [id], onDelete: Restrict)
+  actor        User?                  @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  items        StockAllocationItem[]
+  transactions InventoryTransaction[]
+  requests     StockRequest[]
+
+  @@index([campaignId, createdAt])
+  @@index([createdAt])
+  @@map("stock_allocations")
+}
+
+model StockAllocationItem {
+  allocationId String @map("allocation_id") @db.Char(36)
+  giftId       String @map("gift_id") @db.Char(36)
+  quantity     Int
+
+  allocation StockAllocation @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+  gift       GiftMaster      @relation(fields: [giftId], references: [id], onDelete: Restrict)
+
+  @@id([allocationId, giftId])
+  @@map("stock_allocation_items")
+}
+
+enum StockRequestStatus {
+  OPEN
+  GIVEN
+  DECLINED
+  WITHDRAWN
+}
+
+enum RecipientType {
+  CUSTOMER
+  EMPLOYEE
+  DEALER
+  GUEST
+  OTHER
+}
+
+/// A gift given without a spin. Its ID is the request ID. Never changed; undoing it is noted here and in the ledger.
+model GiftDistribution {
+  id                 String        @id @db.Char(36)
+  reference          String        @unique @db.VarChar(40)
+  campaignId         String        @map("campaign_id") @db.Char(36)
+  dealerId           String        @map("dealer_id") @db.Char(36)
+  giftId             String        @map("gift_id") @db.Char(36)
+  quantity           Int
+  givenOn            DateTime      @map("given_on") @db.Date
+  recipientName      String        @map("recipient_name") @db.VarChar(120)
+  recipientType      RecipientType @map("recipient_type")
+  recipientReference String?       @map("recipient_reference") @db.VarChar(80)
+  mobileLookupHash   String?       @map("mobile_lookup_hash") @db.Char(64)
+  mobileEncrypted    String?       @map("mobile_encrypted") @db.VarChar(255)
+  mobileLast4        String?       @map("mobile_last4") @db.Char(4)
+  remarks            String?       @db.VarChar(500)
+  actorUserId        String?       @map("actor_user_id") @db.Char(36)
+  createdAt          DateTime      @default(now()) @map("created_at") @db.DateTime(3)
+  reversedAt         DateTime?     @map("reversed_at") @db.DateTime(3)
+  reversedById       String?       @map("reversed_by_id") @db.Char(36)
+  reverseReason      String?       @map("reverse_reason") @db.VarChar(500)
+
+  campaign     Campaign               @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  dealer       Dealer                 @relation(fields: [dealerId], references: [id], onDelete: Restrict)
+  gift         GiftMaster             @relation(fields: [giftId], references: [id], onDelete: Restrict)
+  actor        User?                  @relation("DistributedBy", fields: [actorUserId], references: [id], onDelete: Restrict)
+  reversedBy   User?                  @relation("DistributionReversedBy", fields: [reversedById], references: [id], onDelete: Restrict)
+  transactions InventoryTransaction[]
+  attachment   StockAttachment?
+
+  @@index([campaignId, givenOn])
+  @@index([dealerId, givenOn])
+  @@index([givenOn])
+  @@index([mobileLookupHash])
+  @@map("gift_distributions")
+}
+
+/// Gifts that came back from a campaign, with what was broken or missing. Its ID is the request ID.
+model StockReturn {
+  id            String    @id @db.Char(36)
+  reference     String    @unique @db.VarChar(40)
+  campaignId    String    @map("campaign_id") @db.Char(36)
+  dealerId      String    @map("dealer_id") @db.Char(36)
+  returnedOn    DateTime  @map("returned_on") @db.Date
+  /// Who brought them, as typed.
+  returnedBy    String?   @map("returned_by") @db.VarChar(120)
+  remarks       String?   @db.VarChar(500)
+  actorUserId   String?   @map("actor_user_id") @db.Char(36)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  reversedAt    DateTime? @map("reversed_at") @db.DateTime(3)
+  reversedById  String?   @map("reversed_by_id") @db.Char(36)
+  reverseReason String?   @map("reverse_reason") @db.VarChar(500)
+
+  campaign     Campaign               @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  dealer       Dealer                 @relation(fields: [dealerId], references: [id], onDelete: Restrict)
+  actor        User?                  @relation("ReturnSavedBy", fields: [actorUserId], references: [id], onDelete: Restrict)
+  reversedBy   User?                  @relation("ReturnReversedBy", fields: [reversedById], references: [id], onDelete: Restrict)
+  items        StockReturnItem[]
+  transactions InventoryTransaction[]
+  attachment   StockAttachment?
+
+  @@index([campaignId, createdAt])
+  @@index([createdAt])
+  @@map("stock_returns")
+}
+
+model StockReturnItem {
+  returnId String @map("return_id") @db.Char(36)
+  giftId   String @map("gift_id") @db.Char(36)
+  /// What should have been there.
+  expected Int
+  returned Int
+  damaged  Int
+  missing  Int
+
+  stockReturn StockReturn @relation(fields: [returnId], references: [id], onDelete: Restrict)
+  gift        GiftMaster  @relation(fields: [giftId], references: [id], onDelete: Restrict)
+
+  @@id([returnId, giftId])
+  @@map("stock_return_items")
+}
+
+/// A photo or PDF that goes with one of the two above. Never public.
+model StockAttachment {
+  id             String   @id @default(uuid(7)) @db.Char(36)
+  distributionId String?  @unique @map("distribution_id") @db.Char(36)
+  returnId       String?  @unique @map("return_id") @db.Char(36)
+  mimeType       String   @map("mime_type") @db.VarChar(60)
+  bytes          Bytes    @db.MediumBlob
+  createdAt      DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  distribution GiftDistribution? @relation(fields: [distributionId], references: [id], onDelete: Restrict)
+  stockReturn  StockReturn?      @relation(fields: [returnId], references: [id], onDelete: Restrict)
+
+  @@map("stock_attachments")
+}
+
+/// A coordinator asks for more of a gift. Its ID is the request ID.
+model StockRequest {
+  id            String             @id @db.Char(36)
+  reference     String             @unique @db.VarChar(40)
+  campaignId    String             @map("campaign_id") @db.Char(36)
+  dealerId      String             @map("dealer_id") @db.Char(36)
+  giftId        String             @map("gift_id") @db.Char(36)
+  quantity      Int
+  note          String?            @db.VarChar(500)
+  status        StockRequestStatus @default(OPEN)
+  requestedById String?            @map("requested_by_id") @db.Char(36)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  closedById    String?            @map("closed_by_id") @db.Char(36)
+  closedAt      DateTime?          @map("closed_at") @db.DateTime(3)
+  answer        String?            @db.VarChar(500)
+  allocationId  String?            @map("allocation_id") @db.Char(36)
+
+  campaign    Campaign         @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  dealer      Dealer           @relation(fields: [dealerId], references: [id], onDelete: Restrict)
+  gift        GiftMaster       @relation(fields: [giftId], references: [id], onDelete: Restrict)
+  requestedBy User?            @relation("RequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  closedBy    User?            @relation("RequestClosedBy", fields: [closedById], references: [id], onDelete: Restrict)
+  allocation  StockAllocation? @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([campaignId, dealerId, giftId, status])
+  @@map("stock_requests")
+}
+
+/// The ledger. Rows are only added. The totals of central_stock are the sums of the two changes.
+model CentralStockTransaction {
+  id              String               @id @default(uuid(7)) @db.Char(36)
+  giftId          String               @map("gift_id") @db.Char(36)
+  type            CentralStockMovement
+  availableChange Int                  @map("available_change")
+  damagedChange   Int                  @default(0) @map("damaged_change")
+  availableAfter  Int                  @map("available_after")
+  damagedAfter    Int                  @map("damaged_after")
+  reference       String               @db.VarChar(40)
+  /// Stops the same event being applied twice.
+  idempotencyKey  String               @unique @map("idempotency_key") @db.VarChar(120)
+  receiptId       String?              @map("receipt_id") @db.Char(36)
+  /// Text, so that the line still says where the gifts went after the campaign was deleted.
+  campaignName    String?              @map("campaign_name") @db.VarChar(160)
+  actorUserId     String?              @map("actor_user_id") @db.Char(36)
+  reason          String?              @db.VarChar(500)
+  createdAt       DateTime             @default(now()) @map("created_at") @db.DateTime(3)
+
+  stock   CentralStock @relation(fields: [giftId], references: [giftId], onDelete: Restrict)
+  receipt GiftReceipt? @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  actor   User?        @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+
+  @@index([giftId, createdAt])
+  @@index([type, createdAt])
+  @@index([createdAt])
+  @@index([reference])
+  @@map("central_stock_transactions")
+}
+
+enum GiftPurchaseStatus {
+  ORDERED
+  PARTLY_RECEIVED
+  RECEIVED
+  CANCELLED
+}
+
+model GiftPurchase {
+  id            String             @id @default(uuid(7)) @db.Char(36)
+  number        String             @unique @db.VarChar(40)
+  supplierId    String             @map("supplier_id") @db.Char(36)
+  purchaseDate  DateTime           @map("purchase_date") @db.Date
+  invoiceNumber String?            @map("invoice_number") @db.VarChar(80)
+  invoiceDate   DateTime?          @map("invoice_date") @db.Date
+  reference     String?            @db.VarChar(120)
+  remarks       String?            @db.VarChar(500)
+  status        GiftPurchaseStatus @default(ORDERED)
+  total         Decimal            @db.Decimal(18, 2)
+  cancelReason  String?            @map("cancel_reason") @db.VarChar(500)
+  createdById   String?            @map("created_by_id") @db.Char(36)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  updatedAt     DateTime           @updatedAt @map("updated_at") @db.DateTime(3)
+
+  supplier  GiftSupplier       @relation(fields: [supplierId], references: [id], onDelete: Restrict)
+  createdBy User?              @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  items     GiftPurchaseItem[]
+  receipts  GiftReceipt[]
+  invoice   GiftInvoice?
+
+  @@index([supplierId, invoiceNumber])
+  @@index([status, purchaseDate])
+  @@index([purchaseDate])
+  @@map("gift_purchases")
+}
+
+model GiftPurchaseItem {
+  id         String  @id @default(uuid(7)) @db.Char(36)
+  purchaseId String  @map("purchase_id") @db.Char(36)
+  giftId     String  @map("gift_id") @db.Char(36)
+  quantity   Int     @db.UnsignedInt
+  unitPrice  Decimal @map("unit_price") @db.Decimal(12, 2)
+  tax        Decimal @default(0) @db.Decimal(12, 2)
+  total      Decimal @db.Decimal(18, 2)
+
+  purchase GiftPurchase      @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  gift     GiftMaster        @relation(fields: [giftId], references: [id], onDelete: Restrict)
+  receipts GiftReceiptItem[]
+
+  @@unique([purchaseId, giftId])
+  @@map("gift_purchase_items")
+}
+
+/// The scan or photo of an invoice. Never public, unlike file_assets.
+model GiftInvoice {
+  purchaseId String   @id @map("purchase_id") @db.Char(36)
+  mimeType   String   @map("mime_type") @db.VarChar(60)
+  bytes      Bytes    @db.MediumBlob
+  createdAt  DateTime @default(now()) @map("created_at") @db.DateTime(3)
+
+  purchase GiftPurchase @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+
+  @@map("gift_invoices")
+}
+
+/// One delivery of a purchase. It is reversed, never changed or deleted.
+model GiftReceipt {
+  id            String    @id @db.Char(36)
+  purchaseId    String    @map("purchase_id") @db.Char(36)
+  reference     String    @unique @db.VarChar(40)
+  receivedOn    DateTime  @map("received_on") @db.Date
+  remarks       String?   @db.VarChar(500)
+  receivedById  String?   @map("received_by_id") @db.Char(36)
+  createdAt     DateTime  @default(now()) @map("created_at") @db.DateTime(3)
+  reversedAt    DateTime? @map("reversed_at") @db.DateTime(3)
+  reversedById  String?   @map("reversed_by_id") @db.Char(36)
+  reverseReason String?   @map("reverse_reason") @db.VarChar(500)
+
+  purchase     GiftPurchase              @relation(fields: [purchaseId], references: [id], onDelete: Restrict)
+  receivedBy   User?                     @relation("ReceivedBy", fields: [receivedById], references: [id], onDelete: Restrict)
+  reversedBy   User?                     @relation("ReversedBy", fields: [reversedById], references: [id], onDelete: Restrict)
+  items        GiftReceiptItem[]
+  transactions CentralStockTransaction[]
+
+  @@index([purchaseId, createdAt])
+  @@map("gift_receipts")
+}
+
+/// received includes damaged. Only the rest is added to the available stock.
+model GiftReceiptItem {
+  receiptId      String @map("receipt_id") @db.Char(36)
+  purchaseItemId String @map("purchase_item_id") @db.Char(36)
+  received       Int    @db.UnsignedInt
+  damaged        Int    @default(0) @db.UnsignedInt
+
+  receipt      GiftReceipt      @relation(fields: [receiptId], references: [id], onDelete: Restrict)
+  purchaseItem GiftPurchaseItem @relation(fields: [purchaseItemId], references: [id], onDelete: Restrict)
+
+  @@id([receiptId, purchaseItemId])
+  @@index([purchaseItemId])
+  @@map("gift_receipt_items")
 }
