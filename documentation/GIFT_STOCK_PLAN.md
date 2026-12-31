@@ -31,7 +31,7 @@ Written 2026-12-30 from [GIFT_STOCK_SPEC.md](BRD/GIFT_STOCK_SPEC.md) and the cod
 What follows from these:
 
 - A campaign gets exactly one dealer. Copying a wheel to other dealers and moving stock between dealers of a campaign lose their purpose: gifts go back to in-house stock and out again. Campaigns that already have several dealers must keep working until they end.
-- D5 counts entries per campaign, so one person could play at several dealers. Open question Q19.
+- D5 counts entries per campaign, so one person can play at several dealers. The user wants it that way (D42).
 - When a campaign is deleted, in-house stock must still add up. Its lines in the central ledger therefore stay, with the campaign's name as text, and what was not returned stays out. When a gift is deleted, its central stock and ledger go with it.
 - Without approvals, a reason is still required for corrections, damage and shortages, and the audit log records who entered them.
 

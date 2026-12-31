@@ -3,7 +3,7 @@
 What the project is, where it stands, and what is still open.
 Decisions go in [DECISIONS.md](DECISIONS.md). Stack, environment and API go in [TECHNICAL.md](TECHNICAL.md).
 
-Last updated: 2026-12-30
+Last updated: 2026-12-31
 
 ## Project
 
@@ -27,7 +27,9 @@ Last updated: 2026-12-30
 - Since 0.17.0 the site has the design of D34. Existing gifts keep their old picture until someone chooses a new one.
 - Since 0.18.0 the customer pages and posters work in five languages (D35). The translations are Claude's; nobody who speaks the languages has checked them (Q16).
 - Version 0.19.0 adds the WhatsApp message to customers who received a gift (D36). Tested against a stand-in only; off until its template is approved (Q17). Not yet on GoDaddy.
-- Central gift stock (D37 to D41): step 1 of 5 is built on the branch `gift-stock`, tested locally: suppliers, purchases, deliveries, in-house stock and its history. Campaigns do not take from it yet; that is step 2, which needs Q19. The branch also holds the improvements of the user experience audit, which wait for the user's yes. Neither is in `main` or on the live site.
+- Audit of missing features on 2026-12-30, from the code only: 9 gaps to close before a real campaign, 18 useful ones, 8 bugs. See the [report](documentation/TESTING/reports/FEATURE_COMPLETENESS.md), which also lists questions for the user (Q18).
+- Central gift stock (D37 to D41): step 1 of 5 is built on the branch `gift-stock`, tested locally: suppliers, purchases, deliveries, in-house stock and its history. Campaigns do not take from it yet; that is step 2. Not in `main` or on the live site.
+- The improvements of the user experience audit are in `main` since 2026-12-31, not published and without a version number.
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -51,7 +53,7 @@ Last updated: 2026-12-30
 | Q13 | Does GoDaddy back up the managed MySQL database, and how is it restored? If not, the app needs a backup of its own ([details](documentation/DEPLOYMENT/BACKUP.md)). | Going live |
 | Q14 | Test data on the live site can now be deleted by a Super Admin (D32), so a new database is not needed for that. Has it been deleted? The audit log keeps its lines. | Going live |
 | Q17 | For the WhatsApp message (D36): the approved template ([text and steps](documentation/DEPLOYMENT/WHATSAPP.md)), the link of the group or community, and which address is the ARS website? `www.arssteels.net` answers, but with a "Coming Soon" page. | Switching the message on |
-| Q19 | With one campaign per dealer (D39), the rule of one entry per mobile number per campaign (D5) no longer stops a person from playing at several dealers. Should it, for example across campaigns that run at the same time? | Gift stock, step 2 |
+| Q18 | Which gaps of the feature audit to build, and its questions: how many dealers, gifts and users; CSV or Excel; whether a gift set to inactive should leave running wheels (today it can still be won, B2) | Setting up many dealers |
 | Q7 | Campaign dates, dealers, gifts, quantities, terms | Phase 5 content |
 
 ## Log
@@ -106,7 +108,10 @@ Last updated: 2026-12-30
 - 2026-12-26: The user asked for the design again, with self-made icons, pictures and browser icons, and supplied pictures of the five customer screens (D34). Rebuilt customer pages, sign-in, admin site and posters, version 0.17.0. Found and fixed on the way: a wrong code was reported twice on the page.
 - 2026-12-27: The user asked for five languages (D35). Built them, version 0.18.0, with a migration that adds one optional column to three tables. Found on the way: the Tamil font file was the bold one, so all Tamil text was too heavy; it now serves headings only. Browser tests sometimes hang on this computer: all local connections stop for about 10 seconds after a browser starts, also those of an unrelated program.
 - 2026-12-27: The user published 0.18.0. The live files are those of the release, the smoke test passes, and the "page not found" screen shows in Tamil, Malayalam, Kannada and Telugu. A real campaign page in these languages has not been checked there.
-- 2026-12-30: The user asked for a WhatsApp confirmation with thanks when a gift is received, with buttons for the group or community and the website (D36). Built it, version 0.19.0, with a migration that adds one table.
+- 2026-12-30: The user asked for a WhatsApp confirmation with thanks when a gift is received, with buttons for the group or community and the website (D36). Built it, version 0.19.0, with a migration that adds one table. All 203 tests and 125 browser runs pass, the 8 in Firefox in a container.
+- 2026-12-30: The user asked for two audits: missing features, and the whole experience with safe improvements. The first is done, as a report only.
 - 2026-12-30: The user asked for an audit of the whole user experience, with the safe improvements built. See [BIG_DAY_PRODUCT_AUDIT.md](BIG_DAY_PRODUCT_AUDIT.md). Fixed 12 defects, among them: "Start now" was refused on scheduled campaigns, two people could overwrite each other's campaign, and long texts in five languages could not be saved. Lists keep their filters, unsaved work is not lost without a question, and a campaign shows what it still needs. No migration, no version number yet, not published. Questions for the owner are in section 11 of that document.
 - 2026-12-30: The user asked for central gift stock with a ledger. Saved the specification, wrote the [plan](documentation/GIFT_STOCK_PLAN.md) and asked four questions (D37 to D41). Nothing built yet.
 - 2026-12-30: Built step 1 of central gift stock, with a migration that adds eight tables. Found while testing: many people changing one gift at the same moment sometimes got an error, though the stock stayed right; fixed by locking in another order.
+- 2026-12-31: The user agreed to merge the improvements of that audit into `main`. Not published: no version number yet.
+- 2026-12-31: The user decided that a person may play at several dealers (D42), which answers Q19.

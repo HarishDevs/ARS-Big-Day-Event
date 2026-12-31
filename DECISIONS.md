@@ -48,6 +48,7 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D39 | 2026-12-30 | One campaign is for one dealer. Stock allocated to a campaign is therefore at that dealer. |
 | D40 | 2026-12-30 | No approvals in gift stock: entries count at once. The four roles stay; the specification's Branding User, Inventory Manager and Management are not added. |
 | D41 | 2026-12-30 | D32 also covers gift stock: Super Admins can delete campaigns, dealers and gifts with their stock history. Replaces the specification's rule that posted movements can never be deleted. |
+| D42 | 2026-12-31 | A person may play once at each dealer, also when the campaigns run at the same time. D5 stays: one entry per mobile number per campaign, and each campaign has one dealer (D39). |
 
 ## Defaults awaiting confirmation
 
