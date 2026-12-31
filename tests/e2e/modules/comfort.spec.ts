@@ -137,10 +137,6 @@ test('stock: the form shows what the number leads to', async ({ page, as }) => {
   const list = new AdminList(page, `/admin/stock?campaignId=${campaign.id}`);
   await list.open();
   await expect(list.rows).toHaveCount(1);
-  await list.rows.getByRole('button', { name: /^Add/ }).click();
-  await list.dialog.getByLabel('How many arrived?').fill('5');
-  await expect(list.dialog.getByText('13 will be available.')).toBeVisible();
-  await page.keyboard.press('Escape');
   await list.rows.getByRole('button', { name: /^Count/ }).click();
   await list.dialog.getByLabel('How many are at the dealer now?').fill('6');
   await expect(list.dialog.getByText('That is 2 fewer than our records say.')).toBeVisible();

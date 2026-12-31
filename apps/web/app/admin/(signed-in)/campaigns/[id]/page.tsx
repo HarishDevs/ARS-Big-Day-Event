@@ -12,6 +12,7 @@ import { showDate } from '@/lib/dates';
 import { useAdmin } from '../../layout';
 import { CampaignForm } from '../campaign-form';
 import { CampaignBadge } from '../status';
+import { StockPanel } from './stock-panel';
 import { WheelEditor } from './wheel-editor';
 
 const ACTIONS: Record<CampaignStatus, { label: string; explain: string }> = {
@@ -60,10 +61,11 @@ export default function CampaignPage() {
         </div>
       </div>
       <Toast message={notice} onDone={clear} />
-      {manage && (campaign.status === 'DRAFT' || campaign.status === 'SCHEDULED') && <Ready campaign={campaign} stock={permissions.includes('inventory.view')} />}
+      {manage && (campaign.status === 'DRAFT' || campaign.status === 'SCHEDULED') && <Ready campaign={campaign} />}
       {manage && <CampaignForm campaign={campaign} disabled={!editable} onSaved={saved('Details saved.')} />}
-      {editable && <DealersPanel key={campaign.dealers.map(d => d.id + d.status).join()} campaign={campaign} onSaved={saved('Dealers saved.')} onReload={reload} />}
+      {editable && <DealersPanel key={campaign.dealers.map(d => d.id + d.status).join()} campaign={campaign} onSaved={saved('Dealer saved.')} onReload={reload} />}
       <WheelEditor campaign={campaign} editable={editable} onSaved={() => { void api<CampaignDetail>(`/admin/campaigns/${id}`).then(saved('Gifts saved.'), e => setError(messageOf(e))); }} />
+      {permissions.includes('central.view') && <StockPanel campaign={campaign} manage={editable && permissions.includes('central.manage')} onSaved={message => { void api<CampaignDetail>(`/admin/campaigns/${id}`).then(saved(message), e => setError(messageOf(e))); }} />}
       {next && <StatusDialog campaign={campaign} status={next} label={label(next)} onClose={() => setNext(null)} onSaved={c => { setNext(null); saved('Status changed.')(c); }} />}
       {deleting && <DeleteDialog kind="campaigns" id={id} onClose={() => setDeleting(false)} onDeleted={() => router.replace('/admin/campaigns')} />}
     </>
@@ -75,14 +77,14 @@ const without = (campaign: CampaignDetail) => campaign.dealers.filter(d => d.sta
 const some = (names: string[]) => (names.length > 5 ? `${names.slice(0, 4).join(', ')} and ${names.length - 4} more` : names.join(', '));
 
 /** What is left to do before customers can take part. */
-function Ready({ campaign, stock }: { campaign: CampaignDetail; stock: boolean }) {
+function Ready({ campaign }: { campaign: CampaignDetail }) {
   const dealers = campaign.dealers.filter(d => d.status === 'ACTIVE');
   const bare = dealers.filter(d => !d.giftCount).map(d => d.name), empty = without(campaign);
   const steps = [
     { done: !!campaign.termsAndConditions?.trim(), label: 'Terms and conditions', missing: 'Write them under Details.', to: '#details' },
-    { done: dealers.length > 0, label: 'Dealers', missing: 'Choose who takes part.', to: '#dealers' },
-    { done: dealers.length > 0 && !bare.length, label: 'Gifts on the wheel', missing: bare.length ? `None yet for ${some(bare)}.` : 'Choose dealers first.', to: '#wheel' },
-    { done: dealers.length > 0 && !empty.length, label: 'Stock at the dealers', missing: `${empty.length ? `None yet at ${some(empty)}. ` : ''}Coordinators add it on the Stock page.`, to: stock ? `/admin/stock?campaignId=${campaign.id}` : '' },
+    { done: dealers.length > 0, label: 'Dealer', missing: 'Choose who takes part.', to: '#dealers' },
+    { done: dealers.length > 0 && !bare.length, label: 'Gifts on the wheel', missing: bare.length ? `None yet for ${some(bare)}.` : 'Choose a dealer first.', to: '#wheel' },
+    { done: dealers.length > 0 && !empty.length, label: 'Gift stock', missing: `${empty.length ? `None yet at ${some(empty)}. ` : ''}Give gifts from in-house stock.`, to: '#stock' },
   ];
   const left = steps.filter(s => !s.done).length;
   return (
@@ -104,28 +106,31 @@ function StatusDialog({ campaign, status, label, onClose, onSaved }: { campaign:
       {early && <p>{campaign.status === 'DRAFT'
         ? `It is planned to start on ${showDate(campaign.startsAt)}, and a draft cannot start before that. Choose Schedule, or schedule it first and then choose Start now.`
         : `It was planned for ${showDate(campaign.startsAt)}. The start changes to this moment.`}</p>}
-      {empty.length > 0 && <p className="notice-line bad">No gifts in stock at {some(empty)}. Customers there cannot take part until stock is added.</p>}
+      {empty.length > 0 && <p className="notice-line bad">No gifts in stock at {some(empty)}. Customers there cannot take part until gifts are given to the campaign.</p>}
     </Dialog>
   );
 }
 
+/** One dealer per campaign. Campaigns from before that rule can keep or lose dealers, but not get others. */
 function DealersPanel({ campaign, onSaved, onReload }: { campaign: CampaignDetail; onSaved: (c: CampaignDetail) => void; onReload: () => void }) {
   const form = useForm();
   const now = campaign.dealers.filter(d => d.status === 'ACTIVE').map(({ id, code, name }) => ({ id, code, name }));
+  const single = now.length < 2;
   const [chosen, setChosen] = useState(now);
   const removed = now.filter(d => !chosen.some(c => c.id === d.id)).map(d => d.name);
   useUnsaved(removed.length > 0 || chosen.length !== now.length);
   return (
-    <form className="panel" id="dealers" aria-label="Dealers" onSubmit={e => {
+    <form className="panel" id="dealers" aria-label={single ? 'Dealer' : 'Dealers'} onSubmit={e => {
       e.preventDefault();
       void form.run(async () => onSaved(await api<CampaignDetail>(`/admin/campaigns/${campaign.id}/dealers`, { method: 'PUT', body: { dealerIds: chosen.map(d => d.id), seenIds: now.map(d => d.id) } })));
     }}>
-      <h2>Dealers</h2>
-      <DealerPicker legend={`Taking part (${chosen.length})`} activeOnly chosen={chosen} onChange={setChosen} />
+      <h2>{single ? 'Dealer' : 'Dealers'}</h2>
+      {!single && <p>New campaigns have one dealer. This one is from before and can keep its dealers, but gets no others.</p>}
+      <DealerPicker legend={single ? 'Who takes part' : `Taking part (${chosen.length})`} single={single} activeOnly chosen={chosen} onChange={setChosen} error={form.errors.dealerIds} />
       {removed.length > 0 && <p className="notice-line">When you save, the QR codes of {some(removed)} stop working for this campaign.</p>}
       <p className="error" role="alert">{form.failure}</p>
-      {form.errors.seenIds && <div><button type="button" className="button quiet" onClick={onReload}>Show the current dealers</button></div>}
-      <div className="dialog-actions"><button className="button" disabled={form.busy}>{form.busy ? 'Saving…' : 'Save dealers'}</button></div>
+      {form.errors.seenIds && <div><button type="button" className="button quiet" onClick={onReload}>Show who takes part now</button></div>}
+      <div className="dialog-actions"><button className="button" disabled={form.busy}>{form.busy ? 'Saving…' : single ? 'Save dealer' : 'Save dealers'}</button></div>
     </form>
   );
 }

@@ -25,6 +25,8 @@ const newGift = () => { const c = code('GIFT'); return ok(call('POST', '/admin/g
 const newCampaign = (extra: object = {}) => { const c = code('CAMP'); return ok(call('POST', '/admin/campaigns', boss, { code: c, name: `Campaign ${c}`, startsAt: iso(-1), endsAt: iso(5), termsAndConditions: 'Terms', ...extra }), 201); };
 const setWheel = (id: string, dealer: string, gifts: object[], extra: object = {}, cookie = boss) => call('PUT', `/admin/campaigns/${id}/dealers/${dealer}/gifts`, cookie, { gifts, ...extra });
 const setStatus = (id: string, status: string, cookie = boss) => call('PUT', `/admin/campaigns/${id}/status`, cookie, { status });
+/** Campaigns from before the rule of one dealer per campaign can still have several. */
+const twoDealers = async (campaignId: string) => { for (const dealerId of [dealerA, dealerB]) await db.campaignDealer.upsert({ where: { campaignId_dealerId: { campaignId, dealerId } }, create: { campaignId, dealerId }, update: { status: 'ACTIVE' } }); };
 async function readyCampaign(extra: object = {}) {
   const [campaign, gift] = await Promise.all([newCampaign(extra), newGift()]);
   await ok(call('PUT', `/admin/campaigns/${campaign.id}/dealers`, boss, { dealerIds: [dealerA] }));
@@ -178,7 +180,7 @@ test('campaigns: dates start and finish them, once each', async () => {
 
 test('campaigns: coordinators see only their dealers', async () => {
   const c = await newCampaign();
-  await ok(call('PUT', `/admin/campaigns/${c.id}/dealers`, boss, { dealerIds: [dealerA, dealerB] }));
+  await twoDealers(c.id);
   const other = await newCampaign();
   await ok(call('PUT', `/admin/campaigns/${other.id}/dealers`, boss, { dealerIds: [dealerB] }));
   const seen = await ok(call('GET', `/admin/campaigns/${c.id}`, dealerUser));
@@ -190,11 +192,29 @@ test('campaigns: coordinators see only their dealers', async () => {
   assert.ok(list.items.some((i: any) => i.id === c.id && i.dealerCount === 1) && !list.items.some((i: any) => i.id === other.id));
 });
 
+test('dealers: a campaign has one; one from before keeps its dealers but gets no other', async () => {
+  const { id } = await newCampaign(), third = (await ok(call('POST', '/admin/dealers', boss, { code: code('D'), name: 'Third' }), 201)).id;
+  const set = (...dealerIds: string[]) => call('PUT', `/admin/campaigns/${id}/dealers`, brand, { dealerIds });
+  const active = async () => (await db.campaignDealer.findMany({ where: { campaignId: id, status: 'ACTIVE' } })).map(d => d.dealerId).sort();
+  assert.equal((await set(dealerA, dealerB)).error.fields?.dealerIds, 'Choose one dealer.');
+  await ok(set(dealerA));
+  assert.equal((await set(dealerA, dealerB)).status, 422);
+  await ok(set(dealerB));
+  assert.deepEqual(await active(), [dealerB]);
+  await twoDealers(id);
+  await ok(set(dealerB, dealerA));
+  assert.equal((await set(dealerA, dealerB, third)).status, 422);
+  assert.equal((await set(dealerA, third)).status, 422);
+  assert.deepEqual(await active(), [dealerA, dealerB].sort());
+  await ok(set(dealerA));
+  assert.equal((await set(dealerA, dealerB)).status, 422, 'and there is no way back to two');
+});
+
 // ---------- Wheel ----------
 
 test('wheel: keeps the order, copies to all dealers, limits and duplicates', async () => {
   const c = await newCampaign();
-  await ok(call('PUT', `/admin/campaigns/${c.id}/dealers`, boss, { dealerIds: [dealerA, dealerB] }));
+  await twoDealers(c.id);
   const gifts = await Promise.all(Array.from({ length: 13 }, newGift));
   const pick = (n: number) => gifts.slice(0, n).map(g => ({ giftId: g.id }));
   await ok(setWheel(c.id, dealerA, [pick(3)[2]!, { ...pick(1)[0]!, displayName: 'Special', weight: 5 }], { copyToAll: true }));
@@ -296,7 +316,7 @@ test('campaigns: saving over what someone else changed is refused, unless nothin
   await ok(put({}));
 
   const dealers = (dealerIds: string[], seenIds?: string[]) => call('PUT', `/admin/campaigns/${id}/dealers`, boss, { dealerIds, seenIds });
-  await ok(dealers([dealerA, dealerB], [dealerA]));
+  await twoDealers(id);
   assert.equal((await dealers([dealerA], [dealerA])).status, 409);
   await ok(dealers([dealerB, dealerA], [dealerB, dealerA]));
   const seen = [{ giftId: gift.id }], second = await newGift();
@@ -307,7 +327,7 @@ test('campaigns: saving over what someone else changed is refused, unless nothin
 
 test('campaigns: a wheel copied to all dealers records what each of them had', async () => {
   const { id, gift } = await readyCampaign();
-  await ok(call('PUT', `/admin/campaigns/${id}/dealers`, boss, { dealerIds: [dealerA, dealerB] }));
+  await twoDealers(id);
   const other = await newGift();
   await ok(setWheel(id, dealerB, [{ giftId: other.id, weight: 7 }]));
   await ok(setWheel(id, dealerA, [{ giftId: gift.id }], { copyToAll: true }));

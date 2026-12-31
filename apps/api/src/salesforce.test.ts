@@ -65,7 +65,7 @@ before(async () => {
   const gift = await db.giftMaster.create({ data: { code: 'CAP', name: 'Cap' } });
   for (const dealerId of [dealerA, dealerB]) {
     await db.campaignGift.create({ data: { campaignId, dealerId, giftId: gift.id, displayOrder: 0 } });
-    await ok(t.call('POST', '/admin/inventory/add', boss, { requestId: crypto.randomUUID(), campaignId, dealerId, giftId: gift.id, quantity: 100 }));
+    await t.stockUp(boss, { campaignId, dealerId, giftId: gift.id, quantity: 100 });
   }
 });
 after(async () => { await t?.stop(); server?.close(); });

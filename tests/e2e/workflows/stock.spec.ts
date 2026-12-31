@@ -1,7 +1,7 @@
 import { bench, expect, newMobile, test, unique } from '../helpers/bench.ts';
 import { AdminList, CustomerJourney } from '../helpers/pages.ts';
 
-test('stock: add, move and count through the page; history and audit agree', async ({ page, as, call }) => {
+test('stock: count and move through the page; history and audit agree', async ({ page, as, call }) => {
   const cookie = await as('SUPER_ADMIN');
   const [a, b] = [await bench.dealer(), await bench.dealer()];
   const campaign = await bench.campaign([a, b], [[10], [0]], ['Mug']);
@@ -9,10 +9,11 @@ test('stock: add, move and count through the page; history and audit agree', asy
   await list.open();
   await page.getByLabel('Campaign').selectOption(campaign.id);
   await expect(list.rows).toHaveCount(2);
-  await list.row(a.name).getByRole('button', { name: /^Add/ }).click();
-  await list.dialog.getByLabel('How many arrived?').fill('5');
+  await list.row(a.name).getByRole('button', { name: /^Count/ }).click();
+  await list.dialog.getByLabel('How many are at the dealer now?').fill('15');
+  await list.dialog.getByLabel('Reason').fill('Found a box');
   await list.save();
-  await expect(page.getByText(/^Added 5 to/)).toBeVisible();
+  await expect(page.getByText(/corrected to 15/)).toBeVisible();
   await list.row(a.name).getByRole('button', { name: /^Move/ }).click();
   await list.dialog.getByLabel('How many to move?').fill('16');
   await list.save('Move');
@@ -24,9 +25,9 @@ test('stock: add, move and count through the page; history and audit agree', asy
   const rows = await bench.sql('SELECT dealer_id d, available n FROM dealer_gift_inventory WHERE campaign_id = ?', campaign.id);
   expect(Object.fromEntries(rows.map(r => [r.d, r.n]))).toEqual({ [a.id]: 11, [b.id]: 4 });
   const history = await call('GET', `/admin/inventory/ledger?campaignId=${campaign.id}`, cookie);
-  expect(history.data.items.map((r: any) => `${r.type} ${r.quantity}`)).toEqual(expect.arrayContaining(['RECEIVE 5', 'TRANSFER_OUT 4', 'TRANSFER_IN 4']));
+  expect(history.data.items.map((r: any) => `${r.type} ${r.quantity}`)).toEqual(expect.arrayContaining(['ADJUST 5', 'TRANSFER_OUT 4', 'TRANSFER_IN 4']));
   const audit = await bench.sql('SELECT action FROM audit_logs WHERE dealer_id IN (?, ?)', a.id, b.id);
-  expect(audit.map(r => r.action).sort()).toEqual(expect.arrayContaining(['inventory.add', 'inventory.transfer', 'inventory.transfer']));
+  expect(audit.map(r => r.action).sort()).toEqual(expect.arrayContaining(['inventory.count', 'inventory.transfer', 'inventory.transfer']));
 });
 
 test('collection: hand over once, cancel returns the gift, and neither can be undone', async ({ page, browser, as, call }) => {

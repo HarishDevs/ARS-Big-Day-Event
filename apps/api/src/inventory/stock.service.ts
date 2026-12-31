@@ -6,7 +6,7 @@ import { DatabaseService } from '../database/database.module.js';
 
 type Tx = Prisma.TransactionClient;
 type Change = { type: InventoryTransactionType; quantity: number };
-interface Why { key: string; actorUserId?: string; reason?: string | null; spinResultId?: string; transferId?: string }
+interface Why { key: string; actorUserId?: string; reason?: string | null; spinResultId?: string; transferId?: string; allocationId?: string }
 
 const inc = (increment: number) => ({ increment });
 /** What each movement does to the totals. The database refuses any other combination. */

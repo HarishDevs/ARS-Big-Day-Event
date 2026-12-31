@@ -1,12 +1,12 @@
 'use client';
 import type { CampaignDetail, StockRow } from '@bigday/shared-types';
-import { stockAddSchema, stockCountSchema, stockTransferSchema } from '@bigday/validation';
+import { stockCountSchema, stockRequestSchema, stockTransferSchema } from '@bigday/validation';
 import { useEffect, useState } from 'react';
 import { Dialog, Input, useForm } from '@/components/form';
 import { api, messageOf } from '@/lib/api';
 
-export type StockAction = 'add' | 'count' | 'transfer';
-const TITLE = { add: 'Add stock', count: 'Count stock', transfer: 'Move stock' };
+export type StockAction = 'ask' | 'count' | 'transfer';
+const TITLE = { ask: 'Ask for more', count: 'Count stock', transfer: 'Move stock' };
 
 export function StockDialog({ row, action, onClose, onSaved }: { row: StockRow; action: StockAction; onClose: () => void; onSaved: (message: string) => void }) {
   const form = useForm();
@@ -20,9 +20,9 @@ export function StockDialog({ row, action, onClose, onSaved }: { row: StockRow; 
     const reason = data.get('reason');
     // Digits only: a stray space would otherwise count as 0.
     const number = (name: string) => { const text = String(data.get(name) ?? '').trim(); return /^\d{1,9}$/.test(text) ? Number(text) : undefined; };
-    if (action === 'add') {
-      const body = form.check(stockAddSchema, { ...target, quantity: number('quantity'), reason });
-      if (body) void form.run(async () => { await api('/admin/inventory/add', { method: 'POST', body }); onSaved(`Added ${body.quantity} to ${row.gift.name}.`); });
+    if (action === 'ask') {
+      const body = form.check(stockRequestSchema, { ...target, quantity: number('quantity'), note: reason });
+      if (body) void form.run(async () => { await api('/admin/stock-requests', { method: 'POST', body }); onSaved(`Asked for ${body.quantity} ${row.gift.name}. You see the answer under Stock requests.`); });
     } else if (action === 'count') {
       const body = form.check(stockCountSchema, { ...target, counted: number('counted'), expected: present, reason });
       if (body) void form.run(async () => { await api('/admin/inventory/count', { method: 'POST', body }); onSaved(body.counted === present ? 'The count matches.' : `${row.gift.name} corrected to ${body.counted}.`); });
@@ -34,15 +34,14 @@ export function StockDialog({ row, action, onClose, onSaved }: { row: StockRow; 
     }
   }
   const n = /^\s*\d{1,9}\s*$/.test(typed) ? Number(typed) : null;
-  const after = n === null ? '' : action === 'add' ? `${row.available + n} will be available.`
-    : action === 'transfer' ? (n > 0 && n <= row.available ? `${row.available - n} will be left here.` : '')
+  const after = n === null || action === 'ask' ? '' : action === 'transfer' ? (n > 0 && n <= row.available ? `${row.available - n} will be left here.` : '')
     : n === present ? 'This matches our records.' : `That is ${Math.abs(n - present)} ${n > present ? 'more' : 'fewer'} than our records say.`;
   return (
-    <Dialog title={TITLE[action]} form={form} onSubmit={submit} onClose={onClose} action={action === 'transfer' ? 'Move' : 'Save'}>
+    <Dialog title={TITLE[action]} form={form} onSubmit={submit} onClose={onClose} action={{ ask: 'Ask', count: 'Save', transfer: 'Move' }[action]}>
       <p><b>{row.gift.name}</b><br />{row.dealer.name}, {row.campaign.name}<br />{row.available} available, {row.reserved} reserved for winners</p>
       {action === 'count'
         ? <Input form={form} name="counted" inputMode="numeric" autoComplete="off" label="How many are at the dealer now?" hint={`Include the ${row.reserved} reserved for winners. Our records say ${present}.`} onInput={e => setTyped(e.currentTarget.value)} autoFocus />
-        : <Input form={form} name="quantity" inputMode="numeric" autoComplete="off" label={action === 'add' ? 'How many arrived?' : 'How many to move?'} onInput={e => setTyped(e.currentTarget.value)} autoFocus />}
+        : <Input form={form} name="quantity" inputMode="numeric" autoComplete="off" label={action === 'ask' ? 'How many more do you need?' : 'How many to move?'} onInput={e => setTyped(e.currentTarget.value)} autoFocus />}
       <p role="status" className="muted">{after}</p>
       {action === 'transfer' && <ToDealer row={row} error={form.errors.toDealerId} />}
       <Input form={form} name="reason" label={action === 'count' ? 'Reason' : 'Note (optional)'} maxLength={500} />

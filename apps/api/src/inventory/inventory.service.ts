@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import type { LedgerRow, Page, StockCheck, StockMovement, StockRow } from '@bigday/shared-types';
 import type { Campaign, DealerGiftInventory, Prisma } from '@bigday/database';
-import type { stockAddSchema, stockCountSchema, stockTransferSchema } from '@bigday/validation';
+import type { stockCountSchema, stockTransferSchema } from '@bigday/validation';
 import type { Request } from 'express';
 import type { z } from 'zod';
 import { dealerFilter, requireDealer, type AdminAccess } from '../access/access.js';
@@ -49,34 +49,25 @@ export class InventoryService {
     const rows = inventoryTransaction.findMany({
       where, ...slice(q), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: {
-        actor: { select: { name: true } }, transfer: { select: { reference: true } }, spinResult: { select: { participation: { select: { reference: true } } } },
+        actor: { select: { name: true } }, transfer: { select: { reference: true } }, allocation: { select: { reference: true } }, spinResult: { select: { participation: { select: { reference: true } } } },
         inventory: { select: { campaignGift: { select: { gift: { select: { name: true } }, campaignDealer: { select: { campaign: { select: { name: true } }, dealer: { select: { name: true } } } } } } } },
       },
     });
     return pageOf(q, rows.then(list => list.map(r => ({
       id: r.id, at: r.createdAt.toISOString(), type: r.type, quantity: r.quantity, availableAfter: r.availableAfter, reservedAfter: r.reservedAfter, issuedAfter: r.issuedAfter,
       campaign: r.inventory.campaignGift.campaignDealer.campaign.name, dealer: r.inventory.campaignGift.campaignDealer.dealer.name, gift: r.inventory.campaignGift.gift.name,
-      by: r.actor?.name ?? null, reason: r.reason, reference: r.transfer?.reference ?? r.spinResult?.participation.reference ?? null,
+      by: r.actor?.name ?? null, reason: r.reason, reference: r.transfer?.reference ?? r.allocation?.reference ?? r.spinResult?.participation.reference ?? null,
     }))), inventoryTransaction.count({ where }));
-  }
-
-  /** The first stock is the allocation; anything added later is a receipt. */
-  add(input: z.output<typeof stockAddSchema>, admin: AdminAccess, req: Request) {
-    return this.change('add', input, input.quantity, admin, async (tx, row, campaign) => {
-      this.requireOpen(campaign);
-      const type = row.allocated === 0 ? 'ALLOCATE' : 'RECEIVE';
-      const after = await this.stock.move(tx, row.id, { type, quantity: input.quantity }, { key: `add:${input.requestId}`, actorUserId: admin.userId, reason: input.reason });
-      await this.record(tx, req, admin, 'inventory.add', row, after!, { type, quantity: input.quantity, reason: input.reason });
-      return after!;
-    });
   }
 
   /** Corrects the stock to what was counted at the dealer. Reserved gifts are still there, so they are part of the count. */
   count(input: z.output<typeof stockCountSchema>, admin: AdminAccess, req: Request) {
-    return this.change('count', input, input.counted - input.expected, admin, async (tx, row) => {
+    return this.change(input, input.counted - input.expected, admin, async (tx, row) => {
       const present = row.available + row.reserved;
       if (present !== input.expected) throw conflict('The stock changed while you were counting. Close this and count again.');
       const difference = input.counted - present;
+      // Finding more than was recorded can happen, but not where nothing was ever sent.
+      if (difference > 0 && !row.allocated && !row.received && !row.transferIn) throw conflict('This dealer never got this gift, so there is nothing to count. Ask for stock instead.', { counted: 'Nothing was given to this dealer yet.' });
       if (row.available + difference < 0) throw conflict(`${row.reserved} are reserved for winners, so the count cannot be lower than that. Cancel reservations first.`, { counted: `Enter at least ${row.reserved}.` });
       const after = difference ? await this.stock.move(tx, row.id, { type: 'ADJUST', quantity: difference }, { key: `count:${input.requestId}`, actorUserId: admin.userId, reason: input.reason }) : row;
       await this.record(tx, req, admin, 'inventory.count', row, after!, { counted: input.counted, difference, reason: input.reason });
@@ -137,13 +128,13 @@ export class InventoryService {
   }
 
   /** Applies a change once per request ID, however often it is sent. */
-  private async change(kind: 'add' | 'count', input: Target, quantity: number, admin: AdminAccess, work: (tx: Tx, row: DealerGiftInventory, campaign: Campaign) => Promise<DealerGiftInventory>) {
+  private async change(input: Target, quantity: number, admin: AdminAccess, work: (tx: Tx, row: DealerGiftInventory) => Promise<DealerGiftInventory>) {
     requireDealer(admin, input.dealerId);
     return totals(await this.stock.transaction(async tx => {
-      const campaign = await this.lock(tx, input.campaignId);
+      await this.lock(tx, input.campaignId);
       const row = await this.row(tx, input);
-      const done = await tx.inventoryTransaction.findUnique({ where: { idempotencyKey: `${kind}:${input.requestId}` } });
-      if (!done) return work(tx, row, campaign);
+      const done = await tx.inventoryTransaction.findUnique({ where: { idempotencyKey: `count:${input.requestId}` } });
+      if (!done) return work(tx, row);
       if (done.inventoryId !== row.id || done.actorUserId !== admin.userId) throw conflict('This request was already used.');
       if (done.quantity !== quantity) throw conflict(ALREADY_SAVED);
       return row;
@@ -151,19 +142,21 @@ export class InventoryService {
   }
 
   /** Stock changes by people go one at a time per campaign. Winning and collecting do not wait for this. */
-  private async lock(tx: Tx, id: string): Promise<Campaign> {
+  async lock(tx: Tx, id: string): Promise<Campaign> {
     await tx.$queryRaw`SELECT id FROM campaigns WHERE id = ${id} FOR UPDATE`;
     return tx.campaign.findUniqueOrThrow({ where: { id } });
   }
-  private requireOpen(campaign: Campaign): void {
+  requireOpen(campaign: Campaign): void {
     if (campaign.status === 'COMPLETED' || campaign.status === 'ARCHIVED') throw conflict('This campaign is finished, so stock can no longer be added or moved.');
   }
   /** Locks and reads the latest totals, creating an empty row the first time. */
-  private async row(tx: Tx, { campaignId, dealerId, giftId }: Omit<Target, 'requestId'>, missing = 'This gift is not on this dealer\'s wheel.'): Promise<DealerGiftInventory> {
+  async row(tx: Tx, { campaignId, dealerId, giftId }: Omit<Target, 'requestId'>, missing = 'This gift is not on this dealer\'s wheel.'): Promise<DealerGiftInventory> {
     if (!await tx.campaignGift.findUnique({ where: { dealerId_campaignId_giftId: { dealerId, campaignId, giftId } } })) throw conflict(missing);
-    await tx.dealerGiftInventory.createMany({ data: { campaignId, dealerId, giftId }, skipDuplicates: true });
     // A plain read could show totals from before the lock, so the values come from the locking read itself.
-    const [now] = await tx.$queryRaw<{ id: string; allocated: number; available: number; reserved: number }[]>`SELECT id, allocated, available, reserved FROM dealer_gift_inventory WHERE dealer_id = ${dealerId} AND campaign_id = ${campaignId} AND gift_id = ${giftId} FOR UPDATE`;
+    const read = () => tx.$queryRaw<{ id: string; allocated: number; available: number; reserved: number }[]>`SELECT id, allocated, available, reserved FROM dealer_gift_inventory WHERE dealer_id = ${dealerId} AND campaign_id = ${campaignId} AND gift_id = ${giftId} FOR UPDATE`;
+    let [now] = await read();
+    // Only when it is missing: trying to insert a row that exists takes a shared lock, which a customer who spins right now could block.
+    if (!now) { await tx.dealerGiftInventory.createMany({ data: { campaignId, dealerId, giftId }, skipDuplicates: true }); [now] = await read(); }
     const rest = await tx.dealerGiftInventory.findFirst({ where: { dealerId, campaignId, giftId } });
     return { ...rest!, ...now! };
   }
@@ -172,4 +165,4 @@ export class InventoryService {
   }
 }
 
-const totals = (i: DealerGiftInventory | null) => ({ total: i ? i.available + i.reserved + i.issued : 0, available: i?.available ?? 0, reserved: i?.reserved ?? 0, issued: i?.issued ?? 0 });
+export const totals = (i: DealerGiftInventory | null) => ({ total: i ? i.available + i.reserved + i.issued : 0, available: i?.available ?? 0, reserved: i?.reserved ?? 0, issued: i?.issued ?? 0 });

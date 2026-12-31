@@ -33,12 +33,13 @@ async function setup(amount = 0, reservationDays: number | null = null) {
   } });
   await db.campaignGift.createMany({ data: [dealerA, dealerB, dealerC].map(dealerId => ({ campaignId: campaign.id, dealerId, giftId: gift.id })) });
   const s = { campaignId: campaign.id, giftId: gift.id, reservationDays };
-  if (amount) await ok(add(s, amount));
+  if (amount) await add(s, amount);
   return s;
 }
 type Setup = Awaited<ReturnType<typeof setup>>;
 const target = ({ campaignId, giftId }: Setup, dealerId = dealerA) => ({ requestId: randomUUID(), campaignId, giftId, dealerId });
-const add = (s: Setup, quantity: number, dealerId = dealerA, cookie = boss, extra: object = {}) => t.call('POST', '/admin/inventory/add', cookie, { ...target(s, dealerId), quantity, ...extra });
+const add = ({ campaignId, giftId }: { campaignId: string; giftId: string }, quantity: number, dealerId = dealerA) => t.stockUp(boss, { campaignId, giftId, dealerId, quantity });
+const allocate = (s: Setup, quantity: number, cookie = boss) => t.call('POST', '/admin/central/allocations', cookie, { requestId: randomUUID(), campaignId: s.campaignId, dealerId: dealerA, items: [{ giftId: s.giftId, quantity }] });
 const count = (s: Setup, counted: number, expected: number, extra: object = {}, cookie = boss) => t.call('POST', '/admin/inventory/count', cookie, { ...target(s), counted, expected, reason: 'Counted', ...extra });
 const transfer = (s: Setup, quantity: number, from = dealerA, to = dealerB, extra: object = {}, cookie = boss) =>
   t.call('POST', '/admin/inventory/transfers', cookie, { requestId: randomUUID(), campaignId: s.campaignId, fromDealerId: from, toDealerId: to, items: [{ giftId: s.giftId, quantity }], ...extra });
@@ -67,20 +68,16 @@ const cancel = (id: string, cookie = central, body: object = { remarks: 'Changed
 
 test('stock: first stock is the allocation, later stock is a receipt', async () => {
   const s = await setup();
-  await ok(add(s, 10));
-  assert.deepEqual(await ok(add(s, 5)), { total: 15, available: 15, reserved: 0, issued: 0 });
+  await add(s, 10); await add(s, 5);
+  assert.deepEqual(await state(s), [15, 0, 0]);
   assert.deepEqual(await ledger(s), [['ALLOCATE', 10], ['RECEIVE', 5]]);
-  for (const bad of [0, -1, 1.5, '5', 200_000]) assert.equal((await add(s, bad as number)).status, 422);
 });
 
-test('stock: the same request sent 6 times at once counts once; different ones all count', async () => {
+test('stock: nobody can add stock that does not come from in-house stock', async () => {
   const s = await setup();
-  const requestId = randomUUID();
-  const same = await many(6, () => add(s, 10, dealerA, boss, { requestId }));
-  assert.equal(statuses(same, 200), 6);
-  await many(8, () => add(s, 1));
-  assert.deepEqual(await state(s), [18, 0, 0]);
-  assert.equal((await add(s, 10, dealerB, boss, { requestId })).status, 409);
+  for (const cookie of [boss, central, dealerUser]) assert.equal((await t.call('POST', '/admin/inventory/add', cookie, { ...target(s), quantity: 5 })).status, 404);
+  assert.equal((await count(s, 5, 0)).status, 409, 'and a count is not a way around it');
+  assert.equal(await db.dealerGiftInventory.count({ where: { campaignId: s.campaignId, available: { gt: 0 } } }), 0);
 });
 
 test('count: corrects up and down, never below what is reserved', async () => {
@@ -101,7 +98,7 @@ test('count: corrects up and down, never below what is reserved', async () => {
 test('stock: a finished campaign takes no new stock, but can be counted', async () => {
   const s = await setup(5);
   await db.campaign.update({ where: { id: s.campaignId }, data: { status: 'COMPLETED' } });
-  assert.equal((await add(s, 1)).status, 409);
+  assert.equal((await allocate(s, 1)).status, 409);
   assert.equal((await transfer(s, 1)).status, 409);
   await ok(count(s, 4, 5));
 });
@@ -125,7 +122,7 @@ test('transfer: moves both sides or neither, once per request', async () => {
 
 test('transfer: crossing transfers and wins at the same time lose nothing', async () => {
   const s = await setup(20);
-  await ok(add(s, 20, dealerB));
+  await add(s, 20, dealerB);
   const [moves, wins] = await Promise.all([many(12, i => (i % 2 ? transfer(s, 2) : transfer(s, 2, dealerB, dealerA))), many(12, i => win(s, i % 2 ? dealerA : dealerB))]);
   assert.equal(statuses(moves, 200), 12, JSON.stringify(moves.find(m => m.status !== 200)?.error));
   assert.equal(wins.filter(Boolean).length, 12);
@@ -224,9 +221,9 @@ test('collection list: masked numbers, search by full number, filters', async ()
 
 test('access: Dealer Coordinators run their own stock but cannot transfer or cancel', async () => {
   const s = await setup();
-  await ok(add(s, 5, dealerA, dealerUser));
+  await add(s, 5);
   await ok(count(s, 4, 5, {}, dealerUser));
-  assert.equal((await add(s, 5, dealerB, dealerUser)).status, 404);
+  assert.equal((await allocate(s, 5, dealerUser)).status, 403);
   assert.equal((await transfer(s, 1, dealerA, dealerB, {}, dealerUser)).status, 403);
   const won = await win(s);
   assert.equal((await cancel(won!.issuanceId, dealerUser)).status, 403);
@@ -235,7 +232,7 @@ test('access: Dealer Coordinators run their own stock but cannot transfer or can
 
 test('access: nobody reaches another dealer by changing an ID', async () => {
   const s = await setup(5);
-  await ok(add(s, 5, dealerB)); await ok(add(s, 5, dealerC));
+  await add(s, 5, dealerB); await add(s, 5, dealerC);
   const won = await win(s, dealerC);
   for (const cookie of [central, dealerUser]) {
     assert.equal((await issue(won!.issuanceId, cookie)).status, 404);
@@ -256,7 +253,7 @@ test('access: being a Branding Admin as well does not open other dealers\' stock
   const s = await setup(5);
   const both = await t.sessionFor(['BRANDING_ADMIN', 'DEALER_COORDINATOR'], [dealerA]);
   await ok(t.call('GET', `/admin/dealers/${dealerB}`, both));
-  assert.equal((await add(s, 5, dealerB, both)).status, 404);
+  assert.equal((await t.call('POST', '/admin/inventory/count', both, { ...target(s, dealerB), counted: 1, expected: 0, reason: 'Counted' })).status, 404);
   assert.deepEqual((await ok(t.call('GET', `/admin/inventory?campaignId=${s.campaignId}`, both))).items.map((i: any) => i.dealer.name), ['Dealer A']);
 });
 

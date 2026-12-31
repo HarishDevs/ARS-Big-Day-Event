@@ -7,7 +7,7 @@ import { showNumber } from '@/lib/amounts';
 import { showDate } from '@/lib/dates';
 
 const MOVEMENT: Record<CentralMovement, string> = {
-  OPENING: 'Opening stock', RECEIVE: 'Delivered', RECEIVE_REVERSAL: 'Delivery reversed', ADJUST: 'Counted', DAMAGE: 'Damaged', WRITE_OFF: 'Missing', DISPOSE: 'Thrown away',
+  OPENING: 'Opening stock', RECEIVE: 'Delivered', RECEIVE_REVERSAL: 'Delivery reversed', ADJUST: 'Counted', DAMAGE: 'Damaged', WRITE_OFF: 'Missing', DISPOSE: 'Thrown away', ALLOCATE: 'Given to a campaign',
 };
 const signed = (n: number) => (n < 0 ? `−${showNumber(-n)}` : n ? `+${showNumber(n)}` : '0');
 
@@ -19,7 +19,7 @@ function History() {
       <Link className="back" href="/admin/in-house">Back to in-house stock</Link>
       <h1>In-house stock history</h1>
       <div className="filters">
-        <Search list={list} placeholder="Gift or reference" />
+        <Search list={list} placeholder="Gift, campaign or reference" />
         <Filter list={list} name="type" label="Movement" all="All" options={MOVEMENT} />
         {date('from', 'From')}{date('to', 'To')}
       </div>
@@ -33,7 +33,7 @@ function History() {
           <td data-label="Available after">{showNumber(r.availableAfter)}</td>
           <td data-label="Damaged">{r.damagedChange ? `${signed(r.damagedChange)}, now ${showNumber(r.damagedAfter)}` : showNumber(r.damagedAfter)}</td>
           <td data-label="By">{r.by ?? 'Deleted user'}</td>
-          <td data-label="Details"><span>{r.purchaseId ? <Link href={`/admin/purchases/${r.purchaseId}`}>{r.reference}</Link> : r.reference}{r.reason && <small>{r.reason}</small>}</span></td>
+          <td data-label="Details"><span>{r.purchaseId ? <Link href={`/admin/purchases/${r.purchaseId}`}>{r.reference}</Link> : r.reference}{r.campaign && <small>{r.campaign}</small>}{r.reason && <small>{r.reason}</small>}</span></td>
           <td />
         </tr>
       )} />

@@ -1,12 +1,12 @@
 import { bench, expect, newMobile, test, type Role } from '../helpers/bench.ts';
 import { AdminList, CustomerJourney } from '../helpers/pages.ts';
 
-const PAGES = { '/admin/collections': 'Gift collection', '/admin/stock': 'Stock', '/admin/reports': 'Reports', '/admin/campaigns': 'Campaigns', '/admin/gifts': 'Gifts', '/admin/dealers': 'Dealers', '/admin/branding': 'Branding', '/admin/in-house': 'In-house stock', '/admin/purchases': 'Purchases', '/admin/suppliers': 'Suppliers', '/admin/salesforce': 'Salesforce', '/admin/users': 'Users', '/admin/settings': 'Settings' };
+const PAGES = { '/admin/collections': 'Gift collection', '/admin/stock': 'Stock', '/admin/stock-requests': 'Stock requests', '/admin/reports': 'Reports', '/admin/campaigns': 'Campaigns', '/admin/gifts': 'Gifts', '/admin/dealers': 'Dealers', '/admin/branding': 'Branding', '/admin/in-house': 'In-house stock', '/admin/purchases': 'Purchases', '/admin/suppliers': 'Suppliers', '/admin/salesforce': 'Salesforce', '/admin/users': 'Users', '/admin/settings': 'Settings' };
 const MAY: Record<Role, (keyof typeof PAGES)[]> = {
   SUPER_ADMIN: Object.keys(PAGES) as (keyof typeof PAGES)[],
-  CENTRAL_COORDINATOR: ['/admin/collections', '/admin/stock', '/admin/reports', '/admin/campaigns', '/admin/gifts', '/admin/dealers', '/admin/salesforce'],
-  DEALER_COORDINATOR: ['/admin/collections', '/admin/stock', '/admin/reports', '/admin/campaigns', '/admin/gifts', '/admin/dealers'],
-  BRANDING_ADMIN: ['/admin/campaigns', '/admin/gifts', '/admin/dealers', '/admin/branding', '/admin/in-house', '/admin/purchases', '/admin/suppliers'],
+  CENTRAL_COORDINATOR: ['/admin/collections', '/admin/stock', '/admin/stock-requests', '/admin/reports', '/admin/campaigns', '/admin/gifts', '/admin/dealers', '/admin/salesforce'],
+  DEALER_COORDINATOR: ['/admin/collections', '/admin/stock', '/admin/stock-requests', '/admin/reports', '/admin/campaigns', '/admin/gifts', '/admin/dealers'],
+  BRANDING_ADMIN: ['/admin/stock-requests', '/admin/campaigns', '/admin/gifts', '/admin/dealers', '/admin/branding', '/admin/in-house', '/admin/purchases', '/admin/suppliers'],
 };
 for (const role of Object.keys(MAY) as Role[]) test(`${role}: the menu shows what they may use, and typing another address does not open it`, async ({ page, as }) => {
   await as(role, role.includes('COORDINATOR') ? [await bench.dealer()] : []);
@@ -53,7 +53,7 @@ test('a coordinator sees only their own dealer: lists, addresses, reports and do
     ['GET', `/admin/collections?dealerId=${other.id}`], ['GET', `/admin/inventory?dealerId=${other.id}`], ['GET', `/admin/inventory/ledger?dealerId=${other.id}`], ['GET', `/admin/dealers/${other.id}`],
     ['GET', `/admin/reports/customers?dealerId=${other.id}`], ['POST', '/admin/reports/customers/export', { dealerId: other.id }], ['GET', `/admin/dashboard?dealerId=${other.id}`],
     ['POST', `/admin/collections/${won!.id}/issue`, {}], ['GET', `/admin/campaigns/${campaign.id}/dealers/${other.id}/gifts`],
-    ['POST', '/admin/inventory/add', { requestId: crypto.randomUUID(), campaignId: campaign.id, dealerId: other.id, giftId: campaign.gifts[0]!.id, quantity: 1 }],
+    ['POST', '/admin/stock-requests', { requestId: crypto.randomUUID(), campaignId: campaign.id, dealerId: other.id, giftId: campaign.gifts[0]!.id, quantity: 1 }],
   ] as const) expect((await call(method, path, cookie, body)).status, `${method} ${path}`).toBe(404);
   const everything = await call('POST', '/admin/reports/customers/export', cookie, {});
   expect(everything.data.content).toContain('Mine Person');

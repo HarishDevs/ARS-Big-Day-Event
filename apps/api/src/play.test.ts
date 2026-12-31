@@ -38,7 +38,7 @@ async function setup(stock: number[], fields: RegistrationField[] = [], campaign
   return { id: campaign.id, code: campaign.code, gifts };
 }
 type Setup = Awaited<ReturnType<typeof setup>>;
-const add = (campaignId: string, giftId: string, dealerId: string, quantity: number) => ok(t.call('POST', '/admin/inventory/add', boss, { requestId: crypto.randomUUID(), campaignId, giftId, dealerId, quantity }));
+const add = (campaignId: string, giftId: string, dealerId: string, quantity: number) => t.stockUp(boss, { campaignId, giftId, dealerId, quantity });
 const newMobile = () => `+917${String(++n).padStart(9, '0')}`;
 
 /** A customer whose number is already verified. */

@@ -1,6 +1,6 @@
 # Plan: central gift stock and ledger
 
-Written 2026-12-30 from [GIFT_STOCK_SPEC.md](BRD/GIFT_STOCK_SPEC.md) and the code after 0.19.0. Nothing is built yet. The user decided the conflicts in section 2 on 2026-12-30 (D37 to D41).
+Written 2026-12-30 from [GIFT_STOCK_SPEC.md](BRD/GIFT_STOCK_SPEC.md) and the code after 0.19.0. Steps 1 and 2 are built. The user decided the conflicts in section 2 on 2026-12-30 (D37 to D41).
 
 ## 1. What exists, and what is missing
 
@@ -71,9 +71,9 @@ New columns: returned, damaged, missing and given without a spin on `dealer_gift
 Each step works by itself, with its tests, before the next begins.
 
 1. **Central stock (built on 2026-12-30, tested locally):** for Branding Admins and Super Admins: gift fields, suppliers, purchases, deliveries, opening stock, adjustments, central ledger. Test scenario 1.
-2. **Allocation:** one dealer per campaign; first and additional, from the campaign page; requests; adding stock from nowhere ends. Scenarios 2, 4 and 6.
+2. **Allocation (built on 2026-12-31, tested locally):** one dealer per campaign; first and additional, from the campaign page; requests; adding stock from nowhere ends. Scenarios 2, 4 and 6.
 3. **Distribution:** gifts without a spin, one or many, from a file; reversal. Scenarios 3 and 7.
-4. **Return and closing:** counting back, damaged, missing. Scenarios 5 and 8.
+4. **Return and closing:** counting back, damaged, missing. Also for a dealer who left a campaign: until then gifts that are still there stay there. Scenarios 5 and 8.
 5. **Dashboard, reports, downloads, alerts.** Then the full test suite, a load test and the documents.
 
 ## 5. Defaults, unless the user says otherwise
@@ -89,4 +89,7 @@ Each step works by itself, with its tests, before the next begins.
 - A purchase has no draft: it is saved as ordered, and can be changed until something is delivered.
 - Damaged gifts of a delivery are kept apart, and the supplier may still replace them. More good gifts than ordered are refused.
 - One invoice number is used once per supplier. An SKU is used once from now on; gifts that already share one can still be saved.
+- Gifts can only be given to a campaign when they are on its wheel. An allocation gives all its gifts or none.
+- A coordinator has one waiting request per gift and dealer. Branding may give another number than was asked for.
+- A count at a dealer cannot create stock of a gift that was never given there.
 - A delivery whose gifts have partly left the store cannot be reversed. A count corrects it.

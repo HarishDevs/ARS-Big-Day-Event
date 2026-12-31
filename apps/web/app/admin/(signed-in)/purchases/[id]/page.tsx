@@ -1,11 +1,11 @@
 'use client';
 import type { PurchaseDetail, PurchaseReceipt } from '@bigday/shared-types';
-import { reasonSchema } from '@bigday/validation';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useId, useState } from 'react';
-import { Dialog, Input, Toast, useForm } from '@/components/form';
+import { Toast } from '@/components/form';
 import { Icon } from '@/components/icon';
+import { ReasonDialog } from '@/components/reason-dialog';
 import { showMoney, showNumber } from '@/lib/amounts';
 import { api, ApiError, messageOf } from '@/lib/api';
 import { showDate, showDay } from '@/lib/dates';
@@ -90,19 +90,6 @@ export default function PurchasePage() {
       {open === 'cancel' && <ReasonDialog title={`Cancel ${p.number}?`} text="It stays in the list as cancelled. This cannot be undone." path={`/admin/purchases/${id}/cancel`} action="Cancel purchase" onClose={() => setOpen(null)} onSaved={saved('Purchase cancelled.')} />}
       {typeof open === 'object' && open && <ReasonDialog title={`Reverse delivery ${open.reference}?`} text="Its gifts are taken out of in-house stock again. Both entries stay in the history." path={`/admin/purchases/${id}/receipts/${open.id}/reverse`} action="Reverse delivery" onClose={() => setOpen(null)} onSaved={saved('Delivery reversed.')} />}
     </>
-  );
-}
-
-function ReasonDialog({ title, text, path, action, onClose, onSaved }: { title: string; text: string; path: string; action: string; onClose: () => void; onSaved: (p: PurchaseDetail) => void }) {
-  const form = useForm();
-  return (
-    <Dialog title={title} form={form} danger action={action} back="Keep it" onClose={onClose} onSubmit={data => {
-      const body = form.check(reasonSchema, { reason: data.get('reason') });
-      if (body) void form.run(async () => onSaved(await api<PurchaseDetail>(path, { method: 'POST', body })));
-    }}>
-      <p>{text}</p>
-      <Input form={form} name="reason" label="Reason" maxLength={500} autoFocus />
-    </Dialog>
   );
 }
 

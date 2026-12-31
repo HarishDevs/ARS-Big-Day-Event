@@ -46,7 +46,7 @@ export default function InHousePage() {
       </div>
       <p role="status">{check}</p>
       <Toast message={notice} onDone={clear} />
-      <Results list={list} label="In-house stock" columns={['Gift', 'Available', 'Stock', 'Damaged', 'Bought']} empty="No gifts match." row={r => {
+      <Results list={list} label="In-house stock" columns={['Gift', 'Available', 'Stock', 'Damaged', 'Bought', 'Given to campaigns']} empty="No gifts match." row={r => {
         const { gift } = r;
         return (
           <tr key={gift.id}>
@@ -55,6 +55,7 @@ export default function InHousePage() {
             <td data-label="Stock"><span className={`badge ${COLOUR[r.level]}`}>{LEVEL[r.level]}</span></td>
             <td data-label="Damaged">{showNumber(r.damaged)}</td>
             <td data-label="Bought">{showNumber(r.received)}</td>
+            <td data-label="Given to campaigns">{showNumber(r.allocated)}</td>
             <td className="actions">
               {manage && !(r.isNew && gift.status === 'INACTIVE') && <button type="button" className="link" aria-label={`${r.isNew ? 'Enter opening stock' : 'Correct'}: ${gift.name}`} onClick={() => setOpen({ row: r, what: 'change' })}>{r.isNew ? 'Opening stock' : 'Correct'}</button>}
               {manage && <button type="button" className="link" aria-label={`Details: ${gift.name}`} onClick={() => setOpen({ row: r, what: 'details' })}><Icon name="edit" />Details</button>}

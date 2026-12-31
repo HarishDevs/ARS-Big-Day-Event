@@ -17,6 +17,7 @@ const GROUPS: { label: string; pages: NavPage[] }[] = [
     { href: '/admin', label: 'Home', icon: 'home' },
     { href: '/admin/collections', label: 'Gift collection', icon: 'gift', permission: 'collections.issue' },
     { href: '/admin/stock', label: 'Stock', icon: 'stock', permission: 'inventory.view' },
+    { href: '/admin/stock-requests', label: 'Stock requests', icon: 'send', permission: 'stock_requests.view' },
     { href: '/admin/reports', label: 'Reports', icon: 'report', permission: ['reports.view', 'salesforce.view', 'audit.view'] },
   ] },
   { label: 'Set-up', pages: [

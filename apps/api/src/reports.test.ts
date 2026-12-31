@@ -26,7 +26,7 @@ before(async () => {
     return c.id;
   };
   [one, two] = [await campaign('ONE', [A, B, C], 'ACTIVE'), await campaign('TWO', [A], 'PAUSED')];
-  for (const [campaignId, dealerId] of [[one, A], [one, C], [two, A]] as [string, string][]) await ok(t.call('POST', '/admin/inventory/add', boss, { requestId: crypto.randomUUID(), campaignId, dealerId, giftId: gift, quantity: 10 }));
+  for (const [campaignId, dealerId] of [[one, A], [one, C], [two, A]] as [string, string][]) await t.stockUp(boss, { campaignId, dealerId, giftId: gift, quantity: 10 });
   // Campaign ONE. A: 4 customers, 3 spins (1 given, 1 cancelled, 1 waiting). C: 2 customers, 1 waiting. B: nobody.
   await visit(one, A, 'Asha', 'ISSUED'); await visit(one, A, 'Bala', 'CANCELLED'); await visit(one, A, '=HYPERLINK("http://x")', 'RESERVED'); await visit(one, A, 'Devi, "D"', null, 1);
   await visit(one, C, 'Hidden from others', 'RESERVED'); await visit(one, C, 'Esha', null, 20);

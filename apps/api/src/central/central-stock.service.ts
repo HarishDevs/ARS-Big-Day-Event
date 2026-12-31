@@ -16,7 +16,7 @@ import { SettingsService } from '../settings/settings.service.js';
 
 type Tx = Prisma.TransactionClient;
 type Paging = { page: number; pageSize: number };
-interface Move { giftId: string; type: CentralMovement; available: number; damaged?: number; key: string; reference: string; actorUserId: string; receiptId?: string; reason?: string | null }
+interface Move { giftId: string; type: CentralMovement; available: number; damaged?: number; key: string; reference: string; actorUserId: string; receiptId?: string; campaignName?: string; reason?: string | null }
 
 const conflict = (message: string, fields?: Record<string, string>) => new AppError('CONFLICT', 409, message, fields);
 /** A short reference made from the ID of the request, so that repeating the request gives the same one. */
@@ -71,7 +71,7 @@ export class CentralStockService {
         return {
           gift: { id, code, name, category, sku, status, image: imageRef(imageId) }, available: s?.available ?? 0, damaged: s?.damaged ?? 0,
           received: mine.reduce((n, x) => n + (x.type === 'RECEIVE' || x.type === 'RECEIVE_REVERSAL' ? x._sum.availableChange ?? 0 : 0), 0),
-          minimum: s?.minimum ?? 0, level: levelOf(s?.available ?? 0, s?.minimum ?? 0), unit: s?.unit ?? 'Nos', unitCost: s?.unitCost?.toFixed(2) ?? null, supplier: s?.supplier ?? null, isNew: !mine.length,
+          allocated: -mine.reduce((n, x) => n + (x.type === 'ALLOCATE' ? x._sum.availableChange ?? 0 : 0), 0), minimum: s?.minimum ?? 0, level: levelOf(s?.available ?? 0, s?.minimum ?? 0), unit: s?.unit ?? 'Nos', unitCost: s?.unitCost?.toFixed(2) ?? null, supplier: s?.supplier ?? null, isNew: !mine.length,
         };
       });
     });
@@ -81,7 +81,7 @@ export class CentralStockService {
   async ledger(q: Paging & { search: string; giftId?: string | undefined; type?: CentralMovement | undefined; from?: string | undefined; to?: string | undefined }): Promise<Page<CentralLedgerRow>> {
     const zone = (await this.settings.current()).BUSINESS_TIMEZONE;
     const where: Prisma.CentralStockTransactionWhereInput = {
-      ...(q.giftId && { giftId: q.giftId }), ...(q.type && { type: q.type }), ...(q.search && { OR: [{ reference: { contains: literal(q.search) } }, { stock: { gift: { name: { contains: literal(q.search) } } } }] }),
+      ...(q.giftId && { giftId: q.giftId }), ...(q.type && { type: q.type }), ...(q.search && { OR: [{ reference: { contains: literal(q.search) } }, { campaignName: { contains: literal(q.search) } }, { stock: { gift: { name: { contains: literal(q.search) } } } }] }),
       ...((q.from || q.to) && { createdAt: { ...(q.from && { gte: startOfDay(q.from, zone) }), ...(q.to && { lt: startOfDay(q.to, zone, 1) }) } }),
     };
     const { centralStockTransaction } = this.database.client;
@@ -91,7 +91,7 @@ export class CentralStockService {
     });
     return pageOf(q, rows.then(list => list.map(({ createdAt, stock, receipt, actor, ...r }) => ({
       id: r.id, at: createdAt.toISOString(), gift: stock.gift.name, giftId: r.giftId, type: r.type, availableChange: r.availableChange, damagedChange: r.damagedChange, availableAfter: r.availableAfter, damagedAfter: r.damagedAfter,
-      reference: r.reference, purchaseId: receipt?.purchaseId ?? null, by: actor?.name ?? null, reason: r.reason,
+      reference: r.reference, purchaseId: receipt?.purchaseId ?? null, campaign: r.campaignName, by: actor?.name ?? null, reason: r.reason,
     }))), centralStockTransaction.count({ where }));
   }
 

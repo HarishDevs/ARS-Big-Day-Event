@@ -46,6 +46,9 @@ model User {
   purchases     GiftPurchase[]
   receipts      GiftReceipt[]             @relation("ReceivedBy")
   reversals     GiftReceipt[]             @relation("ReversedBy")
+  allocations   StockAllocation[]
+  requests      StockRequest[]            @relation("RequestedBy")
+  answers       StockRequest[]            @relation("RequestClosedBy")
 
   @@index([status])
   @@map("users")
@@ -235,6 +238,8 @@ model Dealer {
   auditLogs        AuditLog[]
   transfersOut     InventoryTransfer[] @relation("TransferFrom")
   transfersIn      InventoryTransfer[] @relation("TransferTo")
+  allocations      StockAllocation[]
+  stockRequests    StockRequest[]
 
   @@index([status, name])
   @@map("dealers")
@@ -277,6 +282,8 @@ model Campaign {
   otps             OtpVerification[]
   customerSessions CustomerSession[]
   transfers        InventoryTransfer[]
+  allocations      StockAllocation[]
+  stockRequests    StockRequest[]
 
   @@index([status, startsAt, endsAt])
   @@map("campaigns")
@@ -350,6 +357,8 @@ model GiftMaster {
   campaignGifts CampaignGift[]
   centralStock  CentralStock?
   purchaseItems GiftPurchaseItem[]
+  allocations   StockAllocationItem[]
+  stockRequests StockRequest[]
 
   @@index([status, name])
   @@index([sku])
@@ -435,6 +444,7 @@ model InventoryTransaction {
   idempotencyKey String                   @unique @map("idempotency_key") @db.VarChar(120)
   spinResultId   String?                  @map("spin_result_id") @db.Char(36)
   transferId     String?                  @map("transfer_id") @db.Char(36)
+  allocationId   String?                  @map("allocation_id") @db.Char(36)
   actorUserId    String?                  @map("actor_user_id") @db.Char(36)
   reason         String?                  @db.VarChar(500)
   createdAt      DateTime                 @default(now()) @map("created_at") @db.DateTime(3)
@@ -442,6 +452,7 @@ model InventoryTransaction {
   inventory  DealerGiftInventory @relation(fields: [inventoryId], references: [id], onDelete: Restrict)
   spinResult SpinResult?         @relation(fields: [spinResultId], references: [id], onDelete: Restrict)
   transfer   InventoryTransfer?  @relation(fields: [transferId], references: [id], onDelete: Restrict)
+  allocation StockAllocation?    @relation(fields: [allocationId], references: [id], onDelete: Restrict)
   actor      User?               @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
 
   @@index([inventoryId, createdAt])
@@ -835,6 +846,84 @@ enum CentralStockMovement {
   DAMAGE
   WRITE_OFF
   DISPOSE
+  /// Given to a campaign.
+  ALLOCATE
+}
+
+enum AllocationKind {
+  FIRST
+  ADDITIONAL
+}
+
+/// Gifts that went from in-house stock to a campaign. Its ID is the request ID, so it cannot be saved twice.
+model StockAllocation {
+  id          String         @id @db.Char(36)
+  reference   String         @unique @db.VarChar(40)
+  campaignId  String         @map("campaign_id") @db.Char(36)
+  dealerId    String         @map("dealer_id") @db.Char(36)
+  kind        AllocationKind
+  reason      String?        @db.VarChar(500)
+  actorUserId String?        @map("actor_user_id") @db.Char(36)
+  createdAt   DateTime       @default(now()) @map("created_at") @db.DateTime(3)
+
+  campaign     Campaign               @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  dealer       Dealer                 @relation(fields: [dealerId], references: [id], onDelete: Restrict)
+  actor        User?                  @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  items        StockAllocationItem[]
+  transactions InventoryTransaction[]
+  requests     StockRequest[]
+
+  @@index([campaignId, createdAt])
+  @@index([createdAt])
+  @@map("stock_allocations")
+}
+
+model StockAllocationItem {
+  allocationId String @map("allocation_id") @db.Char(36)
+  giftId       String @map("gift_id") @db.Char(36)
+  quantity     Int
+
+  allocation StockAllocation @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+  gift       GiftMaster      @relation(fields: [giftId], references: [id], onDelete: Restrict)
+
+  @@id([allocationId, giftId])
+  @@map("stock_allocation_items")
+}
+
+enum StockRequestStatus {
+  OPEN
+  GIVEN
+  DECLINED
+  WITHDRAWN
+}
+
+/// A coordinator asks for more of a gift. Its ID is the request ID.
+model StockRequest {
+  id            String             @id @db.Char(36)
+  reference     String             @unique @db.VarChar(40)
+  campaignId    String             @map("campaign_id") @db.Char(36)
+  dealerId      String             @map("dealer_id") @db.Char(36)
+  giftId        String             @map("gift_id") @db.Char(36)
+  quantity      Int
+  note          String?            @db.VarChar(500)
+  status        StockRequestStatus @default(OPEN)
+  requestedById String?            @map("requested_by_id") @db.Char(36)
+  createdAt     DateTime           @default(now()) @map("created_at") @db.DateTime(3)
+  closedById    String?            @map("closed_by_id") @db.Char(36)
+  closedAt      DateTime?          @map("closed_at") @db.DateTime(3)
+  answer        String?            @db.VarChar(500)
+  allocationId  String?            @map("allocation_id") @db.Char(36)
+
+  campaign    Campaign         @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  dealer      Dealer           @relation(fields: [dealerId], references: [id], onDelete: Restrict)
+  gift        GiftMaster       @relation(fields: [giftId], references: [id], onDelete: Restrict)
+  requestedBy User?            @relation("RequestedBy", fields: [requestedById], references: [id], onDelete: Restrict)
+  closedBy    User?            @relation("RequestClosedBy", fields: [closedById], references: [id], onDelete: Restrict)
+  allocation  StockAllocation? @relation(fields: [allocationId], references: [id], onDelete: Restrict)
+
+  @@index([status, createdAt])
+  @@index([campaignId, dealerId, giftId, status])
+  @@map("stock_requests")
 }
 
 /// The ledger. Rows are only added. The totals of central_stock are the sums of the two changes.
@@ -850,6 +939,8 @@ model CentralStockTransaction {
   /// Stops the same event being applied twice.
   idempotencyKey  String               @unique @map("idempotency_key") @db.VarChar(120)
   receiptId       String?              @map("receipt_id") @db.Char(36)
+  /// Text, so that the line still says where the gifts went after the campaign was deleted.
+  campaignName    String?              @map("campaign_name") @db.VarChar(160)
   actorUserId     String?              @map("actor_user_id") @db.Char(36)
   reason          String?              @db.VarChar(500)
   createdAt       DateTime             @default(now()) @map("created_at") @db.DateTime(3)

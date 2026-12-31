@@ -1,10 +1,11 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Req, Res } from '@nestjs/common';
-import { centralChangeSchema, giftStockSchema, pageSchema, purchaseCreateSchema, purchaseUpdateSchema, reasonSchema, receiptSchema, supplierSchema } from '@bigday/validation';
+import { allocationSchema, centralChangeSchema, giftStockSchema, pageSchema, purchaseCreateSchema, purchaseUpdateSchema, reasonSchema, receiptSchema, stockRequestSchema, supplierSchema } from '@bigday/validation';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { Admin, RequirePermission, type AdminAccess } from '../access/access.js';
 import { listSchema, type ListQuery } from '../common/list.js';
 import { ZodPipe } from '../common/zod.pipe.js';
+import { AllocationsService } from './allocations.service.js';
 import { CentralStockService } from './central-stock.service.js';
 import { PurchasesService } from './purchases.service.js';
 
@@ -12,14 +13,33 @@ const Id = (name = 'id') => Param(name, ParseUUIDPipe);
 const day = z.preprocess(v => v || undefined, z.iso.date('Enter a valid date.').optional());
 const stockSchema = listSchema.extend({ level: z.enum(['OK', 'LOW', 'OUT']).optional() });
 const search = z.string().trim().max(100).default('');
-const ledgerSchema = pageSchema.extend({ search, giftId: z.uuid().optional(), type: z.enum(['OPENING', 'RECEIVE', 'RECEIVE_REVERSAL', 'ADJUST', 'DAMAGE', 'WRITE_OFF', 'DISPOSE']).optional(), from: day, to: day });
+const ledgerSchema = pageSchema.extend({ search, giftId: z.uuid().optional(), type: z.enum(['OPENING', 'RECEIVE', 'RECEIVE_REVERSAL', 'ADJUST', 'DAMAGE', 'WRITE_OFF', 'DISPOSE', 'ALLOCATE']).optional(), from: day, to: day });
 const purchasesSchema = pageSchema.extend({ search, supplierId: z.uuid().optional(), status: z.enum(['ORDERED', 'PARTLY_RECEIVED', 'RECEIVED', 'CANCELLED']).optional() });
+const allocationsSchema = pageSchema.extend({ campaignId: z.uuid().optional() });
+const requestsSchema = allocationsSchema.extend({ status: z.enum(['OPEN', 'GIVEN', 'DECLINED', 'WITHDRAWN']).optional() });
 type Of<S extends z.ZodType> = z.output<S>;
 
-/** In-house stock, suppliers and purchases. For the people who buy gifts, not for dealers. */
+/** In-house stock, suppliers, purchases and what campaigns get from it. For the people who buy gifts; coordinators only ask for more. */
 @Controller('admin')
 export class CentralController {
-  constructor(private readonly stock: CentralStockService, private readonly purchases: PurchasesService) {}
+  constructor(private readonly stock: CentralStockService, private readonly purchases: PurchasesService, private readonly allocations: AllocationsService) {}
+
+  @RequirePermission('central.view') @Get('campaigns/:id/stock')
+  campaignStock(@Id() id: string) { return this.allocations.campaign(id); }
+  @RequirePermission('central.view') @Get('central/allocations')
+  allocationList(@Query(new ZodPipe(allocationsSchema)) q: Of<typeof allocationsSchema>) { return this.allocations.list(q); }
+  @RequirePermission('central.manage') @Post('central/allocations') @HttpCode(200)
+  allocate(@Body(new ZodPipe(allocationSchema)) body: Of<typeof allocationSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.allocations.allocate(body, admin, req); }
+
+  /** Branding sees all requests, coordinators those of their dealers. */
+  @RequirePermission('stock_requests.view') @Get('stock-requests')
+  requests(@Query(new ZodPipe(requestsSchema)) q: Of<typeof requestsSchema>, @Admin() admin: AdminAccess) { return this.allocations.requests(admin, q); }
+  @RequirePermission('inventory.manage') @Post('stock-requests') @HttpCode(200)
+  ask(@Body(new ZodPipe(stockRequestSchema)) body: Of<typeof stockRequestSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.allocations.ask(body, admin, req); }
+  @RequirePermission('inventory.manage') @Post('stock-requests/:id/withdraw') @HttpCode(200)
+  withdraw(@Id() id: string, @Admin() admin: AdminAccess, @Req() req: Request) { return this.allocations.close(id, 'WITHDRAWN', null, admin, req); }
+  @RequirePermission('central.manage') @Post('stock-requests/:id/decline') @HttpCode(200)
+  decline(@Id() id: string, @Body(new ZodPipe(reasonSchema)) { reason }: Of<typeof reasonSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.allocations.close(id, 'DECLINED', reason, admin, req); }
 
   @RequirePermission('central.view') @Get('central/stock')
   list(@Query(new ZodPipe(stockSchema)) q: Of<typeof stockSchema>) { return this.stock.list(q); }

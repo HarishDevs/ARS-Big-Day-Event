@@ -60,7 +60,7 @@ export class DeletingService {
       if (own) counts.push({ label: 'In-house stock, with its history', count: own.available + own.damaged });
       const purchases = await db.giftPurchaseItem.count({ where: { giftId: id } });
       if (purchases) counts.push({ label: 'Purchases it is taken out of', count: purchases });
-    }
+    } else if (kind !== 'customers' && await db.stockAllocation.count({ where: kind === 'campaigns' ? { campaignId: id } : { dealerId: id } })) notes.push('Gifts that came from in-house stock are not put back there. The in-house history keeps showing where they went.');
     if (kind === 'gifts') notes.push('It is taken off every campaign’s wheel, and the entries of customers who won it are deleted too. To only stop using it, set the gift to inactive instead.');
     if (kind === 'customers') notes.push('Waiting gifts go back to stock. Gifts already given stay counted as given.', 'Afterwards this mobile number can take part again.');
     if (n('sent')) notes.push(`${n('sent')} ${n('sent') === 1 ? 'lead was' : 'leads were'} already sent to Salesforce and must be deleted there.`);
@@ -149,6 +149,17 @@ export class DeletingService {
       await tx.$executeRaw`DELETE t FROM inventory_transfers t WHERE ${mine}`;
     }
     await tx.$executeRaw`DELETE i FROM dealer_gift_inventory i WHERE ${stock}`;
+    // What was given out stays out, so the lines of in-house stock stay too. They name the campaign as text.
+    if (kind === 'gifts') {
+      await tx.stockRequest.deleteMany({ where: { giftId: id } });
+      const given = (await tx.stockAllocationItem.findMany({ where: { giftId: id }, select: { allocationId: true } })).map(a => a.allocationId);
+      await tx.stockAllocationItem.deleteMany({ where: { giftId: id } });
+      await each(given, ids => tx.$executeRaw`DELETE a FROM stock_allocations a LEFT JOIN stock_allocation_items i ON i.allocation_id = a.id WHERE a.id IN (${ids}) AND i.allocation_id IS NULL`);
+    } else {
+      await tx.$executeRaw`DELETE FROM stock_requests WHERE ${place}`;
+      await tx.$executeRaw`DELETE i FROM stock_allocation_items i JOIN stock_allocations a ON a.id = i.allocation_id WHERE a.${place}`;
+      await tx.$executeRaw`DELETE FROM stock_allocations WHERE ${place}`;
+    }
     await tx.$executeRaw`DELETE i FROM campaign_gifts i WHERE ${stock}`;
     if (kind === 'gifts') {
       await this.purchasesOf(tx, id);
@@ -205,6 +216,9 @@ export class DeletingService {
     await tx.inventoryTransfer.updateMany({ where: { actorUserId: id }, data: { actorUserId: null } });
     await tx.giftIssuance.updateMany({ where: { closedById: id }, data: { closedById: null } });
     await tx.centralStockTransaction.updateMany({ where: { actorUserId: id }, data: { actorUserId: null } });
+    await tx.stockAllocation.updateMany({ where: { actorUserId: id }, data: { actorUserId: null } });
+    await tx.stockRequest.updateMany({ where: { requestedById: id }, data: { requestedById: null } });
+    await tx.stockRequest.updateMany({ where: { closedById: id }, data: { closedById: null } });
     await tx.giftPurchase.updateMany({ where: { createdById: id }, data: { createdById: null } });
     await tx.giftReceipt.updateMany({ where: { receivedById: id }, data: { receivedById: null } });
     await tx.giftReceipt.updateMany({ where: { reversedById: id }, data: { reversedById: null } });

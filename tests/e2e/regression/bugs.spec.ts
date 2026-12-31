@@ -96,10 +96,11 @@ test('BUG-012: a form opened right after saving shows the new stock, not the old
   let release = () => {};
   const held = new Promise<void>(done => { release = done; });
   await page.route(/admin\/inventory\?/, async route => { await held; await route.continue(); });
-  await list.row(a.name).getByRole('button', { name: /^Add/ }).click();
-  await list.dialog.getByLabel('How many arrived?').fill('5');
+  await list.row(a.name).getByRole('button', { name: /^Count/ }).click();
+  await list.dialog.getByLabel('How many are at the dealer now?').fill('15');
+  await list.dialog.getByLabel('Reason').fill('Counted again');
   await list.save();
-  await expect(page.getByText(/^Added 5 to/)).toBeVisible();
+  await expect(page.getByText(/corrected to 15/)).toBeVisible();
   await list.row(a.name).getByRole('button', { name: /^Move/ }).click();
   await expect(list.dialog).toContainText('10 available');
   release();
@@ -160,14 +161,16 @@ test('BUG-016: two people editing one campaign: the second is told, keeps what t
   await expect(page.getByText('Details saved.')).toBeVisible();
   expect((await call('GET', `/admin/campaigns/${campaign.id}`, boss)).data).toMatchObject({ name: campaign.name, description: 'Mine, typed for ten minutes' });
 
-  const dealers = page.getByRole('form', { name: 'Dealers' });
+  const dealers = page.getByRole('form', { name: 'Dealer' });
   await dealers.getByLabel(new RegExp(first.code)).uncheck();
   await expect(dealers).toContainText(`the QR codes of ${first.name} stop working`);
-  await call('PUT', `/admin/campaigns/${campaign.id}/dealers`, boss, { dealerIds: [first.id, second.id] });
-  await dealers.getByRole('button', { name: 'Save dealers' }).click();
+  await call('PUT', `/admin/campaigns/${campaign.id}/dealers`, boss, { dealerIds: [second.id] });
+  await dealers.getByRole('button', { name: 'Save dealer' }).click();
   await expect(dealers.getByRole('alert').first()).toContainText('Someone else changed this');
-  await dealers.getByRole('button', { name: 'Show the current dealers' }).click();
-  await expect(dealers.getByRole('group')).toContainText('Taking part (2)');
+  await dealers.getByRole('button', { name: 'Show who takes part now' }).click();
+  await expect(dealers.getByLabel(new RegExp(second.code))).toBeChecked();
+  await call('PUT', `/admin/campaigns/${campaign.id}/dealers`, boss, { dealerIds: [first.id] });
+  await page.reload();
 
   const wheel = page.getByRole('form', { name: 'Gifts on the wheel' });
   await wheel.getByRole('combobox', { name: 'Dealer' }).selectOption(first.id);
@@ -195,7 +198,7 @@ test('BUG-019: a dealer that is unticked stays in the list, also when there are 
   for (let i = 0; i < 21; i++) await bench.dealer(`AAA ${unique()}`);
   const dealer = await bench.dealer(`Zzz ${unique()}`), campaign = await bench.campaign([dealer], [[3]], ['Mug']);
   await page.goto(`/admin/campaigns/${campaign.id}`);
-  const box = page.getByRole('form', { name: 'Dealers' }).getByLabel(new RegExp(dealer.code));
+  const box = page.getByRole('form', { name: 'Dealer' }).getByLabel(new RegExp(dealer.code));
   await expect(page.getByText('Search to see more dealers.')).toBeVisible();
   await box.click();
   await expect(box).not.toBeChecked();

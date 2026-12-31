@@ -7,7 +7,7 @@ import { ScopeFilters } from '@/components/scope-filters';
 import { showDate } from '@/lib/dates';
 
 const MOVEMENT: Record<StockMovement, string> = {
-  ALLOCATE: 'First stock', RECEIVE: 'Added', ADJUST: 'Corrected', TRANSFER_IN: 'Moved in', TRANSFER_OUT: 'Moved out', RESERVE: 'Won', ISSUE: 'Given', RELEASE: 'Returned to stock',
+  ALLOCATE: 'First stock', RECEIVE: 'More stock', ADJUST: 'Corrected', TRANSFER_IN: 'Moved in', TRANSFER_OUT: 'Moved out', RESERVE: 'Won', ISSUE: 'Given', RELEASE: 'Returned to stock',
 };
 /** The change to available stock. Giving a gift changes nothing here, because it left when it was won. */
 const effect = ({ type, quantity }: LedgerRow) => (type === 'ISSUE' ? '0' : type === 'RESERVE' || type === 'TRANSFER_OUT' ? `−${quantity}` : quantity < 0 ? `−${-quantity}` : `+${quantity}`);

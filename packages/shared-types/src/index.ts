@@ -30,6 +30,7 @@ export const PERMISSIONS = {
   'gifts.manage': ['BRANDING_ADMIN'],
   'central.view': ['BRANDING_ADMIN'],
   'central.manage': ['BRANDING_ADMIN'],
+  'stock_requests.view': [...COORDINATORS, 'BRANDING_ADMIN'],
   'inventory.view': COORDINATORS,
   'inventory.manage': COORDINATORS,
   'inventory.transfer': ['CENTRAL_COORDINATOR'],
@@ -305,17 +306,35 @@ export interface CentralStockRow {
   available: number; damaged: number;
   /** Everything accepted from suppliers, less what was reversed. */
   received: number;
+  /** Everything given to campaigns. */
+  allocated: number;
   minimum: number; level: StockLevel; unit: string; unitCost: Money | null; supplier: { id: string; name: string } | null;
   /** Without any movement yet, the first number is the opening stock. */
   isNew: boolean;
 }
 /** ADJUST: a count. DAMAGE: found broken. WRITE_OFF: lost. DISPOSE: broken ones thrown away. */
-export type CentralMovement = 'OPENING' | 'RECEIVE' | 'RECEIVE_REVERSAL' | 'ADJUST' | 'DAMAGE' | 'WRITE_OFF' | 'DISPOSE';
+export type CentralMovement = 'OPENING' | 'RECEIVE' | 'RECEIVE_REVERSAL' | 'ADJUST' | 'DAMAGE' | 'WRITE_OFF' | 'DISPOSE' | 'ALLOCATE';
 export interface CentralLedgerRow {
   id: string; at: string; gift: string; giftId: string; type: CentralMovement; availableChange: number; damagedChange: number; availableAfter: number; damagedAfter: number;
-  reference: string; purchaseId: string | null; by: string | null; reason: string | null;
+  reference: string; purchaseId: string | null; campaign: string | null; by: string | null; reason: string | null;
 }
 export interface CentralCheck { checked: number; wrong: string[] }
+type Named = { id: string; code: string; name: string };
+/** What a campaign has of each gift on its wheel, and what in-house stock could still give. */
+export interface CampaignStock {
+  dealers: { dealer: Named; active: boolean; gifts: { gift: Named & { image: ImageRef | null; status: RecordStatus }; onWheel: boolean; unit: string; inHouse: number; total: number; available: number; reserved: number; issued: number }[] }[];
+}
+export type AllocationKind = 'FIRST' | 'ADDITIONAL';
+export interface Allocation { id: string; reference: string; at: string; kind: AllocationKind; campaign: Named; dealer: Named; items: { gift: Named; quantity: number }[]; reason: string | null; by: string | null }
+export type StockRequestStatus = 'OPEN' | 'GIVEN' | 'DECLINED' | 'WITHDRAWN';
+export interface StockRequest {
+  id: string; reference: string; at: string; status: StockRequestStatus; campaign: Named & { status: CampaignStatus }; dealer: Named; gift: Named; quantity: number; note: string | null; by: string | null;
+  /** In-house stock now. Only for those who may see it. */
+  inHouse: number | null;
+  answer: string | null; answeredBy: string | null; answeredAt: string | null;
+  /** What was given for it, which can be another number than was asked for. */
+  given: number | null;
+}
 export interface Supplier { id: string; name: string; contactPerson: string | null; phone: string | null; email: string | null; address: string | null; status: RecordStatus }
 export type PurchaseStatus = 'ORDERED' | 'PARTLY_RECEIVED' | 'RECEIVED' | 'CANCELLED';
 /** Dates of purchases are days, such as 2026-12-30. */

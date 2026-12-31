@@ -170,7 +170,13 @@ const stockTarget = {
   /** Made once per form, so sending the same form twice counts once. */
   requestId: z.uuid(), campaignId: z.uuid(), dealerId: z.uuid(), giftId: z.uuid(),
 };
-export const stockAddSchema = z.object({ ...stockTarget, quantity: quantity.min(1, 'Enter at least 1.'), reason: optionalText(500) });
+const giftQuantities = z.array(z.object({ giftId: z.uuid(), quantity: quantity.min(1, 'Enter at least 1.') })).min(1, 'Enter how many to give.').max(50, 'Use at most 50 gifts at once.')
+  .refine(items => new Set(items.map(i => i.giftId)).size === items.length, 'List each gift once.');
+/** From in-house stock to a campaign. requestIds: the requests of coordinators that this answers. */
+export const allocationSchema = z.object({
+  requestId: z.uuid(), campaignId: z.uuid(), dealerId: z.uuid('Choose a dealer.'), items: giftQuantities, reason: optionalText(500), requestIds: z.array(z.uuid()).max(50).transform(v => [...new Set(v)]).default([]),
+});
+export const stockRequestSchema = z.object({ ...stockTarget, quantity: quantity.min(1, 'Enter at least 1.'), note: optionalText(500) });
 /** counted and expected cover everything physically at the dealer: available and reserved. */
 export const stockCountSchema = z.object({
   ...stockTarget, counted: quantity.min(0, 'Enter 0 or more.'), expected: z.number().int().min(0),

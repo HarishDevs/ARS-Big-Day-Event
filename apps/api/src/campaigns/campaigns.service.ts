@@ -120,13 +120,14 @@ export class CampaignsService {
     return this.one(id, admin);
   }
 
-  /** Dealers left out are removed, or switched off if gifts or visitors are already linked to them. */
+  /** One dealer per campaign. Campaigns from before that rule keep the dealers they have, but get no others. Dealers left out are removed, or switched off if gifts or visitors are already linked to them. */
   async setDealers(id: string, { dealerIds, seenIds }: { dealerIds: string[]; seenIds?: string[] | undefined }, admin: AdminAccess, req: Request): Promise<CampaignDetail> {
     await this.locked(id, async (tx, campaign) => {
       const now = await tx.campaignDealer.findMany({ where: { campaignId: id }, include: { dealer: { select: { code: true } }, _count: { select: { gifts: true, participations: true, qrCodes: true } } } });
       const current = new Map(now.map(d => [d.dealerId, d]));
       if (seenIds && [...seenIds].sort().join() !== now.filter(d => d.status === 'ACTIVE').map(d => d.dealerId).sort().join()) throw conflict(CHANGED, { seenIds: CHANGED });
       const wanted = new Set(dealerIds);
+      if (dealerIds.length > 1 && !dealerIds.every(d => current.get(d)?.status === 'ACTIVE')) throw new AppError('VALIDATION_FAILED', 422, 'A campaign has one dealer. Make another campaign for the other dealer.', { dealerIds: 'Choose one dealer.' });
       const on = dealerIds.filter(d => current.get(d)?.status !== 'ACTIVE');
       if (await tx.dealer.count({ where: { id: { in: on }, status: 'ACTIVE' } }) !== on.length)
         throw new AppError('VALIDATION_FAILED', 422, 'One of these dealers is inactive or no longer exists.', { dealerIds: 'One of these dealers is inactive or no longer exists.' });

@@ -28,7 +28,7 @@ Last updated: 2026-12-31
 - Since 0.18.0 the customer pages and posters work in five languages (D35). The translations are Claude's; nobody who speaks the languages has checked them (Q16).
 - Version 0.19.0 adds the WhatsApp message to customers who received a gift (D36). Tested against a stand-in only; off until its template is approved (Q17). Not yet on GoDaddy.
 - Audit of missing features on 2026-12-30, from the code only: 9 gaps to close before a real campaign, 18 useful ones, 8 bugs. See the [report](documentation/TESTING/reports/FEATURE_COMPLETENESS.md), which also lists questions for the user (Q18).
-- Central gift stock (D37 to D41): step 1 of 5 is built on the branch `gift-stock`, tested locally: suppliers, purchases, deliveries, in-house stock and its history. Campaigns do not take from it yet; that is step 2. Not in `main` or on the live site.
+- Central gift stock (D37 to D41): steps 1 and 2 of 5 are built on the branch `gift-stock`, tested locally: suppliers, purchases, deliveries, in-house stock with its history, giving gifts to a campaign, requests of coordinators, and one dealer per campaign. Next: step 3, gifts without a spin. Not in `main` or on the live site.
 - The improvements of the user experience audit are in `main` since 2026-12-31, not published and without a version number.
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
@@ -115,3 +115,4 @@ Last updated: 2026-12-31
 - 2026-12-30: Built step 1 of central gift stock, with a migration that adds eight tables. Found while testing: many people changing one gift at the same moment sometimes got an error, though the stock stayed right; fixed by locking in another order.
 - 2026-12-31: The user agreed to merge the improvements of that audit into `main`. Not published: no version number yet.
 - 2026-12-31: The user decided that a person may play at several dealers (D42), which answers Q19.
+- 2026-12-31: Built step 2 of central gift stock, with a migration that adds three tables and two optional columns. Coordinators can no longer add stock; a count cannot create stock where nothing was ever given. While testing `main` after the merge, one WhatsApp queue test failed once after a 50-second wait for a database lock and passed four times after that. The cause of the wait was not found; the queue now repeats a status change after such a conflict. All 240 tests and 156 browser runs pass, and the load test gave 96 of 96 gifts with no stock error.

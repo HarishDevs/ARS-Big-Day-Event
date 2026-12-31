@@ -12,6 +12,7 @@ import { FIREBASE_KEYS, FirebaseService, googleKeys } from './admin-auth/firebas
 import { AuditService } from './audit/audit.service.js';
 import { BrandingController } from './branding/branding.controller.js';
 import { BrandingService } from './branding/branding.service.js';
+import { AllocationsService } from './central/allocations.service.js';
 import { CentralController } from './central/central.controller.js';
 import { CentralStockService } from './central/central-stock.service.js';
 import { PurchasesService } from './central/purchases.service.js';
@@ -82,7 +83,7 @@ class AdminAuthModule {
 
 @Module({
   controllers: [UsersController, DealersController, FilesController, GiftsController, CampaignsController, BrandingController, InventoryController, CollectionsController, PlayController, SalesforceController, ReportsController, SettingsController, DeletingController, CentralController],
-  providers: [UsersService, CampaignsService, BrandingService, InventoryService, CollectionsService, GiftMessages, PlayService, SalesforceClient, SalesforceService, SalesforceSync, DashboardService, ReportsService, DeletingService, CentralStockService, PurchasesService],
+  providers: [UsersService, CampaignsService, BrandingService, InventoryService, CollectionsService, GiftMessages, PlayService, SalesforceClient, SalesforceService, SalesforceSync, DashboardService, ReportsService, DeletingService, CentralStockService, PurchasesService, AllocationsService],
 })
 class MainModule {}
 
