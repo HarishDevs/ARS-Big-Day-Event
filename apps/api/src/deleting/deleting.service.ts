@@ -149,6 +149,18 @@ export class DeletingService {
       await tx.$executeRaw`DELETE t FROM inventory_transfers t WHERE ${mine}`;
     }
     await tx.$executeRaw`DELETE i FROM dealer_gift_inventory i WHERE ${stock}`;
+    // Gifts given without a spin, and returns. Their lines in the stock history went above.
+    const own = kind === 'gifts' ? sql`gift_id = ${id}` : place;
+    const wanted = kind === 'gifts' ? sql`r.id IN (SELECT return_id FROM stock_return_items WHERE gift_id = ${id}) AND NOT EXISTS (SELECT 1 FROM stock_return_items o WHERE o.return_id = r.id AND o.gift_id <> ${id})` : sql`r.${place}`;
+    await tx.$executeRaw`DELETE a FROM stock_attachments a JOIN gift_distributions d ON d.id = a.distribution_id WHERE d.${own}`;
+    await tx.$executeRaw`DELETE FROM gift_distributions WHERE ${own}`;
+    const returns = (await tx.$queryRaw<{ id: string }[]>`SELECT r.id FROM stock_returns r WHERE ${wanted}`).map(r => r.id);
+    if (kind === 'gifts') await tx.stockReturnItem.deleteMany({ where: { giftId: id } });
+    await each(returns, async ids => {
+      await tx.$executeRaw`DELETE FROM stock_attachments WHERE return_id IN (${ids})`;
+      await tx.$executeRaw`DELETE FROM stock_return_items WHERE return_id IN (${ids})`;
+      await tx.$executeRaw`DELETE FROM stock_returns WHERE id IN (${ids})`;
+    });
     // What was given out stays out, so the lines of in-house stock stay too. They name the campaign as text.
     if (kind === 'gifts') {
       await tx.stockRequest.deleteMany({ where: { giftId: id } });
@@ -205,6 +217,12 @@ export class DeletingService {
     for (const { issuance } of spins) if (issuance?.status === 'RESERVED' && await this.stock.close(tx, issuance.id, 'CANCELLED', { actorUserId: admin.userId })) returned++;
     // The stock history has to add up, so its lines stay without the customer. A reason typed by staff could name them.
     await tx.inventoryTransaction.updateMany({ where: { spinResultId: { in: spins.map(s => s.id) } }, data: { spinResultId: null, reason: 'Customer deleted' } });
+    // Gifts given to the same number without a spin stay counted, but no longer say to whom.
+    const { mobileLookupHash } = await tx.customer.findUniqueOrThrow({ where: { id }, select: { mobileLookupHash: true } });
+    const given = (await tx.giftDistribution.findMany({ where: { mobileLookupHash }, select: { id: true } })).map(d => d.id);
+    await tx.stockAttachment.deleteMany({ where: { distributionId: { in: given } } });
+    await tx.inventoryTransaction.updateMany({ where: { distributionId: { in: given } }, data: { reason: null } });
+    await tx.giftDistribution.updateMany({ where: { id: { in: given } }, data: { recipientName: 'Customer deleted', recipientReference: null, mobileLookupHash: null, mobileEncrypted: null, mobileLast4: null, remarks: null, reverseReason: null } });
     await this.entriesGone(tx, found.map(p => p.id));
     await this.customersWithoutEntries(tx, [id]);
     return { entries: found.length, giftsReturned: returned };
@@ -219,6 +237,11 @@ export class DeletingService {
     await tx.stockAllocation.updateMany({ where: { actorUserId: id }, data: { actorUserId: null } });
     await tx.stockRequest.updateMany({ where: { requestedById: id }, data: { requestedById: null } });
     await tx.stockRequest.updateMany({ where: { closedById: id }, data: { closedById: null } });
+    await tx.giftDistribution.updateMany({ where: { actorUserId: id }, data: { actorUserId: null } });
+    await tx.giftDistribution.updateMany({ where: { reversedById: id }, data: { reversedById: null } });
+    await tx.stockReturn.updateMany({ where: { actorUserId: id }, data: { actorUserId: null } });
+    await tx.stockReturn.updateMany({ where: { reversedById: id }, data: { reversedById: null } });
+    await tx.campaign.updateMany({ where: { stockClosedById: id }, data: { stockClosedById: null } });
     await tx.giftPurchase.updateMany({ where: { createdById: id }, data: { createdById: null } });
     await tx.giftReceipt.updateMany({ where: { receivedById: id }, data: { receivedById: null } });
     await tx.giftReceipt.updateMany({ where: { reversedById: id }, data: { reversedById: null } });

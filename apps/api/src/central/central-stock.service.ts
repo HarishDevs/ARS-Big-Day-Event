@@ -71,6 +71,7 @@ export class CentralStockService {
         return {
           gift: { id, code, name, category, sku, status, image: imageRef(imageId) }, available: s?.available ?? 0, damaged: s?.damaged ?? 0,
           received: mine.reduce((n, x) => n + (x.type === 'RECEIVE' || x.type === 'RECEIVE_REVERSAL' ? x._sum.availableChange ?? 0 : 0), 0),
+          returned: mine.reduce((n, x) => n + (x.type === 'RETURN' ? x._sum.availableChange ?? 0 : 0), 0),
           allocated: -mine.reduce((n, x) => n + (x.type === 'ALLOCATE' ? x._sum.availableChange ?? 0 : 0), 0), minimum: s?.minimum ?? 0, level: levelOf(s?.available ?? 0, s?.minimum ?? 0), unit: s?.unit ?? 'Nos', unitCost: s?.unitCost?.toFixed(2) ?? null, supplier: s?.supplier ?? null, isNew: !mine.length,
         };
       });

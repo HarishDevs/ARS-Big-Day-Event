@@ -49,14 +49,14 @@ export class InventoryService {
     const rows = inventoryTransaction.findMany({
       where, ...slice(q), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: {
-        actor: { select: { name: true } }, transfer: { select: { reference: true } }, allocation: { select: { reference: true } }, spinResult: { select: { participation: { select: { reference: true } } } },
+        actor: { select: { name: true } }, transfer: { select: { reference: true } }, allocation: { select: { reference: true } }, distribution: { select: { reference: true } }, stockReturn: { select: { reference: true } }, spinResult: { select: { participation: { select: { reference: true } } } },
         inventory: { select: { campaignGift: { select: { gift: { select: { name: true } }, campaignDealer: { select: { campaign: { select: { name: true } }, dealer: { select: { name: true } } } } } } } },
       },
     });
     return pageOf(q, rows.then(list => list.map(r => ({
       id: r.id, at: r.createdAt.toISOString(), type: r.type, quantity: r.quantity, availableAfter: r.availableAfter, reservedAfter: r.reservedAfter, issuedAfter: r.issuedAfter,
       campaign: r.inventory.campaignGift.campaignDealer.campaign.name, dealer: r.inventory.campaignGift.campaignDealer.dealer.name, gift: r.inventory.campaignGift.gift.name,
-      by: r.actor?.name ?? null, reason: r.reason, reference: r.transfer?.reference ?? r.allocation?.reference ?? r.spinResult?.participation.reference ?? null,
+      by: r.actor?.name ?? null, reason: r.reason, reference: r.transfer?.reference ?? r.allocation?.reference ?? r.distribution?.reference ?? r.stockReturn?.reference ?? r.spinResult?.participation.reference ?? null,
     }))), inventoryTransaction.count({ where }));
   }
 
@@ -115,7 +115,7 @@ export class InventoryService {
       const wrong = rows.filter(r => {
         const of = (type: StockMovement) => sum.get(`${r.id}:${type}`) ?? 0;
         return r.allocated !== of('ALLOCATE') || r.received !== of('RECEIVE') || r.adjusted !== of('ADJUST') || r.transferIn !== of('TRANSFER_IN') || r.transferOut !== of('TRANSFER_OUT')
-          || r.issued !== of('ISSUE') || r.reserved !== of('RESERVE') - of('ISSUE') - of('RELEASE');
+          || r.issued !== of('ISSUE') || r.distributed !== of('GIVE') || r.returned !== of('RETURN') || r.damaged !== of('DAMAGE') || r.missing !== of('MISSING') || r.reserved !== of('RESERVE') - of('ISSUE') - of('RELEASE');
       });
       return { checked: rows.length, wrong: wrong.map(({ campaignGift: { gift, campaignDealer } }) => ({ campaign: campaignDealer.campaign.name, dealer: campaignDealer.dealer.name, gift: gift.name })) };
     }, { isolationLevel: 'RepeatableRead', timeout: 20_000 });
@@ -131,10 +131,10 @@ export class InventoryService {
   private async change(input: Target, quantity: number, admin: AdminAccess, work: (tx: Tx, row: DealerGiftInventory) => Promise<DealerGiftInventory>) {
     requireDealer(admin, input.dealerId);
     return totals(await this.stock.transaction(async tx => {
-      await this.lock(tx, input.campaignId);
+      const campaign = await this.lock(tx, input.campaignId);
       const row = await this.row(tx, input);
       const done = await tx.inventoryTransaction.findUnique({ where: { idempotencyKey: `count:${input.requestId}` } });
-      if (!done) return work(tx, row);
+      if (!done) { this.requireStockOpen(campaign); return work(tx, row); }
       if (done.inventoryId !== row.id || done.actorUserId !== admin.userId) throw conflict('This request was already used.');
       if (done.quantity !== quantity) throw conflict(ALREADY_SAVED);
       return row;
@@ -148,6 +148,10 @@ export class InventoryService {
   }
   requireOpen(campaign: Campaign): void {
     if (campaign.status === 'COMPLETED' || campaign.status === 'ARCHIVED') throw conflict('This campaign is finished, so stock can no longer be added or moved.');
+  }
+  /** After closing, every gift is accounted for and nothing may move. */
+  requireStockOpen(campaign: Campaign): void {
+    if (campaign.stockClosedAt) throw conflict('The stock of this campaign is closed. Branding can open it again.');
   }
   /** Locks and reads the latest totals, creating an empty row the first time. */
   async row(tx: Tx, { campaignId, dealerId, giftId }: Omit<Target, 'requestId'>, missing = 'This gift is not on this dealer\'s wheel.'): Promise<DealerGiftInventory> {
@@ -165,4 +169,7 @@ export class InventoryService {
   }
 }
 
-export const totals = (i: DealerGiftInventory | null) => ({ total: i ? i.available + i.reserved + i.issued : 0, available: i?.available ?? 0, reserved: i?.reserved ?? 0, issued: i?.issued ?? 0 });
+export function totals(i: DealerGiftInventory | null) {
+  const { available = 0, reserved = 0, issued = 0, distributed = 0, returned = 0, damaged = 0, missing = 0 } = i ?? {};
+  return { total: available + reserved + issued + distributed + returned + damaged + missing, available, reserved, issued, distributed, returned, damaged, missing };
+}

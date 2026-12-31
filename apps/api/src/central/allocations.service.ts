@@ -90,12 +90,12 @@ export class AllocationsService {
   async campaign(id: string): Promise<CampaignStock> {
     await this.stock.expireDue();
     const db = this.database.client;
-    await db.campaign.findUniqueOrThrow({ where: { id }, select: { id: true } });
+    const { status: campaignStatus, stockClosedAt, stockClosedBy } = await db.campaign.findUniqueOrThrow({ where: { id }, select: { status: true, stockClosedAt: true, stockClosedBy: { select: { name: true } } } });
     const dealers = await db.campaignDealer.findMany({
       where: { campaignId: id }, orderBy: [{ dealer: { name: 'asc' } }, { dealerId: 'asc' }],
       include: { dealer: named, gifts: { orderBy: [{ displayOrder: 'asc' }, { id: 'asc' }], include: { inventory: true, gift: { include: { centralStock: true } } } } },
     });
-    return { dealers: dealers.map(({ dealer, status, gifts }) => ({
+    return { status: campaignStatus, closed: stockClosedAt && { at: stockClosedAt.toISOString(), by: stockClosedBy?.name ?? null }, dealers: dealers.map(({ dealer, status, gifts }) => ({
       dealer, active: status === 'ACTIVE',
       gifts: gifts.map(({ gift, inventory, status, displayImageId }) => ({
         gift: { id: gift.id, code: gift.code, name: gift.name, status: gift.status, image: imageRef(displayImageId ?? gift.imageId) }, onWheel: status === 'ACTIVE',

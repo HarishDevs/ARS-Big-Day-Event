@@ -11,8 +11,8 @@ import { CryptoService } from '../common/crypto.service.js';
 import { dayOf } from '../common/days.js';
 import { literal, pageOf, slice, type ListQuery } from '../common/list.js';
 import { DatabaseService } from '../database/database.module.js';
-import { readImage } from '../files/image.js';
 import { SettingsService } from '../settings/settings.service.js';
+import { documentType, fileName } from './attachments.service.js';
 import { CentralStockService, referenceOf } from './central-stock.service.js';
 
 type Tx = Prisma.TransactionClient;
@@ -206,7 +206,7 @@ export class PurchasesService {
   // ---------- Invoice ----------
 
   async saveInvoice(id: string, body: unknown, admin: AdminAccess, req: Request): Promise<{ saved: true }> {
-    const type = Buffer.isBuffer(body) ? (body.subarray(0, 5).toString('latin1') === '%PDF-' ? 'application/pdf' : readImage(body)?.type) : undefined;
+    const type = documentType(body);
     if (!type || !Buffer.isBuffer(body)) throw invalid({ invoice: 'Use a PDF, PNG, JPEG or WebP file of at most 1 MB.' });
     const file = { mimeType: type, bytes: new Uint8Array(body), createdAt: new Date() };
     await this.stock.transaction(async tx => {
@@ -219,7 +219,7 @@ export class PurchasesService {
 
   async invoice(id: string): Promise<{ name: string; type: string; bytes: Buffer }> {
     const { purchase, mimeType, bytes } = await this.database.client.giftInvoice.findUniqueOrThrow({ where: { purchaseId: id }, include: { purchase: { select: { number: true } } } });
-    return { name: `${purchase.number}.${mimeType === 'application/pdf' ? 'pdf' : mimeType.slice(6).replace('jpeg', 'jpg')}`, type: mimeType, bytes: Buffer.from(bytes) };
+    return { name: fileName(purchase.number, mimeType), type: mimeType, bytes: Buffer.from(bytes) };
   }
 
   // ---------- Parts ----------

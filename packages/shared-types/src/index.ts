@@ -141,11 +141,11 @@ export interface StockRow {
   dealer: { id: string; code: string; name: string };
   gift: { id: string; code: string; name: string; image: ImageRef | null };
   onWheel: boolean;
-  /** Everything that came in, less what was moved away, with corrections. */
+  /** Everything that came in, less what was moved to another dealer, with corrections. The seven numbers below add up to it. */
   total: number;
-  available: number; reserved: number; issued: number;
+  available: number; reserved: number; issued: number; distributed: number; returned: number; damaged: number; missing: number;
 }
-export type StockMovement = 'ALLOCATE' | 'RECEIVE' | 'ADJUST' | 'TRANSFER_IN' | 'TRANSFER_OUT' | 'RESERVE' | 'ISSUE' | 'RELEASE';
+export type StockMovement = 'ALLOCATE' | 'RECEIVE' | 'ADJUST' | 'TRANSFER_IN' | 'TRANSFER_OUT' | 'RESERVE' | 'ISSUE' | 'RELEASE' | 'GIVE' | 'RETURN' | 'DAMAGE' | 'MISSING';
 export interface LedgerRow {
   id: string; at: string; type: StockMovement; quantity: number; availableAfter: number; reservedAfter: number; issuedAfter: number;
   campaign: string; dealer: string; gift: string; by: string | null; reason: string | null;
@@ -306,6 +306,8 @@ export interface CentralStockRow {
   available: number; damaged: number;
   /** Everything accepted from suppliers, less what was reversed. */
   received: number;
+  /** Good ones that came back from campaigns. */
+  returned: number;
   /** Everything given to campaigns. */
   allocated: number;
   minimum: number; level: StockLevel; unit: string; unitCost: Money | null; supplier: { id: string; name: string } | null;
@@ -313,7 +315,7 @@ export interface CentralStockRow {
   isNew: boolean;
 }
 /** ADJUST: a count. DAMAGE: found broken. WRITE_OFF: lost. DISPOSE: broken ones thrown away. */
-export type CentralMovement = 'OPENING' | 'RECEIVE' | 'RECEIVE_REVERSAL' | 'ADJUST' | 'DAMAGE' | 'WRITE_OFF' | 'DISPOSE' | 'ALLOCATE';
+export type CentralMovement = 'OPENING' | 'RECEIVE' | 'RECEIVE_REVERSAL' | 'ADJUST' | 'DAMAGE' | 'WRITE_OFF' | 'DISPOSE' | 'ALLOCATE' | 'RETURN';
 export interface CentralLedgerRow {
   id: string; at: string; gift: string; giftId: string; type: CentralMovement; availableChange: number; damagedChange: number; availableAfter: number; damagedAfter: number;
   reference: string; purchaseId: string | null; campaign: string | null; by: string | null; reason: string | null;
@@ -322,10 +324,23 @@ export interface CentralCheck { checked: number; wrong: string[] }
 type Named = { id: string; code: string; name: string };
 /** What a campaign has of each gift on its wheel, and what in-house stock could still give. */
 export interface CampaignStock {
-  dealers: { dealer: Named; active: boolean; gifts: { gift: Named & { image: ImageRef | null; status: RecordStatus }; onWheel: boolean; unit: string; inHouse: number; total: number; available: number; reserved: number; issued: number }[] }[];
+  status: CampaignStatus; closed: { at: string; by: string | null } | null;
+  dealers: { dealer: Named; active: boolean; gifts: { gift: Named & { image: ImageRef | null; status: RecordStatus }; onWheel: boolean; unit: string; inHouse: number; total: number; available: number; reserved: number; issued: number; distributed: number; returned: number; damaged: number; missing: number }[] }[];
 }
 export type AllocationKind = 'FIRST' | 'ADDITIONAL';
 export interface Allocation { id: string; reference: string; at: string; kind: AllocationKind; campaign: Named; dealer: Named; items: { gift: Named; quantity: number }[]; reason: string | null; by: string | null }
+export const RECIPIENT_TYPES = { CUSTOMER: 'Customer', EMPLOYEE: 'Employee', DEALER: 'Dealer staff', GUEST: 'Guest', OTHER: 'Other' } as const;
+export type RecipientType = keyof typeof RECIPIENT_TYPES;
+type Undone = { at: string; by: string | null; reason: string | null } | null;
+/** A gift given without a spin. givenOn is a day. mobile has all ten digits. closed: the stock of its campaign is closed, so it cannot be undone. */
+export interface Distribution {
+  id: string; reference: string; givenOn: string; at: string; campaign: Named; dealer: Named; gift: Named; quantity: number; recipientName: string; recipientType: RecipientType; recipientReference: string | null; mobile: string | null;
+  remarks: string | null; by: string | null; hasAttachment: boolean; closed: boolean; reversed: Undone;
+}
+export interface StockReturn {
+  id: string; reference: string; returnedOn: string; at: string; campaign: Named; dealer: Named; returnedBy: string | null; remarks: string | null; by: string | null; hasAttachment: boolean;
+  items: { gift: Named; expected: number; returned: number; damaged: number; missing: number }[]; reversed: Undone;
+}
 export type StockRequestStatus = 'OPEN' | 'GIVEN' | 'DECLINED' | 'WITHDRAWN';
 export interface StockRequest {
   id: string; reference: string; at: string; status: StockRequestStatus; campaign: Named & { status: CampaignStatus }; dealer: Named; gift: Named; quantity: number; note: string | null; by: string | null;

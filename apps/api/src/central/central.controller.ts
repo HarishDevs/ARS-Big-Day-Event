@@ -1,11 +1,14 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Req, Res } from '@nestjs/common';
-import { allocationSchema, centralChangeSchema, giftStockSchema, pageSchema, purchaseCreateSchema, purchaseUpdateSchema, reasonSchema, receiptSchema, stockRequestSchema, supplierSchema } from '@bigday/validation';
+import { allocationSchema, centralChangeSchema, distributionSchema, giftStockSchema, pageSchema, purchaseCreateSchema, purchaseUpdateSchema, reasonSchema, receiptSchema, stockCloseSchema, stockRequestSchema, stockReturnSchema, supplierSchema } from '@bigday/validation';
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 import { Admin, RequirePermission, type AdminAccess } from '../access/access.js';
 import { listSchema, type ListQuery } from '../common/list.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { AllocationsService } from './allocations.service.js';
+import { sendFile } from './attachments.service.js';
+import { DistributionsService } from './distributions.service.js';
+import { ReturnsService } from './returns.service.js';
 import { CentralStockService } from './central-stock.service.js';
 import { PurchasesService } from './purchases.service.js';
 
@@ -13,16 +16,17 @@ const Id = (name = 'id') => Param(name, ParseUUIDPipe);
 const day = z.preprocess(v => v || undefined, z.iso.date('Enter a valid date.').optional());
 const stockSchema = listSchema.extend({ level: z.enum(['OK', 'LOW', 'OUT']).optional() });
 const search = z.string().trim().max(100).default('');
-const ledgerSchema = pageSchema.extend({ search, giftId: z.uuid().optional(), type: z.enum(['OPENING', 'RECEIVE', 'RECEIVE_REVERSAL', 'ADJUST', 'DAMAGE', 'WRITE_OFF', 'DISPOSE', 'ALLOCATE']).optional(), from: day, to: day });
+const ledgerSchema = pageSchema.extend({ search, giftId: z.uuid().optional(), type: z.enum(['OPENING', 'RECEIVE', 'RECEIVE_REVERSAL', 'ADJUST', 'DAMAGE', 'WRITE_OFF', 'DISPOSE', 'ALLOCATE', 'RETURN']).optional(), from: day, to: day });
 const purchasesSchema = pageSchema.extend({ search, supplierId: z.uuid().optional(), status: z.enum(['ORDERED', 'PARTLY_RECEIVED', 'RECEIVED', 'CANCELLED']).optional() });
 const allocationsSchema = pageSchema.extend({ campaignId: z.uuid().optional() });
 const requestsSchema = allocationsSchema.extend({ status: z.enum(['OPEN', 'GIVEN', 'DECLINED', 'WITHDRAWN']).optional() });
+const distributionsSchema = allocationsSchema.extend({ search, dealerId: z.uuid().optional(), giftId: z.uuid().optional(), from: day, to: day, state: z.enum(['GIVEN', 'UNDONE']).optional() });
 type Of<S extends z.ZodType> = z.output<S>;
 
 /** In-house stock, suppliers, purchases and what campaigns get from it. For the people who buy gifts; coordinators only ask for more. */
 @Controller('admin')
 export class CentralController {
-  constructor(private readonly stock: CentralStockService, private readonly purchases: PurchasesService, private readonly allocations: AllocationsService) {}
+  constructor(private readonly stock: CentralStockService, private readonly purchases: PurchasesService, private readonly allocations: AllocationsService, private readonly distributions: DistributionsService, private readonly returns: ReturnsService) {}
 
   @RequirePermission('central.view') @Get('campaigns/:id/stock')
   campaignStock(@Id() id: string) { return this.allocations.campaign(id); }
@@ -30,6 +34,31 @@ export class CentralController {
   allocationList(@Query(new ZodPipe(allocationsSchema)) q: Of<typeof allocationsSchema>) { return this.allocations.list(q); }
   @RequirePermission('central.manage') @Post('central/allocations') @HttpCode(200)
   allocate(@Body(new ZodPipe(allocationSchema)) body: Of<typeof allocationSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.allocations.allocate(body, admin, req); }
+
+  @RequirePermission('central.view') @Get('central/returns')
+  returnList(@Query(new ZodPipe(allocationsSchema)) q: Of<typeof allocationsSchema>) { return this.returns.list(q); }
+  @RequirePermission('central.manage') @Post('central/returns') @HttpCode(200)
+  giveBack(@Body(new ZodPipe(stockReturnSchema)) body: Of<typeof stockReturnSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.returns.save(body, admin, req); }
+  @RequirePermission('central.manage') @Post('central/returns/:id/reverse') @HttpCode(200)
+  undoReturn(@Id() id: string, @Body(new ZodPipe(reasonSchema)) { reason }: Of<typeof reasonSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.returns.reverse(id, reason, admin, req); }
+  @RequirePermission('central.manage') @Put('central/returns/:id/file')
+  saveReturnFile(@Id() id: string, @Admin() admin: AdminAccess, @Req() req: Request) { return this.returns.attach(id, req.body, admin, req); }
+  @RequirePermission('central.view') @Get('central/returns/:id/file')
+  async returnFile(@Id() id: string, @Res() res: Response): Promise<void> { sendFile(res, await this.returns.attachment(id)); }
+  @RequirePermission('central.manage') @Put('campaigns/:id/stock/closed')
+  close(@Id() id: string, @Body(new ZodPipe(stockCloseSchema)) { closed, reason }: Of<typeof stockCloseSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.returns.setClosed(id, closed, reason, admin, req); }
+
+  /** Gifts given without a spin. Branding sees all, coordinators those of their dealers. */
+  @RequirePermission('collections.issue', 'central.view') @Get('distributions')
+  given(@Query(new ZodPipe(distributionsSchema)) q: Of<typeof distributionsSchema>, @Admin() admin: AdminAccess) { return this.distributions.list(admin, q); }
+  @RequirePermission('collections.issue', 'central.manage') @Post('distributions') @HttpCode(200)
+  give(@Body(new ZodPipe(distributionSchema)) body: Of<typeof distributionSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.distributions.give(body, admin, req); }
+  @RequirePermission('collections.cancel', 'central.manage') @Post('distributions/:id/reverse') @HttpCode(200)
+  undoGiven(@Id() id: string, @Body(new ZodPipe(reasonSchema)) { reason }: Of<typeof reasonSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.distributions.reverse(id, reason, admin, req); }
+  @RequirePermission('collections.issue', 'central.manage') @Put('distributions/:id/file')
+  saveGivenFile(@Id() id: string, @Admin() admin: AdminAccess, @Req() req: Request) { return this.distributions.attach(id, req.body, admin, req); }
+  @RequirePermission('collections.issue', 'central.view') @Get('distributions/:id/file')
+  async givenFile(@Id() id: string, @Admin() admin: AdminAccess, @Res() res: Response): Promise<void> { sendFile(res, await this.distributions.attachment(id, admin)); }
 
   /** Branding sees all requests, coordinators those of their dealers. */
   @RequirePermission('stock_requests.view') @Get('stock-requests')
@@ -77,11 +106,8 @@ export class CentralController {
   /** The body is the file itself. app.ts limits its size. */
   @RequirePermission('central.manage') @Put('purchases/:id/invoice')
   saveInvoice(@Id() id: string, @Admin() admin: AdminAccess, @Req() req: Request) { return this.purchases.saveInvoice(id, req.body, admin, req); }
-  /** Always a download: a file from outside is never opened as a page of this site. */
   @RequirePermission('central.view') @Get('purchases/:id/invoice')
   async invoice(@Id() id: string, @Res() res: Response): Promise<void> {
-    const { name, type, bytes } = await this.purchases.invoice(id);
-    res.set({ 'Content-Type': type, 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; sandbox" });
-    res.send(bytes);
+    sendFile(res, await this.purchases.invoice(id));
   }
 }
