@@ -28,7 +28,7 @@ const FIELDS: Record<Exclude<SettingName, 'SMS_PROVIDER'>, Field> = {
   SMARTPING_TEXT: { label: 'Message', hint: 'Exactly the text approved for the template, with {code} where the code goes.', long: true, on: 'smartping' },
   CEOITBOX_API_KEY: { label: 'CEOITBox API key' }, CEOITBOX_PHONE_ID: { label: 'Phone ID (optional)' }, CEOITBOX_TEMPLATE: { label: 'Template name' }, CEOITBOX_LANGUAGE: { label: 'Template language' },
   GIFT_MESSAGE: { label: 'Send a WhatsApp message when a gift is given' },
-  GIFT_MESSAGE_TEMPLATE: { label: 'Template name', hint: 'The approved template. It gets three values: name, gift and campaign.' }, GIFT_MESSAGE_LANGUAGE: { label: 'Template language', hint: 'Such as en or en_US, as it was approved.' },
+  GIFT_MESSAGE_TEMPLATE: { label: 'Template name', hint: 'The approved template. It gets four values: name, campaign, gift, and the campaign again.' }, GIFT_MESSAGE_LANGUAGE: { label: 'Template language', hint: 'Such as en or en_US, as it was approved.' },
   COMMUNITY_LINK: { label: 'WhatsApp group or community', hint: 'The invitation link, which starts with https://chat.whatsapp.com/' }, WEBSITE_LINK: { label: 'ARS website', hint: 'The full address, with https://' },
   FIREBASE_PROJECT_ID: { label: 'Project ID' }, FIREBASE_WEB_API_KEY: { label: 'Web API key' }, FIREBASE_AUTH_DOMAIN: { label: 'Auth domain', hint: 'Ends in .firebaseapp.com.' },
   SALESFORCE_LOGIN_URL: { label: 'My Domain address', hint: 'Such as https://yourcompany.my.salesforce.com' }, SALESFORCE_CLIENT_ID: { label: 'Client ID' }, SALESFORCE_CLIENT_SECRET: { label: 'Client secret' },

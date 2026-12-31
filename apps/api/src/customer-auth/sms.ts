@@ -103,7 +103,7 @@ async function sendTemplate(c: Pick<AppConfig, 'CEOITBOX_API_KEY' | 'CEOITBOX_PH
   if (!res.ok || !reply?.waMessageId) throw new SmsRefused(`http ${res.status}`, res.status === 429 || res.status === 503);
   return { providerMessageId: String(reply.waMessageId).slice(0, 120) };
 }
-/** The values of the gift template, in this order: {{1}} name, {{2}} gift, {{3}} campaign. */
+/** The values of the gift template, in this order: {{1}} name, {{2}} campaign, {{3}} gift, {{4}} campaign again. The approved text depends on it: see documentation/DEPLOYMENT/WHATSAPP.md. */
 export interface GiftThanks { mobile: string; name: string; gift: string; campaign: string }
 export interface GiftSender { send(message: GiftThanks): Promise<{ providerMessageId?: string }> }
 /** Tells a customer on WhatsApp that the gift was received. */
@@ -111,7 +111,7 @@ export class CeoitboxGiftSender implements GiftSender {
   constructor(private readonly config: Pick<AppConfig, 'CEOITBOX_API_KEY' | 'CEOITBOX_PHONE_ID' | 'GIFT_MESSAGE_TEMPLATE' | 'GIFT_MESSAGE_LANGUAGE'>, private readonly address = CEOITBOX) {}
   send({ mobile, name, gift, campaign }: GiftThanks) {
     // WhatsApp refuses values that are empty or have line breaks or long gaps.
-    const values = [name, gift, campaign].map(v => v.replace(/\s+/g, ' ').trim() || '-');
+    const values = [name, campaign, gift, campaign].map(v => v.replace(/\s+/g, ' ').trim() || '-');
     return sendTemplate(this.config, this.address, { templateName: this.config.GIFT_MESSAGE_TEMPLATE!, language: this.config.GIFT_MESSAGE_LANGUAGE, mobile, values });
   }
 }

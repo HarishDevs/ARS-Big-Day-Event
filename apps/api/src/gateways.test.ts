@@ -59,12 +59,14 @@ test('CEOITBox: sends the approved template with the code as its only value', as
   await assert.rejects(sender.send(message), e => { assert.equal(smsFailure(e), 'http 400'); return true; });
 });
 
-test('gift message: sends name, gift and campaign to the approved template, and only a busy gateway is worth another try', async () => {
+test('gift message: sends name, campaign, gift and campaign to the approved template, and only a busy gateway is worth another try', async () => {
   reply = { status: 200, body: '{"waMessageId":"wamid.10"}' };
   const sender = new CeoitboxGiftSender(loadConfig({ ...env, GIFT_MESSAGE_TEMPLATE: 'gift_received_v1' }), address);
-  const thanks = { mobile: '+919876543210', name: ' Anbu\n\tKumar ', gift: 'Steel     Bottle', campaign: '' };
+  const thanks = { mobile: '+919876543210', name: ' Anbu\n\tKumar ', gift: 'Steel     Bottle', campaign: 'Big\nDay' };
   assert.deepEqual(await sender.send(thanks), { providerMessageId: 'wamid.10' });
-  assert.deepEqual(got.at(-1)!.body, { templateName: 'gift_received_v1', language: 'en', to: '919876543210', templateVariables: ['Anbu Kumar', 'Steel Bottle', '-'] });
+  assert.deepEqual(got.at(-1)!.body, { templateName: 'gift_received_v1', language: 'en', to: '919876543210', templateVariables: ['Anbu Kumar', 'Big Day', 'Steel Bottle', 'Big Day'] });
+  await sender.send({ ...thanks, campaign: ' ' });
+  assert.deepEqual(got.at(-1)!.body.templateVariables, ['Anbu Kumar', '-', 'Steel Bottle', '-']);
   for (const [status, retry] of [[400, false], [401, false], [429, true], [500, false], [503, true], [200, false]] as const) {
     reply = { status, body: '{"error":"Anbu 919876543210"}' };
     await assert.rejects(sender.send(thanks), e => { assert.deepEqual([smsFailure(e), (e as SmsRefused).retry], [`http ${status}`, retry]); return true; });

@@ -8,22 +8,38 @@ WhatsApp only delivers messages like this from an approved template. Submit it i
 
 | Field | Enter |
 |---|---|
-| Name | `bigday_gift_received_v1` |
+| Name | `bigday_gift_received_v2` |
 | Language | English (`en`) |
-| Category | Utility. WhatsApp may change it to Marketing because of the group button; that can cost more and has other rules |
-| Header, footer | None, or a footer such as `ARS Green Steel` |
+| Category | Marketing is the likely one: the text also speaks of future business, and one button leads to a group. Utility can be tried, but WhatsApp may refuse it or change it. Marketing can cost more, and customers can switch such messages off |
+| Header, footer | None. The text already ends with the name of the team |
 
-Body, exactly with these three places:
+Body, the user's text of 2026-12-31, exactly with these four places. WhatsApp makes text bold with one star on each side, not two:
 
 ```
-Hello {{1}}, thank you for taking part in ARS Big Day!
+Hello {{1}}! 🎉
 
-We confirm that you have received your gift: {{2}}, from {{3}}.
+Thank you for being a part of *{{2}}!*
 
-Thank you for choosing ARS Green Steel. We look forward to seeing you again.
+We are truly happy to have you as part of this wonderful celebration and delighted to confirm that you have received your gift – *{{3}}*, from *{{4}}*. 🎁
+
+Your association and trust mean a lot to us. We sincerely appreciate your connection with *ARS Green Steel*.
+
+We look forward to staying connected, strengthening our relationship and creating many more opportunities for successful business partnerships in the future.
+
+*We are happy to have you with us and look forward to growing together!* 💚
+
+Warm regards,
+*Team ARS Green Steel*
 ```
 
-Examples for the reviewer: `{{1}}` Kumar, `{{2}}` Steel bottle, `{{3}}` ARS Big Day.
+| Place | What the app fills in | Example for the reviewer |
+|---|---|---|
+| `{{1}}` | Name of the customer | Kumar |
+| `{{2}}` | Name of the campaign | ARS Big Day |
+| `{{3}}` | Name of the gift | Steel bottle |
+| `{{4}}` | Name of the campaign, again | ARS Big Day |
+
+The app sends these four values, in this order, only from the first version after 0.20.0. Versions 0.19.0 and 0.20.0 send three in another order: do not switch the message on with them.
 
 Buttons, both of the kind "Visit website" with a fixed (static) address:
 
