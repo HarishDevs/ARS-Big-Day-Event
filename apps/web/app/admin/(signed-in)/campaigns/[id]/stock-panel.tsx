@@ -54,7 +54,7 @@ export function StockPanel({ campaign, manage, onSaved }: { campaign: CampaignDe
             <div key={dealer.id}>
               <div className="title-row"><h3>{dealer.name}{!active && ' (no longer takes part)'}</h3>
                 {manage && !closed && <div className="dialog-actions">
-                  {gifts.some(g => g.available > 0) && <button type="button" className="button quiet" aria-label={`Take gifts back from ${dealer.name}`} onClick={() => setTaking(dealer.id)}><Icon name="back" />Take back</button>}
+                  {gifts.some(g => g.available > 0) && <button type="button" className="button quiet" aria-label={`Take back from ${dealer.name}`} onClick={() => setTaking(dealer.id)}><Icon name="back" />Take back</button>}
                   {active && !ended && possible.length > 0 && <button type="button" className="button" aria-label={`Give gifts to ${dealer.name}`} onClick={() => setOpen(dealer.id)}><Icon name="gift" />Give gifts</button>}
                 </div>}
               </div>

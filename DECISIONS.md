@@ -49,6 +49,8 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D40 | 2026-12-30 | No approvals in gift stock: entries count at once. The four roles stay; the specification's Branding User, Inventory Manager and Management are not added. |
 | D41 | 2026-12-30 | D32 also covers gift stock: Super Admins can delete campaigns, dealers and gifts with their stock history. Replaces the specification's rule that posted movements can never be deleted. |
 | D42 | 2026-12-31 | A person may play once at each dealer, also when the campaigns run at the same time. D5 stays: one entry per mobile number per campaign, and each campaign has one dealer (D39). |
+| D43 | 2026-12-31 | The WhatsApp message after a gift (D36) uses the user's own text, with four places: name, campaign, gift, campaign. It is in `documentation/DEPLOYMENT/WHATSAPP.md`. |
+| D44 | 2026-12-31 | The WhatsApp message has one button, to the ARS website. No button to a group or community. Changes D36. |
 
 ## Defaults awaiting confirmation
 
@@ -103,6 +105,8 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | P47 | The name shown for a won gift, and in its WhatsApp message, is the one given in that campaign, not a later one | Staff compare it with the person at the counter |
 | P48 | Filters and page of a list stand in the address; the search text does not | Back, refresh and links keep them. A search can be a name or number |
 | P49 | Gift stock follows the defaults in section 5 of the [plan](documentation/GIFT_STOCK_PLAN.md), among them: only good gifts of a delivery become available, prices are for Branding and Super Admins only, and a purchase needs no draft | The specification leaves these open |
+| P50 | Branding sees who got a gift without a spin, with the mobile number, and all gift stock reports, but not the customers who played. Changes P29 | Branding answers for these gifts; the specification asks for the reports |
+| P51 | Customers and Salesforce lists can be searched by mobile number, within a coordinator's own dealers. The home page shows failed customer codes of the last 24 hours, campaigns without gifts in stock, and a wrong `TRUST_PROXY_HOPS` | Gaps M1, M4, M6 and M7 of the feature audit, which need no decision |
 
 ## Old v3 page
 

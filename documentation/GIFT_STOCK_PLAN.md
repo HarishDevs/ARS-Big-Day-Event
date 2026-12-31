@@ -1,6 +1,6 @@
 # Plan: central gift stock and ledger
 
-Written 2026-12-30 from [GIFT_STOCK_SPEC.md](BRD/GIFT_STOCK_SPEC.md) and the code after 0.19.0. Steps 1 and 2 are built. The user decided the conflicts in section 2 on 2026-12-30 (D37 to D41).
+Written 2026-12-30 from [GIFT_STOCK_SPEC.md](BRD/GIFT_STOCK_SPEC.md) and the code after 0.19.0. All five steps are built. Section 1 shows the state before them. The user decided the conflicts in section 2 on 2026-12-30 (D37 to D41).
 
 ## 1. What exists, and what is missing
 
@@ -61,6 +61,7 @@ Only additions, so that an earlier version still runs:
 | `gift_distributions` | Gifts given without a spin, and their reversal |
 | `stock_returns`, `stock_return_items` | Returns, with damaged and missing |
 | `gift_invoices` | The scan or photo of an invoice, never public |
+| `stock_attachments` | A document or photo for a return or a gift without a spin, never public |
 
 Unit, cost, supplier and minimum level are in `central_stock`, not in `gift_master`: coordinators read gifts, and must not see prices. Opening stock, corrections and write-offs are lines in the ledger with their reason, so they need no table of their own.
 
@@ -72,9 +73,9 @@ Each step works by itself, with its tests, before the next begins.
 
 1. **Central stock (built on 2026-12-30, tested locally):** for Branding Admins and Super Admins: gift fields, suppliers, purchases, deliveries, opening stock, adjustments, central ledger. Test scenario 1.
 2. **Allocation (built on 2026-12-31, tested locally):** one dealer per campaign; first and additional, from the campaign page; requests; adding stock from nowhere ends. Scenarios 2, 4 and 6.
-3. **Distribution:** gifts without a spin, one or many, from a file; reversal. Scenarios 3 and 7.
-4. **Return and closing:** counting back, damaged, missing. Also for a dealer who left a campaign: until then gifts that are still there stay there. Scenarios 5 and 8.
-5. **Dashboard, reports, downloads, alerts.** Then the full test suite, a load test and the documents.
+3. **Distribution (built on 2026-12-31, tested locally):** gifts without a spin, one or many, from a file; reversal. Scenarios 3 and 7.
+4. **Return and closing (built on 2026-12-31, tested locally):** counting back, damaged, missing. Also for a dealer who left a campaign: until then gifts that are still there stay there. Scenarios 5 and 8.
+5. **Dashboard, reports, downloads, alerts (built on 2026-12-31, tested locally).** Then the full test suite, a load test and the documents.
 
 ## 5. Defaults, unless the user says otherwise
 
@@ -93,3 +94,9 @@ Each step works by itself, with its tests, before the next begins.
 - A coordinator has one waiting request per gift and dealer. Branding may give another number than was asked for.
 - A count at a dealer cannot create stock of a gift that was never given there.
 - A delivery whose gifts have partly left the store cannot be reversed. A count corrects it.
+- Coordinators enter gifts without a spin for their own dealers. Only Central Coordinators, Branding and Super Admins can undo an entry.
+- A file is saved in parts of 100 lines. Each line has an ID made from its content, so choosing the same or a corrected file again does not count anything twice. A line whose text was changed counts as a new one.
+- A return needs remarks if something is damaged or missing. Damaged gifts of a campaign do not come back into in-house stock; they are written off with the return.
+- Closing the stock of a campaign is a separate step, after the campaign has ended. It can be opened again with a reason.
+- Low stock at a campaign means at most a tenth of what it got.
+- A report can be printed up to 2,000 lines. The browser saves it as a PDF.

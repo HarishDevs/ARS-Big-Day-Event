@@ -77,8 +77,9 @@ test('gift message: cannot be switched on half set up, and the group link can on
   const full = { ...env, GIFT_MESSAGE: 'true', GIFT_MESSAGE_TEMPLATE: 'gift_received_v1', COMMUNITY_LINK: 'https://chat.whatsapp.com/AbC123xyz?mode=ac_t', WEBSITE_LINK: 'https://www.example.com/' };
   assert.equal(loadConfig(full).GIFT_MESSAGE, true);
   assert.equal(loadConfig({ ...full, COMMUNITY_LINK: 'https://whatsapp.com/channel/0029Va' }).GIFT_MESSAGE, true);
-  for (const missing of ['GIFT_MESSAGE_TEMPLATE', 'COMMUNITY_LINK', 'WEBSITE_LINK']) assert.throws(() => loadConfig({ ...full, [missing]: '' }), new RegExp(`${missing}: is needed`));
+  for (const missing of ['GIFT_MESSAGE_TEMPLATE', 'WEBSITE_LINK']) assert.throws(() => loadConfig({ ...full, [missing]: '' }), new RegExp(`${missing}: is needed`));
   assert.throws(() => loadConfig({ ...full, CEOITBOX_API_KEY: '' }), /GIFT_MESSAGE_TEMPLATE: needs the CEOITBox/);
+  assert.equal(loadConfig({ ...full, COMMUNITY_LINK: '' }).GIFT_MESSAGE, true, 'the template may have no group button');
   for (const COMMUNITY_LINK of ['http://chat.whatsapp.com/abc', 'https://chat.whatsapp.com.evil.example/abc', 'https://evil.example/chat.whatsapp.com/abc', 'https://chat.whatsapp.com/', 'javascript:alert(1)']) assert.throws(() => loadConfig({ ...full, COMMUNITY_LINK }), /COMMUNITY_LINK/, COMMUNITY_LINK);
   for (const WEBSITE_LINK of ['http://www.example.com', 'www.example.com', 'javascript:alert(1)', 'https://user:pass@example.com']) assert.throws(() => loadConfig({ ...full, WEBSITE_LINK }), /WEBSITE_LINK/, WEBSITE_LINK);
 });

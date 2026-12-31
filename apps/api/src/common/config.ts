@@ -132,7 +132,6 @@ export function problemsIn(c: Checked): { path: string; message: string }[] {
     if (!c.GIFT_MESSAGE_TEMPLATE) ctx.addIssue({ code: 'custom', path: ['GIFT_MESSAGE_TEMPLATE'], message: 'is needed to send the message' });
     else if (!c.CEOITBOX_API_KEY) ctx.addIssue({ code: 'custom', path: ['GIFT_MESSAGE_TEMPLATE'], message: 'needs the CEOITBox API key first, under WhatsApp' });
     // Without them a button of the message would lead nowhere.
-    if (!c.COMMUNITY_LINK) ctx.addIssue({ code: 'custom', path: ['COMMUNITY_LINK'], message: 'is needed for the button in the message' });
     if (!c.WEBSITE_LINK) ctx.addIssue({ code: 'custom', path: ['WEBSITE_LINK'], message: 'is needed for the button in the message' });
   }
   const salesforce = [c.SALESFORCE_LOGIN_URL, c.SALESFORCE_CLIENT_ID, c.SALESFORCE_CLIENT_SECRET].filter(Boolean).length;

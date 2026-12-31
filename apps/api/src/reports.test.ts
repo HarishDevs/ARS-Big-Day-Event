@@ -15,7 +15,7 @@ const today = dayOf(new Date(), ZONE);
 let n = 0;
 
 before(async () => {
-  t = await startTestApi('bigday_reports_test');
+  t = await startTestApi('bigday_reports_test', undefined, { SMS_PROVIDER: 'file' });
   ({ db } = t);
   [A, B, C] = await Promise.all(['A', 'B', 'C'].map(async c => (await db.dealer.create({ data: { code: `D-${c}`, name: `Dealer ${c}` } })).id)) as [string, string, string];
   boss = await t.sessionFor('SUPER_ADMIN'); central = await t.sessionFor('CENTRAL_COORDINATOR', [A, B]); dealerUser = await t.sessionFor('DEALER_COORDINATOR', [A]); branding = await t.sessionFor('BRANDING_ADMIN');

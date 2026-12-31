@@ -63,7 +63,7 @@ test('BUG-009: every admin page has a title of its own', async ({ page, as }) =>
     titles.add(await page.title());
   }
   expect(titles.size).toBe(5);
-  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Gifts' }).click();
+  await page.getByRole('navigation', { name: 'Admin' }).getByRole('link', { name: 'Gifts', exact: true }).click();
   await expect(page).toHaveTitle('Gifts | ARS Big Day');
 });
 

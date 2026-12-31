@@ -34,6 +34,14 @@ Base path: `/api/v1`
 | POST | `/admin/central/allocations` | Give gifts to a campaign, all or none: `requestId`, `campaignId`, `dealerId`, `items` (`giftId`, `quantity`), `reason`, `requestIds` (the requests it answers) |
 | GET, POST | `/admin/stock-requests` | Requests for more. Branding sees all; coordinators see those of their dealers, without the in-house number. Asking needs `inventory.manage` |
 | POST | `/admin/stock-requests/:id/decline`, `/admin/stock-requests/:id/withdraw` | Decline with a `reason` (`central.manage`); withdraw (`inventory.manage`) |
+| GET | `/admin/central/overview` | Totals, campaigns and 12 months of gift stock |
+| GET | `/admin/stock-alerts` | What needs attention; `full=1` also adds up both histories. Needs `stock_requests.view`; coordinators get their own dealers only |
+| GET, POST | `/admin/distributions` | Gifts without a spin, 1 to 100 at once, all or none; each item has its own `requestId`. Needs `collections.issue` or `central.view` to read, `collections.issue` or `central.manage` to add |
+| POST | `/admin/distributions/:id/reverse` | Undo with a `reason`. Needs `collections.cancel` or `central.manage` |
+| GET, POST | `/admin/central/returns` | What came back from a campaign: per gift `expected`, `returned`, `damaged`, `missing` |
+| POST | `/admin/central/returns/:id/reverse` | Undo with a `reason` |
+| GET, PUT | `/admin/distributions/:id/file`, `/admin/central/returns/:id/file` | A document or photo, up to 1 MB. Never public |
+| PUT | `/admin/campaigns/:id/stock/closed` | Close the stock (`closed`), or open it again with a `reason` |
 | GET, POST, PUT | `/admin/suppliers`, `/admin/suppliers/:id` | Suppliers |
 | GET, POST, PUT | `/admin/purchases`, `/admin/purchases/:id` | Purchases. After a delivery the goods and prices can no longer change |
 | POST | `/admin/purchases/:id/cancel` | With a `reason`; not while its gifts are in stock |

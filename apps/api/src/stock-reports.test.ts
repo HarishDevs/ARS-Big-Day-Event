@@ -127,5 +127,6 @@ test('home: texts by SMS of the last day, and campaigns without gifts', async ()
   await t.db.campaignGift.updateMany({ where: { campaignId: second }, data: { status: 'ACTIVE' } });
   await t.db.campaign.update({ where: { id: second }, data: { status: 'SCHEDULED', startsAt: new Date(Date.now() + 86_400_000), endsAt: new Date(Date.now() + 172_800_000) } });
   await ok(post('/admin/distributions', { campaignId: second, dealerId: elsewhere, items: [{ requestId: randomUUID(), giftId: cap, quantity: 1, givenOn: today(), recipientName: 'Asha', recipientType: 'GUEST' }] }, foreign));
-  assert.deepEqual((await ok(t.call('GET', '/admin/dashboard', brand))).setup.attention.map((a: any) => a.problems), [['No gifts in stock at Dealer B.']]);
+  const off = 'Codes by SMS are off, so nobody can take part. A Super Admin can set this up under Settings.';
+  assert.deepEqual((await ok(t.call('GET', '/admin/dashboard', brand))).setup.attention.map((a: any) => [a.name, a.problems]), [['Campaign ONE', [off]], ['Campaign TWO', ['No gifts in stock at Dealer B.', off]]]);
 });

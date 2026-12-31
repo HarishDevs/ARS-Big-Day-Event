@@ -29,7 +29,8 @@ Last updated: 2026-12-31
 - Version 0.19.0 adds the WhatsApp message to customers who received a gift (D36). Tested against a stand-in only; off until its template is approved (Q17). Not yet on GoDaddy.
 - Version 0.20.0 has the improvements of the user experience audit, without a migration. It contains 0.19.0. On GitHub, not yet pulled on GoDaddy.
 - Audit of missing features on 2026-12-30, from the code only: 9 gaps to close before a real campaign, 18 useful ones, 8 bugs. See the [report](documentation/TESTING/reports/FEATURE_COMPLETENESS.md), which also lists questions for the user (Q18).
-- Central gift stock (D37 to D41): steps 1 and 2 of 5 are built on the branch `gift-stock`, tested locally: suppliers, purchases, deliveries, in-house stock with its history, giving gifts to a campaign, requests of coordinators, and one dealer per campaign. Next: step 3, gifts without a spin. Not in `main` or on the live site.
+- Central gift stock (D37 to D41): all 5 steps are in version 0.21.0, tested locally: purchases, in-house stock, gifts to campaigns, gifts without a spin (also from a file), returns, closing, overview, alerts and 10 reports. It has 3 migrations that only add. On GitHub, not yet pulled on GoDaddy. In-house stock starts empty there: Branding has to enter the opening stock before gifts can be given to a campaign.
+- The WhatsApp message uses the user's text (D43) since 0.21.0. Versions 0.19.0 and 0.20.0 send other values: do not switch the message on with them.
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -52,8 +53,8 @@ Last updated: 2026-12-31
 | Q12 | How long to keep used SMS codes and ended customer sessions? They hold encrypted mobile numbers and go only when the customer, dealer or campaign is deleted. | Going live |
 | Q13 | Does GoDaddy back up the managed MySQL database, and how is it restored? If not, the app needs a backup of its own ([details](documentation/DEPLOYMENT/BACKUP.md)). | Going live |
 | Q14 | Test data on the live site can now be deleted by a Super Admin (D32), so a new database is not needed for that. Has it been deleted? The audit log keeps its lines. | Going live |
-| Q17 | For the WhatsApp message (D36): the approved template ([text and steps](documentation/DEPLOYMENT/WHATSAPP.md)), the link of the group or community, and which address is the ARS website? `www.arssteels.net` answers, but with a "Coming Soon" page. | Switching the message on |
-| Q18 | Which gaps of the feature audit to build, and its questions: how many dealers, gifts and users; CSV or Excel; whether a gift set to inactive should leave running wheels (today it can still be won, B2) | Setting up many dealers |
+| Q17 | For the WhatsApp message (D36): the approval of `bigday_gift_received_v1` (waiting on 2026-12-31), whether its button leads to `/website`, and which address is the ARS website? `www.arssteels.net` answers, but with a "Coming Soon" page. | Switching the message on |
+| Q18 | M1, M4, M6 and M7 are built. Which other gaps of the feature audit to build, and its questions: how many dealers, gifts and users; CSV or Excel; whether a gift set to inactive should leave running wheels (today it can still be won, B2) | Setting up many dealers |
 | Q7 | Campaign dates, dealers, gifts, quantities, terms | Phase 5 content |
 
 ## Log
@@ -117,3 +118,6 @@ Last updated: 2026-12-31
 - 2026-12-31: The user decided that a person may play at several dealers (D42), which answers Q19.
 - 2026-12-31: Built step 2 of central gift stock, with a migration that adds three tables and two optional columns. Coordinators can no longer add stock; a count cannot create stock where nothing was ever given. While testing `main` after the merge, one WhatsApp queue test failed once after a 50-second wait for a database lock and passed four times after that. The cause of the wait was not found; the queue now repeats a status change after such a conflict. All 240 tests and 156 browser runs pass, and the load test gave 96 of 96 gifts with no stock error.
 - 2026-12-31: The user asked to release the audit improvements: version 0.20.0.
+- 2026-12-31: The user asked to build everything in one go. Built steps 3 to 5 of gift stock and four small gaps of the feature audit. Found while testing: nobody could take gifts back once a campaign had ended; fixed.
+- 2026-12-31: The user supplied the text of the WhatsApp message (D43). The app now sends four values instead of three. The user submitted the template and wants no group button (D44); the group link is now optional.
+- 2026-12-31: The user asked to release it when the tests pass. All 261 automated tests, the 170 Playwright runs (two failed at first, were corrected and passed when repeated), the browser test and the load test pass: version 0.21.0.

@@ -268,6 +268,8 @@ test('coordinators see only their own dealers, and only Super Admins change anyt
   assert.deepEqual(list.items.map((l: { customer: string }) => l.customer), ['At A']);
   assert.equal(list.items[0].mobile, a.mobile.slice(3));
   assert.ok(!JSON.stringify(list).includes(b.mobile.slice(3)));
+  const find = async (mobile: string) => (await ok(t.call('GET', `/admin/salesforce/leads?search=${mobile.slice(3)}`, central))).total;
+  assert.deepEqual([await find(a.mobile), await find(b.mobile)], [1, 0], 'searching a number');
   const overview = await ok(t.call('GET', '/admin/salesforce', central));
   assert.deepEqual([overview.counts.PENDING, overview.settings, overview.connection, overview.lastRun], [1, null, null, null]);
   assert.equal((await t.call('GET', `/admin/salesforce/leads?dealerId=${dealerB}`, central)).status, 404);

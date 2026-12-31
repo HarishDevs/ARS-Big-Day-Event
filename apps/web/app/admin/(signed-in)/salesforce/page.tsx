@@ -61,7 +61,7 @@ export default function SalesforcePage() {
         </dl>
       </>}
       <div className="filters">
-        <Search list={list} placeholder="Name or reference" />
+        <Search list={list} placeholder="Name, mobile or reference" />
         <ScopeFilters list={list} />
         <Filter list={list} name="status" label="Status" all="All" options={STATUS} />
       </div>

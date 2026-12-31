@@ -95,9 +95,9 @@ test('@everywhere return: what is left comes back, damage needs a reason, and th
   await page.getByRole('region', { name: 'Stock needs attention' }).getByRole('listitem').filter({ hasText: campaign.name }).getByRole('link').click();
   const panel = page.getByRole('region', { name: 'Gift stock', exact: true });
   await expect(panel.getByText('The campaign has ended and 55 gifts are still at the dealer.')).toBeVisible();
-  await panel.getByRole('button', { name: `Take gifts back from ${dealer.name}` }).click();
+  await panel.getByRole('button', { name: `Take back from ${dealer.name}` }).click();
   const dialog = page.getByRole('dialog'), part = (name: string) => dialog.getByRole('group', { name });
-  await part(cap).getByRole('button', { name: /^All .* came back/ }).click();
+  await part(cap).getByRole('button', { name: /^All came back/ }).click();
   await part(mug).getByLabel('Good', { exact: true }).fill('51');
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog.getByText('Together at most 50.')).toBeVisible();
@@ -115,7 +115,7 @@ test('@everywhere return: what is left comes back, damage needs a reason, and th
   await panel.getByRole('button', { name: 'Close the stock' }).click();
   await dialog.getByRole('button', { name: 'Close the stock' }).click();
   await expect(panel.getByText(/Every gift is accounted for/)).toBeVisible();
-  await expect(panel.getByRole('button', { name: /^Give gifts|^Take gifts|^Undo/ })).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: /^Give gifts|^Take back|^Undo/ })).toHaveCount(0);
   await page.screenshot({ path: info.outputPath('closed.png'), fullPage: true });
   await panel.getByRole('button', { name: 'Open it again' }).click();
   await dialog.getByLabel('Reason').fill('One was found');

@@ -44,7 +44,7 @@ export default function GivenPage() {
           <td data-label="Given on"><span>{showDay(d.givenOn)}<small>{d.reference}, {d.by ?? 'deleted user'}</small></span></td>
           <td data-label="Status"><span><span className={`badge ${d.reversed ? '' : 'good'}`}>{d.reversed ? 'Undone' : 'Given'}</span>{d.reversed && <small>{[d.reversed.reason, d.reversed.by].filter(Boolean).join(', ')}</small>}</span></td>
           <td className="actions">
-            <button type="button" className="link" aria-label={`${d.hasAttachment ? 'Document' : 'Add a document'}: ${d.recipientName}`} onClick={() => setOpen({ entry: d, what: 'file' })}>{d.hasAttachment ? 'Document' : 'Add document'}</button>
+            <button type="button" className="link" aria-label={`${d.hasAttachment ? 'Document' : 'Add document'}: ${d.recipientName}`} onClick={() => setOpen({ entry: d, what: 'file' })}>{d.hasAttachment ? 'Document' : 'Add document'}</button>
             {undo && !d.reversed && !d.closed && <button type="button" className="link danger" aria-label={`Undo: ${d.recipientName}`} onClick={() => setOpen({ entry: d, what: 'undo' })}>Undo</button>}
           </td>
         </tr>

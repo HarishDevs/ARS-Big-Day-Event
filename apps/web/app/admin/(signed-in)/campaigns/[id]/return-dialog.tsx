@@ -48,7 +48,7 @@ export function ReturnDialog({ campaign, dealer, gifts, onClose, onSaved }: { ca
       {here.map(g => (
         <fieldset key={g.gift.id} className="return-gift">
           <legend>{g.gift.name}</legend>
-          <p className="muted">{showNumber(g.available)} should be there. <button type="button" className="link" aria-label={`All ${g.gift.name} came back in good order`} onClick={() => setTyped({ ...typed, [place(g.gift.id, 'returned')]: String(g.available), [place(g.gift.id, 'damaged')]: '', [place(g.gift.id, 'missing')]: '' })}>All came back</button></p>
+          <p className="muted">{showNumber(g.available)} should be there. <button type="button" className="link" aria-label={`All came back: ${g.gift.name}`} onClick={() => setTyped({ ...typed, [place(g.gift.id, 'returned')]: String(g.available), [place(g.gift.id, 'damaged')]: '', [place(g.gift.id, 'missing')]: '' })}>All came back</button></p>
           <div className="three">{KINDS.map(([kind, label]) => <Input key={kind} form={form} name={place(g.gift.id, kind)} label={label} inputMode="numeric" value={typed[place(g.gift.id, kind)] ?? ''} onChange={e => setTyped({ ...typed, [place(g.gift.id, kind)]: e.target.value })} />)}</div>
           <p role="status" className="muted">{left(g) > 0 ? `${showNumber(left(g))} stay with the campaign.` : left(g) === 0 ? 'All are accounted for.' : ''}</p>
         </fieldset>
