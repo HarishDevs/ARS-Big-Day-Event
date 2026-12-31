@@ -10,7 +10,7 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, UnsecuredJWT, t
 import { createApp } from './app.js';
 import { loadConfig, type AppConfig } from './common/config.js';
 import { CryptoService } from './common/crypto.service.js';
-import type { OtpMessage } from './customer-auth/sms.js';
+import { SmsRefused, type OtpMessage } from './customer-auth/sms.js';
 
 @Controller('undeclared')
 class UndeclaredController { @Get() get() { return 'open'; } }
@@ -20,8 +20,8 @@ class UndeclaredModule {}
 type Key = Awaited<ReturnType<typeof generateKeyPair>>['privateKey'];
 const PROJECT = 'bigday-test';
 const sent: OtpMessage[] = [], chats: OtpMessage[] = [];
-let smsFails = false;
-const sms = { name: 'test', send: async (m: OtpMessage) => { if (smsFails) throw new Error(`gateway said no to ${m.mobile}`); sent.push(m); return { providerMessageId: 'id-1' }; } };
+let smsFails = false, failure: Error | null = null;
+const sms = { name: 'test', send: async (m: OtpMessage) => { if (smsFails) throw failure ?? new Error(`gateway said no to ${m.mobile}`); sent.push(m); return { providerMessageId: 'id-1' }; } };
 
 const whatsapp = { name: 'test-chat', send: async (m: OtpMessage) => { chats.push(m); return {}; } };
 
@@ -212,6 +212,32 @@ test('customer: if the gateway fails, they can try again at once', async () => {
   assert.equal(failed.status, 503);
   assert.ok(!JSON.stringify(failed.error).includes(mobile.slice(3)));
   assert.equal((await sendOtp(mobile)).status, 200);
+});
+
+test('customer: a code that was certainly not sent does not cost one of the five; one that may have been sent does', async () => {
+  const limit = config.OTP_HOURLY_PER_MOBILE;
+  const failing = async (mobile: string, error: Error) => { smsFails = true; failure = error; try { return (await sendOtp(mobile)).status; } finally { smsFails = false; failure = null; } };
+  const hits = async (mobile: string) => (await db.rateLimitBucket.findFirst({ where: { bucketKey: `otp-send:${crypto.lookupHash('mobile', mobile)}` } }))?.hits;
+  const lucky = freshMobile();
+  await getCode(lucky); await allowResend(lucky);
+  for (let i = 0; i < limit + 3; i++) assert.equal(await failing(lucky, new SmsRefused('http 200, code 7001', false, true)), 503);
+  assert.equal(await failing(lucky, Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } })), 503);
+  assert.equal(await hits(lucky), 1);
+  // Codes that do go out are still limited, however many failed in between.
+  for (let i = 1; i < limit; i++) { await getCode(lucky); await allowResend(lucky); await failing(lucky, new SmsRefused('x', false, true)); }
+  assert.equal((await sendOtp(lucky)).status, 429);
+  const doubtful = freshMobile();
+  for (let i = 0; i < limit; i++) assert.equal(await failing(doubtful, i % 2 ? new SmsRefused('http 504') : new DOMException('late', 'TimeoutError')), 503);
+  assert.equal(await hits(doubtful), limit);
+  assert.equal((await sendOtp(doubtful)).status, 429);
+});
+
+test('customer: codes that were given back still count for the connection', async () => {
+  const url = await start({ OTP_HOURLY_PER_IP: 3, MOBILE_HASH_KEY: Buffer.alloc(32, 9) });
+  const mobile = freshMobile();
+  const go = () => call('POST', '/auth/otp/send', { url, body: { campaignCode: 'LIVE', dealerCode: 'D-A', mobile } });
+  smsFails = true; failure = new SmsRefused('x', false, true);
+  try { assert.deepEqual([(await go()).status, (await go()).status, (await go()).status, (await go()).status], [503, 503, 503, 429]); } finally { smsFails = false; failure = null; }
 });
 
 // ---------- Admin sign-in ----------

@@ -81,7 +81,7 @@ export class StockService {
   }
 
   /** Returns uncollected gifts to stock once their time is up. Called before stock is read or won, so it needs no scheduled job. */
-  async expireDue(): Promise<void> {
+  async expireDue(): Promise<number> {
     const due = await this.database.client.giftIssuance.findMany({
       where: { status: 'RESERVED', expiresAt: { lte: new Date() } }, orderBy: { expiresAt: 'asc' }, take: 50,
       select: { id: true, spinResult: { select: { participation: { select: { dealerId: true, reference: true } } } } },
@@ -92,6 +92,7 @@ export class StockService {
           await tx.auditLog.create({ data: { action: 'gift.expire', entityType: 'collection', entityId: id, dealerId: participation.dealerId, before: { status: 'RESERVED' }, after: { status: 'EXPIRED', reference: participation.reference, by: 'date' } } });
       });
     }
+    return due.length;
   }
 
   private async apply(tx: Tx, id: string, change: Change): Promise<DealerGiftInventory | null> {

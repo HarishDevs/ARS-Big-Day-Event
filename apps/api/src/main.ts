@@ -1,7 +1,7 @@
 import { reachDatabase } from '@bigday/database';
 import { createApp } from './app.js';
 import { loadConfig } from './common/config.js';
-import { prepareDatabase, sendGiftMessagesRegularly, sendLeadsRegularly } from './start.js';
+import { endReservationsRegularly, prepareDatabase, sendGiftMessagesRegularly, sendLeadsRegularly } from './start.js';
 import { loadWebsite } from './website.js';
 
 try {
@@ -16,7 +16,7 @@ try {
   // The host asks for this address, and allows only this port.
   if (website) await app.listen(Number(port), '0.0.0.0'); else await app.listen(port);
   // Always: the connection can be filled in later in the admin site. Nothing happens while sending is off.
-  if (config.SELF_SERVICE) { sendLeadsRegularly(app); sendGiftMessagesRegularly(app); }
+  if (config.SELF_SERVICE) { sendLeadsRegularly(app); sendGiftMessagesRegularly(app); endReservationsRegularly(app); }
   if (website) console.log(`ARS Big Day is running. Website and API: ${config.WEB_ORIGIN}`);
 } catch (error) {
   console.error(error instanceof Error ? error.message : 'The API could not start.');

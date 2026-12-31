@@ -5,6 +5,7 @@ export const te: Record<Phrase, string> = {
   'Language': 'భాష',
   'Progress': 'పురోగతి',
   'Mobile number': 'మొబైల్ నంబర్',
+  '{n} characters left.': 'ఇంకా {n} అక్షరాలు రాయవచ్చు.',
   'Your details': 'మీ వివరాలు',
   'Spin & play': 'చక్రం తిప్పండి',
   '(done)': '(పూర్తయింది)',

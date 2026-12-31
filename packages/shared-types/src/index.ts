@@ -104,10 +104,13 @@ export type WinningStrategy = 'UNIFORM_ELIGIBLE' | 'WEIGHTED';
 /** An extra registration question. Name, mobile number and consent are always asked. */
 export interface RegistrationField { key: string; label: string; type: 'text' | 'longtext' | 'choice'; required: boolean; options: string[] }
 export interface CampaignSummary { id: string; code: string; name: string; status: CampaignStatus; startsAt: string; endsAt: string; dealerCount: number }
-export interface CampaignDealerView { id: string; code: string; name: string; status: RecordStatus; giftCount: number }
+/** inStock: at least one gift on this dealer's wheel can be won. */
+export interface CampaignDealerView { id: string; code: string; name: string; status: RecordStatus; giftCount: number; inStock: boolean }
 export interface CampaignDetail extends Omit<CampaignSummary, 'dealerCount'> {
   description: string | null; termsAndConditions: string | null; registrationFields: RegistrationField[];
   reservationDays: number | null; winningStrategy: WinningStrategy; dealers: CampaignDealerView[]; translations: Translations;
+  /** Sent back as seenVersion when saving, so that nobody overwrites what someone else changed in between. */
+  version: string;
 }
 export interface WheelGift {
   giftId: string; code: string; name: string; image: ImageRef | null;

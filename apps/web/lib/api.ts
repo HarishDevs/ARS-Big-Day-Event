@@ -6,6 +6,9 @@ export class ApiError extends Error {
   }
 }
 
+/** Goes up with every change that was saved, so that lists kept in memory know when they are old. */
+export let changes = 0;
+
 /** Tells the admin site that the session has ended, whichever request found out. */
 export const SIGNED_OUT = 'bigday:signed-out';
 
@@ -26,6 +29,7 @@ export async function api<T>(path: string, options: { method?: 'GET' | 'POST' | 
   }
   if (!reply.success && reply.error.code === 'UNAUTHENTICATED' && path.startsWith('/admin/')) window.dispatchEvent(new Event(SIGNED_OUT));
   if (!reply.success) throw new ApiError(reply.error.code, reply.error.message, reply.error.fields);
+  if (method !== 'GET') changes++;
   return reply.data;
 }
 

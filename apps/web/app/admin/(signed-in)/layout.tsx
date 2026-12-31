@@ -3,6 +3,7 @@ import type { AdminProfile, PermissionCode } from '@bigday/shared-types';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { mayLeave } from '@/components/form';
 import { Icon, Working, type IconName } from '@/components/icon';
 import { api, ApiError, messageOf, SIGNED_OUT } from '@/lib/api';
 
@@ -31,6 +32,9 @@ const GROUPS: { label: string; pages: NavPage[] }[] = [
   ] },
 ];
 
+/** The sign-in page, which brings the person back to where they are now. */
+const signIn = () => { const here = location.pathname + location.search; return here === '/admin' ? '/admin/login' : `/admin/login?next=${encodeURIComponent(here)}`; };
+
 /** Hides what the person cannot use. The API is what actually refuses it. */
 export default function SignedInLayout({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -53,13 +57,14 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
     const stop = new AbortController();
     api<AdminProfile>('/admin/auth/me', { signal: stop.signal }).then(setAdmin, failure => {
       if (stop.signal.aborted) return;
-      if (failure instanceof ApiError && failure.code === 'UNAUTHENTICATED') router.replace('/admin/login');
+      if (failure instanceof ApiError && failure.code === 'UNAUTHENTICATED') router.replace(signIn());
       else setError(messageOf(failure));
     });
     return () => stop.abort();
   }, [router, path, attempt]);
 
   async function signOut() {
+    if (!mayLeave()) return;
     try {
       await api('/admin/auth/logout', { method: 'POST' });
     } catch (failure) {
@@ -100,7 +105,7 @@ export default function SignedInLayout({ children }: { children: ReactNode }) {
         <main className="content">
           {error && <p className="error" role="alert">{error}</p>}
           {/* What was typed stays on the page, so nothing is lost without warning. */}
-          {ended && <p className="notice-line bad" role="alert">Your session has ended. <Link href="/admin/login">Sign in</Link> to continue.</p>}
+          {ended && <p className="notice-line bad" role="alert">Your session has ended. <Link href={signIn()}>Sign in</Link> to continue.</p>}
           {allowed ? children : <><h1>No access</h1><p>Ask a Super Admin if you need this page.</p></>}
         </main>
       </div>

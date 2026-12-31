@@ -17,8 +17,10 @@ export function DealerPicker({ legend, single = false, activeOnly = false, chose
     return () => { clearTimeout(timer); stop.abort(); };
   }, [search, activeOnly]);
   const has = (id: string) => chosen.some(d => d.id === id);
-  // Chosen dealers stay listed even when the search does not match them.
-  const list = [...chosen, ...(found?.items.filter(d => !has(d.id)) ?? [])];
+  // Dealers that are or were chosen stay listed, even when the search does not match them: one that was unticked by mistake must not vanish.
+  const [first] = useState(chosen);
+  const kept = [...first, ...chosen.filter(d => !first.some(f => f.id === d.id))];
+  const list = [...kept, ...(found?.items.filter(d => !kept.some(k => k.id === d.id)) ?? [])];
   return (
     <fieldset>
       <legend>{legend}</legend>

@@ -5,6 +5,7 @@ export const ml: Record<Phrase, string> = {
   'Language': 'ഭാഷ',
   'Progress': 'പുരോഗതി',
   'Mobile number': 'മൊബൈൽ നമ്പർ',
+  '{n} characters left.': 'ഇനി {n} അക്ഷരങ്ങൾ കൂടി എഴുതാം.',
   'Your details': 'നിങ്ങളുടെ വിവരങ്ങൾ',
   'Spin & play': 'ചക്രം കറക്കുക',
   '(done)': '(പൂർത്തിയായി)',

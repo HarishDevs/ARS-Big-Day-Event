@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
 import { DealerPicker } from '@/components/dealer-picker';
-import { DeleteDialog, useMayDelete, type Doomed } from '@/components/delete-dialog';
-import { Dialog, Toast, useForm } from '@/components/form';
+import { DeleteDialog, useMayDelete } from '@/components/delete-dialog';
+import { Dialog, Toast, useForm, useUnsaved } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { api, messageOf } from '@/lib/api';
 import { showDate } from '@/lib/dates';
@@ -25,7 +25,8 @@ const ACTIONS: Record<CampaignStatus, { label: string; explain: string }> = {
 
 export default function CampaignPage() {
   const { id } = useParams<{ id: string }>();
-  const manage = useAdmin().permissions.includes('campaigns.manage');
+  const { permissions } = useAdmin();
+  const manage = permissions.includes('campaigns.manage');
   const [campaign, setCampaign] = useState<CampaignDetail | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -39,6 +40,7 @@ export default function CampaignPage() {
     api<CampaignDetail>(`/admin/campaigns/${id}`, { signal: stop.signal }).then(setCampaign, e => { if (!stop.signal.aborted) setError(messageOf(e)); });
     return () => stop.abort();
   }, [id]);
+  const reload = () => api<CampaignDetail>(`/admin/campaigns/${id}`).then(setCampaign, e => setError(messageOf(e)));
   const saved = (message: string) => (c: CampaignDetail) => { setCampaign(c); setNotice(message); };
 
   if (!campaign) return error ? <p className="error" role="alert">{error}</p> : <p role="status">Loading…</p>;
@@ -51,13 +53,16 @@ export default function CampaignPage() {
         <div><h1>{campaign.name}</h1><p>Code {campaign.code}, from {showDate(campaign.startsAt)} to {showDate(campaign.endsAt)}</p><CampaignBadge status={campaign.status} /></div>
         <div className="dialog-actions">
           <Link className="button quiet" href={`/admin/campaigns/${id}/qr`}><Icon name="print" />QR codes</Link>
+          {permissions.includes('inventory.view') && <Link className="button quiet" href={`/admin/stock?campaignId=${id}`}><Icon name="stock" />Stock</Link>}
+          {permissions.includes('reports.view') && <Link className="button quiet" href={`/admin/reports/performance?campaignId=${id}`}><Icon name="report" />Report</Link>}
           {manage && CAMPAIGN_NEXT[campaign.status].map((s, i) => <button key={s} type="button" className={`button ${i ? 'quiet' : ''}`} onClick={() => setNext(s)}>{label(s)}</button>)}
           {mayDelete && <button type="button" className="link danger" onClick={() => setDeleting(true)}><Icon name="remove" />Delete campaign</button>}
         </div>
       </div>
       <Toast message={notice} onDone={clear} />
+      {manage && (campaign.status === 'DRAFT' || campaign.status === 'SCHEDULED') && <Ready campaign={campaign} stock={permissions.includes('inventory.view')} />}
       {manage && <CampaignForm campaign={campaign} disabled={!editable} onSaved={saved('Details saved.')} />}
-      {editable && <DealersPanel key={campaign.dealers.map(d => d.id + d.status).join()} campaign={campaign} onSaved={saved('Dealers saved.')} />}
+      {editable && <DealersPanel key={campaign.dealers.map(d => d.id + d.status).join()} campaign={campaign} onSaved={saved('Dealers saved.')} onReload={reload} />}
       <WheelEditor campaign={campaign} editable={editable} onSaved={() => { void api<CampaignDetail>(`/admin/campaigns/${id}`).then(saved('Gifts saved.'), e => setError(messageOf(e))); }} />
       {next && <StatusDialog campaign={campaign} status={next} label={label(next)} onClose={() => setNext(null)} onSaved={c => { setNext(null); saved('Status changed.')(c); }} />}
       {deleting && <DeleteDialog kind="campaigns" id={id} onClose={() => setDeleting(false)} onDeleted={() => router.replace('/admin/campaigns')} />}
@@ -65,27 +70,61 @@ export default function CampaignPage() {
   );
 }
 
+/** Dealers where customers could not win anything now. */
+const without = (campaign: CampaignDetail) => campaign.dealers.filter(d => d.status === 'ACTIVE' && !d.inStock).map(d => d.name);
+const some = (names: string[]) => (names.length > 5 ? `${names.slice(0, 4).join(', ')} and ${names.length - 4} more` : names.join(', '));
+
+/** What is left to do before customers can take part. */
+function Ready({ campaign, stock }: { campaign: CampaignDetail; stock: boolean }) {
+  const dealers = campaign.dealers.filter(d => d.status === 'ACTIVE');
+  const bare = dealers.filter(d => !d.giftCount).map(d => d.name), empty = without(campaign);
+  const steps = [
+    { done: !!campaign.termsAndConditions?.trim(), label: 'Terms and conditions', missing: 'Write them under Details.', to: '#details' },
+    { done: dealers.length > 0, label: 'Dealers', missing: 'Choose who takes part.', to: '#dealers' },
+    { done: dealers.length > 0 && !bare.length, label: 'Gifts on the wheel', missing: bare.length ? `None yet for ${some(bare)}.` : 'Choose dealers first.', to: '#wheel' },
+    { done: dealers.length > 0 && !empty.length, label: 'Stock at the dealers', missing: `${empty.length ? `None yet at ${some(empty)}. ` : ''}Coordinators add it on the Stock page.`, to: stock ? `/admin/stock?campaignId=${campaign.id}` : '' },
+  ];
+  const left = steps.filter(s => !s.done).length;
+  return (
+    <section className="panel" aria-labelledby="ready">
+      <h2 id="ready">{left ? `Before customers can take part: ${left} of ${steps.length} left` : 'Everything is ready'}</h2>
+      <ol className="ready">{steps.map(s => <li key={s.label} className={s.done ? 'done' : ''}><Icon name={s.done ? 'done' : 'alert'} /><span>{s.to && !s.done ? <Link href={s.to}>{s.label}</Link> : <b>{s.label}</b>}{s.done ? <span className="hidden"> (done)</span> : <small>{s.missing}</small>}</span></li>)}</ol>
+    </section>
+  );
+}
+
 function StatusDialog({ campaign, status, label, onClose, onSaved }: { campaign: CampaignDetail; status: CampaignStatus; label: string; onClose: () => void; onSaved: (c: CampaignDetail) => void }) {
   const form = useForm();
+  const early = status === 'ACTIVE' && Date.parse(campaign.startsAt) > Date.now();
+  const empty = status === 'ACTIVE' || status === 'SCHEDULED' ? without(campaign) : [];
   return (
     <Dialog title={`${label}: ${campaign.name}`} form={form} action={label} onClose={onClose}
       onSubmit={() => void form.run(async () => onSaved(await api<CampaignDetail>(`/admin/campaigns/${campaign.id}/status`, { method: 'PUT', body: { status } })))}>
       <p>{ACTIONS[status].explain}</p>
+      {early && <p>{campaign.status === 'DRAFT'
+        ? `It is planned to start on ${showDate(campaign.startsAt)}, and a draft cannot start before that. Choose Schedule, or schedule it first and then choose Start now.`
+        : `It was planned for ${showDate(campaign.startsAt)}. The start changes to this moment.`}</p>}
+      {empty.length > 0 && <p className="notice-line bad">No gifts in stock at {some(empty)}. Customers there cannot take part until stock is added.</p>}
     </Dialog>
   );
 }
 
-function DealersPanel({ campaign, onSaved }: { campaign: CampaignDetail; onSaved: (c: CampaignDetail) => void }) {
+function DealersPanel({ campaign, onSaved, onReload }: { campaign: CampaignDetail; onSaved: (c: CampaignDetail) => void; onReload: () => void }) {
   const form = useForm();
-  const [chosen, setChosen] = useState(campaign.dealers.filter(d => d.status === 'ACTIVE').map(({ id, code, name }) => ({ id, code, name })));
+  const now = campaign.dealers.filter(d => d.status === 'ACTIVE').map(({ id, code, name }) => ({ id, code, name }));
+  const [chosen, setChosen] = useState(now);
+  const removed = now.filter(d => !chosen.some(c => c.id === d.id)).map(d => d.name);
+  useUnsaved(removed.length > 0 || chosen.length !== now.length);
   return (
-    <form className="panel" aria-label="Dealers" onSubmit={e => {
+    <form className="panel" id="dealers" aria-label="Dealers" onSubmit={e => {
       e.preventDefault();
-      void form.run(async () => onSaved(await api<CampaignDetail>(`/admin/campaigns/${campaign.id}/dealers`, { method: 'PUT', body: { dealerIds: chosen.map(d => d.id) } })));
+      void form.run(async () => onSaved(await api<CampaignDetail>(`/admin/campaigns/${campaign.id}/dealers`, { method: 'PUT', body: { dealerIds: chosen.map(d => d.id), seenIds: now.map(d => d.id) } })));
     }}>
       <h2>Dealers</h2>
       <DealerPicker legend={`Taking part (${chosen.length})`} activeOnly chosen={chosen} onChange={setChosen} />
+      {removed.length > 0 && <p className="notice-line">When you save, the QR codes of {some(removed)} stop working for this campaign.</p>}
       <p className="error" role="alert">{form.failure}</p>
+      {form.errors.seenIds && <div><button type="button" className="button quiet" onClick={onReload}>Show the current dealers</button></div>}
       <div className="dialog-actions"><button className="button" disabled={form.busy}>{form.busy ? 'Saving…' : 'Save dealers'}</button></div>
     </form>
   );

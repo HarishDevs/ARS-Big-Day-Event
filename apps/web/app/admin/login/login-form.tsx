@@ -11,6 +11,11 @@ import { BUILT_IN } from '@/lib/firebase-settings';
 
 type Sent = { mobile: string } & ({ by: 'sms' | 'whatsapp'; verificationId: string } | { by: 'firebase'; confirmation: ConfirmationResult });
 
+/** Where the person was when they had to sign in. Only pages of this admin site: the address could have been made by anybody. */
+function target() {
+  const next = new URLSearchParams(location.search).get('next') ?? '';
+  return /^\/admin(?![^/?])(?!.*(?:\/\/|\\|\.\.))/.test(next) && !next.startsWith('/admin/login') ? next : '/admin';
+}
 async function loadFirebase(ways: AdminSignInWays) {
   const firebase = await import('@/lib/firebase');
   firebase.connect(ways.firebase ?? BUILT_IN);
@@ -21,6 +26,7 @@ export function LoginForm() {
   const router = useRouter();
   const captcha = useRef<HTMLDivElement>(null);
   const [sent, setSent] = useState<Sent | null>(null);
+  const [number, setNumber] = useState('');
   const [ways, setWays] = useState<AdminSignInWays | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -44,7 +50,7 @@ export function LoginForm() {
     try {
       firebase = await loadFirebase(ways);
       await api('/admin/auth/firebase/verify', { method: 'POST', body: { idToken: await firebase.google() } });
-      router.replace('/admin');
+      router.replace(target());
     } catch (failure) {
       setError(firebase?.firebaseMessage(failure) ?? messageOf(failure));
       setBusy(false);
@@ -60,6 +66,7 @@ export function LoginForm() {
     if (sent && !/^\d{6}$/.test(value)) { setError('Enter the 6-digit code.'); return; }
     // Which button was pressed. Pressing Enter uses the first one.
     const by = sent?.by ?? ((event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ?? (ways.sms ? 'sms' : ways.whatsapp ? 'whatsapp' : 'firebase')) as Sent['by'];
+    setNumber(mobile.slice(-10));
     setBusy(true);
     setError('');
     let firebase: Awaited<ReturnType<typeof loadFirebase>> | undefined;
@@ -72,7 +79,7 @@ export function LoginForm() {
       } else {
         if (sent.by === 'firebase') await api('/admin/auth/firebase/verify', { method: 'POST', body: { idToken: await firebase!.confirmCode(sent.confirmation, value) } });
         else await api('/admin/auth/otp/verify', { method: 'POST', body: { verificationId: sent.verificationId, code: value } });
-        router.replace('/admin');
+        router.replace(target());
         return;
       }
     } catch (failure) {
@@ -94,7 +101,7 @@ export function LoginForm() {
         <div className="field">
           <label htmlFor="mobile">Mobile number</label>
           <small id="mobile-hint">Use the number registered for your admin account.</small>
-          <PhoneBox id="mobile" name="mobile" aria-invalid={!!error} aria-describedby={described} />
+          <PhoneBox id="mobile" name="mobile" defaultValue={number} aria-invalid={!!error} aria-describedby={described} />
         </div>
       )}
       <p id="login-error" className="error" role="alert">{error}</p>

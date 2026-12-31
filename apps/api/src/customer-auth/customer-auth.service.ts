@@ -8,7 +8,7 @@ import { RateLimitService, retryDeadlock } from '../common/rate-limit.service.js
 import { hashToken, newToken } from '../common/web.js';
 import { DatabaseService } from '../database/database.module.js';
 import { SettingsService } from '../settings/settings.service.js';
-import { Gateways, smsFailure } from './sms.js';
+import { certainlyNotSent, Gateways, smsFailure } from './sms.js';
 
 const HOUR = 3600;
 
@@ -39,9 +39,9 @@ export class CustomerAuthService {
 
     const id = randomUUID();
     const code = String(randomInt(1_000_000)).padStart(6, '0');
-    const delivery = await retryDeadlock(() => db.$transaction(async tx => {
+    const { delivery, counted } = await retryDeadlock(() => db.$transaction(async tx => {
       // This also makes simultaneous requests for one number wait for each other.
-      await this.limits.hit(`otp-send:${mobileLookupHash}`, config.OTP_HOURLY_PER_MOBILE, HOUR, tx);
+      const counted = await this.limits.hit(`otp-send:${mobileLookupHash}`, config.OTP_HOURLY_PER_MOBILE, HOUR, tx);
       const now = Date.now();
       const last = await tx.otpVerification.findFirst({ where: { mobileLookupHash, status: 'PENDING' }, orderBy: { createdAt: 'desc' } });
       const wait = last ? Math.ceil((last.resendAfter.getTime() - now) / 1000) : 0;
@@ -52,7 +52,7 @@ export class CustomerAuthService {
         maxAttempts: config.OTP_MAX_ATTEMPTS, createdAt: new Date(now),
         expiresAt: new Date(now + config.OTP_EXPIRY_SECONDS * 1000), resendAfter: new Date(now + config.OTP_RESEND_SECONDS * 1000),
       } });
-      return tx.smsDeliveryLog.create({ data: { otpVerificationId: id, provider: sms.name } });
+      return { counted, delivery: await tx.smsDeliveryLog.create({ data: { otpVerificationId: id, provider: sms.name } }) };
     }));
 
     try {
@@ -63,6 +63,8 @@ export class CustomerAuthService {
       this.logger.error({ event: 'sms-failed', provider: sms.name, reason });
       await db.smsDeliveryLog.update({ where: { id: delivery.id }, data: { status: 'FAILED', errorCode: reason } });
       await db.otpVerification.updateMany({ where: { id, status: 'PENDING' }, data: { status: 'SUPERSEDED' } });
+      // The customer got nothing, so it does not cost them one of their codes. The limit per connection still counts it.
+      if (certainlyNotSent(error)) await this.limits.giveBack(counted);
       throw new AppError('SERVICE_UNAVAILABLE', 503, 'The code could not be sent. Please try again shortly.');
     }
     return { verificationId: id, expiresInSeconds: config.OTP_EXPIRY_SECONDS, resendInSeconds: config.OTP_RESEND_SECONDS };

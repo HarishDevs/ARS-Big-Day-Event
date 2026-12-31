@@ -7,18 +7,18 @@ import { dealerFilter, requireDealer, type AdminAccess } from '../access/access.
 import { AuditService } from '../audit/audit.service.js';
 import { AppError } from '../common/app-error.js';
 import { CryptoService } from '../common/crypto.service.js';
-import { literal, pageOf, slice } from '../common/list.js';
+import { enteredName, literal, nameContains, pageOf, slice } from '../common/list.js';
 import { DatabaseService } from '../database/database.module.js';
 import { StockService } from '../inventory/stock.service.js';
 import { GiftMessages } from './gift-messages.service.js';
 
 const include = {
   closedBy: { select: { name: true } }, message: { select: { status: true, lastError: true } },
-  spinResult: { include: { participation: { include: { customer: { select: { name: true, mobileEncrypted: true, mobileLast4: true } }, campaignDealer: { select: { campaign: { select: { name: true } }, dealer: { select: { name: true } } } } } } } },
+  spinResult: { include: { participation: { include: { lead: { select: { customerName: true } }, customer: { select: { name: true, mobileEncrypted: true, mobileLast4: true } }, campaignDealer: { select: { campaign: { select: { name: true } }, dealer: { select: { name: true } } } } } } } },
 } satisfies Prisma.GiftIssuanceInclude;
 type Row = Prisma.GiftIssuanceGetPayload<{ include: typeof include }>;
 const view = (crypto: CryptoService, sending: boolean) => ({ spinResult: { giftName, participation: p }, ...i }: Row): Collection => ({
-  id: i.id, status: i.status, reference: p.reference, gift: giftName, customer: p.customer.name, mobile: crypto.showMobile(p.customer),
+  id: i.id, status: i.status, reference: p.reference, gift: giftName, customer: enteredName(p), mobile: crypto.showMobile(p.customer),
   campaign: p.campaignDealer.campaign.name, dealer: p.campaignDealer.dealer.name,
   reservedAt: i.reservedAt.toISOString(), expiresAt: i.expiresAt?.toISOString() ?? null, closedAt: i.closedAt?.toISOString() ?? null, closedBy: i.closedBy?.name ?? null, remarks: i.remarks,
   message: GiftMessages.view(i.message), maySend: sending && i.status === 'ISSUED' && (!i.message || i.message.status === 'FAILED'),
@@ -36,7 +36,7 @@ export class CollectionsService {
     const mobile = normalizeMobile(q.search);
     const participation: Prisma.ParticipationWhereInput = {
       ...(dealerId && { dealerId }), ...(q.campaignId && { campaignId: q.campaignId }),
-      ...(q.search && (mobile ? { mobileLookupHash: this.crypto.lookupHash('mobile', mobile) } : { OR: [{ reference: { contains: literal(q.search) } }, { customer: { name: { contains: literal(q.search) } } }] })),
+      ...(q.search && (mobile ? { mobileLookupHash: this.crypto.lookupHash('mobile', mobile) } : { OR: [{ reference: { contains: literal(q.search) } }, ...nameContains(literal(q.search))] })),
     };
     const where: Prisma.GiftIssuanceWhereInput = { ...(q.status && { status: q.status }), spinResult: { participation } };
     const { giftIssuance } = this.database.client;

@@ -48,7 +48,7 @@ export default function StockPage() {
         const act = (action: StockAction, text: string) => <button type="button" className="link" aria-label={`${text}: ${r.gift.name} at ${r.dealer.name}`} onClick={() => setOpen({ row: r, action })}>{text}</button>;
         return (
           <tr key={`${r.campaign.id}${r.dealer.id}${r.gift.id}`}>
-            <th scope="row"><span className="with-thumb"><span className="thumb">{r.gift.image && <img src={imageUrl(r.gift.image)} alt="" loading="lazy" />}</span><span>{r.gift.name}{!r.onWheel && <small>Not on the wheel</small>}</span></span></th>
+            <th scope="row"><span className="with-thumb"><span className="thumb">{r.gift.image ? <img src={imageUrl(r.gift.image)} alt="" loading="lazy" /> : <Icon name="gift" />}</span><span>{r.gift.name}{!r.onWheel && <small>Not on the wheel</small>}</span></span></th>
             <td data-label="Campaign">{r.campaign.name}</td>
             <td data-label="Dealer">{r.dealer.name}</td>
             <td data-label="Available">{r.available ? <b>{r.available}</b> : <span className="badge bad">Out of stock</span>}</td>

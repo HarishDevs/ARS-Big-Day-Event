@@ -132,18 +132,20 @@ const checkCampaign = (c: z.output<typeof campaignFields>, ctx: z.RefinementCtx)
     ])),
   }, ctx);
 };
-export const campaignUpdateSchema = campaignFields.superRefine(checkCampaign);
+/** seenVersion, seenIds and seen: what the person saw when they started. Left out, nothing is compared. */
+export const campaignUpdateSchema = campaignFields.extend({ seenVersion: z.string().max(60).optional() }).superRefine(checkCampaign);
 export const campaignCreateSchema = campaignFields.extend({ code: codeSchema }).superRefine(checkCampaign);
 export const campaignStatusSchema = z.object({ status: z.enum(['DRAFT', 'SCHEDULED', 'ACTIVE', 'PAUSED', 'COMPLETED', 'ARCHIVED']) });
-export const campaignDealersSchema = z.object({ dealerIds: z.array(z.uuid()).max(500).transform(v => [...new Set(v)]) });
+export const campaignDealersSchema = z.object({ dealerIds: z.array(z.uuid()).max(500).transform(v => [...new Set(v)]), seenIds: z.array(z.uuid()).max(500).optional() });
 
 export const MAX_WHEEL_GIFTS = 12;
 /** The order of the list is the order on the wheel. */
+const wheelGifts = z.array(z.object({
+  giftId: z.uuid(), displayName: optionalText(120), displayImageId: imageId, status: statusSchema,
+  weight: z.number().int().min(1, 'Use at least 1.').max(1000, 'Use at most 1000.').default(1),
+})).max(30);
 export const wheelSchema = z.object({
-  gifts: z.array(z.object({
-    giftId: z.uuid(), displayName: optionalText(120), displayImageId: imageId, status: statusSchema,
-    weight: z.number().int().min(1, 'Use at least 1.').max(1000, 'Use at most 1000.').default(1),
-  })).max(30),
+  gifts: wheelGifts, seen: wheelGifts.optional(),
   copyToAll: z.boolean().default(false),
 }).superRefine(({ gifts }, ctx) => {
   if (new Set(gifts.map(g => g.giftId)).size !== gifts.length) ctx.addIssue({ code: 'custom', path: ['gifts'], message: 'A gift can be on the wheel only once.' });

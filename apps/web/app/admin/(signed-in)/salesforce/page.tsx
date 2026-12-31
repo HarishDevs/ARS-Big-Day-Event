@@ -78,7 +78,7 @@ export default function SalesforcePage() {
             {l.error && l.status !== 'SUCCESS' && <small>{l.error}</small>}
           </td>
           <td data-label="Tries">{l.attempts}</td>
-          <td data-label="Salesforce Lead ID">{l.salesforceLeadId ?? '-'}</td>
+          <td data-label="Salesforce Lead ID">{l.salesforceLeadId ?? '–'}</td>
           <td className="actions">{manage && (l.status === 'FAILED' || l.status === 'RETRY_SCHEDULED') && <button type="button" className="link" disabled={busy} aria-label={`Retry ${l.customer}`} onClick={() => void retry(`leads/${l.id}/retry`)}>Retry</button>}</td>
         </tr>
       )} />

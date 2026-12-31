@@ -5,6 +5,7 @@ export const kn: Record<Phrase, string> = {
   'Language': 'ಭಾಷೆ',
   'Progress': 'ಪ್ರಗತಿ',
   'Mobile number': 'ಮೊಬೈಲ್ ಸಂಖ್ಯೆ',
+  '{n} characters left.': 'ಇನ್ನೂ {n} ಅಕ್ಷರಗಳನ್ನು ಬರೆಯಬಹುದು.',
   'Your details': 'ನಿಮ್ಮ ವಿವರಗಳು',
   'Spin & play': 'ಚಕ್ರ ತಿರುಗಿಸಿ',
   '(done)': '(ಮುಗಿದಿದೆ)',

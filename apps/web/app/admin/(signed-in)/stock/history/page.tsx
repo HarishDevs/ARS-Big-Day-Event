@@ -1,7 +1,6 @@
 'use client';
 import type { LedgerRow, StockMovement } from '@bigday/shared-types';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { Filter, Results, useList } from '@/components/list';
 import { ScopeFilters } from '@/components/scope-filters';
@@ -14,8 +13,7 @@ const MOVEMENT: Record<StockMovement, string> = {
 const effect = ({ type, quantity }: LedgerRow) => (type === 'ISSUE' ? '0' : type === 'RESERVE' || type === 'TRANSFER_OUT' ? `−${quantity}` : quantity < 0 ? `−${-quantity}` : `+${quantity}`);
 
 function History() {
-  const params = useSearchParams();
-  const list = useList<LedgerRow>('/admin/inventory/ledger', { campaignId: params.get('campaignId') ?? '', dealerId: params.get('dealerId') ?? '', giftId: params.get('giftId') ?? '', type: '' });
+  const list = useList<LedgerRow>('/admin/inventory/ledger', { campaignId: '', dealerId: '', giftId: '', type: '' });
   return (
     <>
       <Link className="back" href="/admin/stock">Back to stock</Link>
@@ -27,7 +25,7 @@ function History() {
       {list.query.giftId && <p>Showing one gift only. <button type="button" className="link" onClick={() => list.filter({ giftId: '' })}>Show all gifts</button></p>}
       <Results list={list} label="Stock history" columns={['When', 'Movement', 'Gift', 'Dealer', 'Change', 'Available after', 'By', 'Details']} empty="No movements match." row={r => (
         <tr key={r.id}>
-          <th scope="row">{showDate(r.at)}</th>
+          <th scope="row" className="date">{showDate(r.at)}</th>
           <td data-label="Movement">{MOVEMENT[r.type]}</td>
           <td data-label="Gift">{r.gift}</td>
           <td data-label="Dealer">{r.dealer}<small>{r.campaign}</small></td>

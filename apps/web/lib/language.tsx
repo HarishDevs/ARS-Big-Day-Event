@@ -60,6 +60,6 @@ export function LanguagePicker() {
 /** A form whose messages are in the customer's language, also when that changes while they are shown. */
 export function useCustomerForm(): Form {
   const form = useForm();
-  const { say } = useWords();
-  return { ...form, failure: say(form.failure), errors: Object.fromEntries(Object.entries(form.errors).map(([field, message]) => [field, say(message)])) };
+  const { say, t } = useWords();
+  return { ...form, left: n => t('{n} characters left.', { n }), failure: say(form.failure), errors: Object.fromEntries(Object.entries(form.errors).map(([field, message]) => [field, say(message)])) };
 }

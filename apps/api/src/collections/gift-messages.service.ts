@@ -3,7 +3,8 @@ import { Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
 import type { Collection } from '@bigday/shared-types';
 import type { GiftMessage, Prisma } from '@bigday/database';
 import { CryptoService } from '../common/crypto.service.js';
-import { Gateways, smsFailure, SmsRefused } from '../customer-auth/sms.js';
+import { enteredName } from '../common/list.js';
+import { Gateways, NOT_REACHED, reasonOf, smsFailure, SmsRefused } from '../customer-auth/sms.js';
 import { DatabaseService } from '../database/database.module.js';
 import { SettingsService } from '../settings/settings.service.js';
 
@@ -11,8 +12,6 @@ const MINUTE = 60_000;
 const ABANDONED = 10 * MINUTE;
 const TOO_LATE = 2 * 24 * 60 * MINUTE;
 const MAX_ATTEMPTS = 6;
-/** The connection was never made, so nothing can have been sent. */
-const NOT_REACHED = new Set(['ENOTFOUND', 'EAI_AGAIN', 'ECONNREFUSED', 'UND_ERR_CONNECT_TIMEOUT']);
 const NO_ANSWER = 'no answer';
 
 /**
@@ -62,17 +61,17 @@ export class GiftMessages implements OnApplicationShutdown {
       const attempts = next.attempts + 1, lockedBy = randomUUID();
       const { count } = await db.giftMessage.updateMany({ where: { id: next.id, status: next.status, attempts: next.attempts }, data: { status: 'PROCESSING', attempts, lockedAt: new Date(), lockedBy } });
       if (!count) continue;
-      const issuance = await db.giftIssuance.findUnique({ where: { id: next.issuanceId }, select: { spinResult: { select: { giftName: true, participation: { select: { customer: { select: { name: true, mobileEncrypted: true } }, campaignDealer: { select: { campaign: { select: { name: true } } } } } } } } } });
+      const issuance = await db.giftIssuance.findUnique({ where: { id: next.issuanceId }, select: { spinResult: { select: { giftName: true, participation: { select: { lead: { select: { customerName: true } }, customer: { select: { name: true, mobileEncrypted: true } }, campaignDealer: { select: { campaign: { select: { name: true } } } } } } } } } });
       // The customer was deleted since.
       if (!issuance) continue;
-      const { giftName, participation: { customer, campaignDealer } } = issuance.spinResult;
+      const { giftName, participation } = issuance.spinResult, { customer, campaignDealer } = participation;
       const done = (data: Prisma.GiftMessageUpdateManyMutationInput) => db.giftMessage.updateMany({ where: { id: next.id, lockedBy }, data: { ...data, lockedAt: null, lockedBy: null } });
       let accepted: { providerMessageId?: string };
       try {
-        accepted = await sender.send({ mobile: this.crypto.decrypt(customer.mobileEncrypted), name: customer.name, gift: giftName, campaign: campaignDealer.campaign.name });
+        accepted = await sender.send({ mobile: this.crypto.decrypt(customer.mobileEncrypted), name: enteredName(participation), gift: giftName, campaign: campaignDealer.campaign.name });
       } catch (error) {
         const refused = error instanceof SmsRefused;
-        const notReached = NOT_REACHED.has((error as { cause?: { code?: string } }).cause?.code ?? '');
+        const notReached = NOT_REACHED.has(reasonOf(error));
         const again = (refused ? error.retry : notReached) && attempts < MAX_ATTEMPTS;
         this.logger.warn({ event: 'gift-message-failed', id: next.id, reason: smsFailure(error), again });
         await done({ status: again ? 'RETRY_SCHEDULED' : 'FAILED', lastError: ['TimeoutError', 'TypeError'].includes((error as Error).name) && !notReached ? NO_ANSWER : smsFailure(error), nextAttemptAt: new Date(Date.now() + MINUTE * 2 ** attempts) });

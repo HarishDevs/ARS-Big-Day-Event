@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import type { PrismaClient } from '@bigday/database';
 import { StockService } from './inventory/stock.service.js';
+import { endReservationsRegularly } from './start.js';
 import { ok, startTestApi, type Reply, type TestApi } from './testing.js';
 
 let t: TestApi, db: PrismaClient, stock: StockService;
@@ -195,6 +196,17 @@ test('expiry: an uncollected gift goes back once and can no longer be given', as
   assert.ok(lists.every(l => l.data.items[0].status === 'EXPIRED'));
   assert.deepEqual(await state(s), [2, 0, 0]);
   assert.equal(await db.auditLog.count({ where: { entityId: won!.issuanceId, action: 'gift.expire' } }), 1);
+});
+
+test('expiry: a whole night of uncollected gifts goes back by itself, without anyone opening a page', async () => {
+  const s = await setup(120, 1);
+  await many(120, () => win(s));
+  await db.giftIssuance.updateMany({ where: { status: 'RESERVED' }, data: { expiresAt: new Date(Date.now() - 1000) } });
+  const stop = endReservationsRegularly(t.app, 20);
+  const until = Date.now() + 20_000;
+  while (Date.now() < until && (await row(s)).reserved) await new Promise(r => setTimeout(r, 50));
+  stop();
+  assert.deepEqual(await state(s), [120, 0, 0]);
 });
 
 test('collection list: masked numbers, search by full number, filters', async () => {

@@ -2,7 +2,7 @@
 import { LANGUAGES, OTHER_LANGUAGES, SECRET_SETTINGS, SETTING_LIMITS, SETTING_SECTIONS, STANDARD_TEXTS, type SecretSetting, type SettingName, type SettingSection, type SettingsView } from '@bigday/shared-types';
 import Link from 'next/link';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { Input, Toast, useForm } from '@/components/form';
+import { Input, Toast, useForm, useUnsaved } from '@/components/form';
 import { api, messageOf } from '@/lib/api';
 import { BUILT_IN } from '@/lib/firebase-settings';
 
@@ -71,6 +71,7 @@ export default function SettingsPage() {
   return (
     <>
       <div><h1>Settings</h1><p className="muted">A change works within a few seconds. Nothing has to be published again.</p></div>
+      {view && <nav className="jump" aria-label="Sections">{ORDER.map(s => <a key={s} href={`#${s}`}>{SECTIONS[s].title}</a>)}</nav>}
       <Toast message={notice} onDone={clear} />
       {error && <p className="error" role="alert">{error}</p>}
       {!view && !error && <p role="status">Loading…</p>}
@@ -95,11 +96,12 @@ function Section({ section, view, onSaved, onTested }: { section: SettingSection
   const [provider, setProvider] = useState(String(view.values.SMS_PROVIDER));
   const shown = names.filter((n): n is Exclude<SettingName, 'SMS_PROVIDER'> => n !== 'SMS_PROVIDER').filter(n => !FIELDS[n].on || FIELDS[n].on === provider);
   const { title, about } = SECTIONS[section];
+  const [touched, setTouched] = useState(false);
+  useUnsaved(touched);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const element = event.currentTarget;
-    const data = new FormData(element);
+    const data = new FormData(event.currentTarget);
     // Boxes that are not on the page keep their values.
     const body: Record<string, unknown> = Object.fromEntries(names.filter(n => !isSecret(n)).map(n => [n, view.values[n as keyof SettingsView['values']]]));
     const wrong: Record<string, string> = {};
@@ -117,7 +119,6 @@ function Section({ section, view, onSaved, onTested }: { section: SettingSection
     }
     if (Object.keys(wrong).length) form.fail(wrong);
     else void form.run(async () => onSaved(await api<SettingsView>(`/admin/settings/${section}`, { method: 'PUT', body })));
-    if (Object.keys(wrong).length) requestAnimationFrame(() => element.querySelector<HTMLElement>('[aria-invalid=true]')?.focus());
   }
   const test = () => void form.run(async () => {
     await api(`/admin/settings/test/${section}`, { method: 'POST' });
@@ -136,7 +137,7 @@ function Section({ section, view, onSaved, onTested }: { section: SettingSection
   const boxes = shown.filter(n => !switches.includes(n));
   const channel = section === 'sms' || section === 'whatsapp' || section === 'gift-message';
   return (
-    <form className="panel" id={section} aria-labelledby={`${section}-title`} onSubmit={submit} noValidate>
+    <form className="panel" id={section} aria-labelledby={`${section}-title`} onSubmit={submit} onChange={() => setTouched(true)} noValidate>
       <h2 id={`${section}-title`}>{title}</h2>
       <p className="muted">{about}</p>
       {!!switches.length && <fieldset><legend>{section === 'gift-message' ? 'Sending' : 'Admins can sign in with'}</legend>
