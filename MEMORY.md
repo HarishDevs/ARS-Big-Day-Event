@@ -33,7 +33,7 @@ Last updated: 2027-01-02
 - The WhatsApp message uses the user's text (D43) since 0.21.0. Versions 0.19.0 and 0.20.0 send other values: do not switch the message on with them.
 - Version 0.22.0: the main page asks for a campaign code and opens that campaign (D45), and a campaign without a code gets one. No migration. Live.
 - Version 0.23.0, on GitHub, not yet published on GoDaddy: inactive gifts that never win (D46), pausing by Central Coordinators (D47), answers to extra questions in the report "Customers and gifts" (D48), deleting old codes (D49) and a limit per day for gifts (D50). One migration, which adds an optional column. On the first start after the release, codes and sessions older than 7 days are deleted for good.
-- The first real campaigns will have more than 100 dealers (the user, 2027-01-02). Importing dealers and users from a file (P57) and copying a campaign to other dealers (P58) are built since then, without a migration. Tested locally only, no version number yet, not published. Starting many drafts and giving them stock is still done one by one.
+- The first real campaigns will have more than 100 dealers (the user, 2027-01-02). Importing dealers and users from a file (P57) and copying a campaign to other dealers (P58) are in version 0.24.0, without a migration: on GitHub, not yet published on GoDaddy. Tested locally only. Starting many drafts and giving them stock is still done one by one.
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
