@@ -203,3 +203,5 @@ Version 0.19.0 has the WhatsApp message to customers who received a gift (D36), 
 Version 0.20.0 has the improvements of the [user experience audit](../BIG_DAY_PRODUCT_AUDIT.md): 12 defects fixed, no migration. Not yet pulled on GoDaddy.
 
 Gift stock ([plan](GIFT_STOCK_PLAN.md)) is in version 0.21.0, tested locally only. Not yet pulled on GoDaddy.
+
+Version 0.23.0 has inactive gifts that never win, a limit per day, pausing by Central Coordinators, answers in the report and the deletion of old codes (D46 to D50), tested locally only. Not yet pulled on GoDaddy.
