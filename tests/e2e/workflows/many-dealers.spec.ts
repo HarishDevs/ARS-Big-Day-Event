@@ -79,3 +79,75 @@ test('copy a campaign to many dealers, and find each one by its dealer @everywhe
   await expect(page.getByRole('row').filter({ hasText: dealers[5]!.name })).toContainText('Draft');
   await expect(page.getByRole('row').filter({ hasText: campaign.name })).toHaveCount(1);
 });
+
+test('many together: gifts up to a number, never twice, then scheduled and started, with the others named @everywhere', async ({ page, as, call }, info) => {
+  const mark = unique(), boss = await bench.session('SUPER_ADMIN'), gift = `Mug ${mark}`, cap = `Cap ${mark}`;
+  const dealers = await Promise.all([1, 2, 3].map(i => bench.dealer(`Dealer ${i} ${mark}`)));
+  const first = await bench.campaign([dealers[0]!], [[4, 0]], [gift, cap], { status: 'DRAFT' });
+  const copies = (await call('POST', `/admin/campaigns/${first.id}/copies`, boss, { name: first.name, startsAt: new Date(Date.now() - 86_400_000).toISOString(), endsAt: new Date(Date.now() + 86_400_000).toISOString(), copies: dealers.slice(1).map(d => ({ id: crypto.randomUUID(), dealerId: d.id })) })).data.copies;
+  // The third one starts later, so it cannot be started now while it is a draft.
+  await bench.sql('UPDATE campaigns SET starts_at = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 5 HOUR) WHERE id = ?', copies[1].id);
+  const mug = first.gifts[0]!.id;
+  expect((await call('POST', '/admin/central/change', boss, { kind: 'ADJUST', requestId: crypto.randomUUID(), giftId: mug, quantity: 30, expected: 0, reason: 'Counted' })).status).toBe(200);
+  const stock = async () => (await bench.sql('SELECT available FROM dealer_gift_inventory WHERE gift_id = ? ORDER BY available', mug)).map(r => r.available);
+
+  await as('BRANDING_ADMIN');
+  await page.goto('/admin/campaigns');
+  await page.getByRole('link', { name: 'Many together' }).click();
+  await expect(page.getByRole('heading', { name: 'Many campaigns together' })).toBeVisible();
+  await page.getByRole('searchbox', { name: 'Search' }).fill(mark);
+  await page.getByRole('button', { name: 'Choose all 3 shown' }).click();
+  const box = page.getByLabel(gift), give = page.getByRole('button', { name: 'Give gifts to 3 campaigns' });
+  await give.click();
+  await expect(page.getByText('Enter how many each campaign should have.')).toBeVisible();
+  await box.fill('12');
+  await give.click();
+  await expect(page.getByText('32 are needed, and 30 are in house.')).toBeVisible();
+  await box.fill('10');
+  await expect(page.getByText('30 in house, 26 needed')).toBeVisible();
+  await expect(page.getByText('32 are needed')).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+  await page.screenshot({ path: info.outputPath('together.png'), fullPage: true });
+  await give.click();
+  await expect(page.getByText('3 campaigns got gifts.')).toBeVisible({ timeout: 20_000 });
+  expect(await stock()).toEqual([10, 10, 10]);
+  await box.fill('10');
+  await give.click();
+  await expect(page.getByText('All chosen campaigns have this many already.')).toBeVisible();
+  expect(await stock()).toEqual([10, 10, 10]);
+
+  await page.getByRole('button', { name: 'Start now', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('heading')).toHaveText('Start 2 campaigns?');
+  await expect(dialog).toContainText(`${dealers[2]!.name} starts on`);
+  await dialog.getByRole('button', { name: 'Start', exact: true }).click();
+  await expect(page.getByText('2 campaigns started.')).toBeVisible({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await expect(dialog.getByRole('heading')).toHaveText('Schedule 1 campaign?');
+  await dialog.getByRole('button', { name: 'Schedule', exact: true }).click();
+  await expect(page.getByText('1 campaign scheduled.')).toBeVisible({ timeout: 20_000 });
+  expect((await bench.sql('SELECT status FROM campaigns WHERE name = ? ORDER BY status', first.name)).map(c => c.status).sort()).toEqual(['ACTIVE', 'ACTIVE', 'SCHEDULED']);
+});
+
+test('many together: a lost reply does not give gifts twice, and the others still get theirs', async ({ page, as, call }) => {
+  const mark = unique(), boss = await bench.session('SUPER_ADMIN'), dealers = await Promise.all([1, 2].map(i => bench.dealer(`Dealer ${i} ${mark}`)));
+  const first = await bench.campaign([dealers[0]!], [[0]], [`Mug ${mark}`]), mug = first.gifts[0]!.id;
+  await call('POST', `/admin/campaigns/${first.id}/copies`, boss, { name: first.name, startsAt: new Date(Date.now() - 86_400_000).toISOString(), endsAt: new Date(Date.now() + 86_400_000).toISOString(), copies: [{ id: crypto.randomUUID(), dealerId: dealers[1]!.id }] });
+  await call('POST', '/admin/central/change', boss, { kind: 'OPENING', requestId: crypto.randomUUID(), giftId: mug, quantity: 50 });
+  await as('BRANDING_ADMIN');
+  await page.goto('/admin/campaigns/together');
+  await page.getByLabel('Status').selectOption('');
+  await page.getByRole('searchbox', { name: 'Search' }).fill(mark);
+  await page.getByRole('button', { name: 'Choose all 2 shown' }).click();
+  // The first request arrives, but its reply is an error.
+  let lost = false;
+  await page.route('**/admin/central/allocations', async route => { if (lost) return route.continue(); lost = true; await route.fetch(); await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: { code: 'SERVICE_UNAVAILABLE', message: 'Busy.' } }) }); });
+  await page.getByLabel(`Mug ${mark}`).fill('5');
+  await page.getByRole('button', { name: 'Give gifts to 2 campaigns' }).click();
+  await expect(page.getByText('1 campaign got gifts. 1 did not work:')).toBeVisible();
+  await page.getByRole('button', { name: 'Give gifts to 2 campaigns' }).click();
+  await expect(page.getByText('All chosen campaigns have this many already.')).toBeVisible();
+  const [sum] = await bench.sql('SELECT SUM(available) AS n FROM dealer_gift_inventory WHERE gift_id = ?', mug);
+  expect(Number(sum!.n)).toBe(10);
+});

@@ -211,3 +211,29 @@ test('after everything: both histories add up, and what left in-house stock is w
     assert.deepEqual([out.availableChange, into.quantity, into.allocationId], [-quantity, quantity, allocationId]);
   }
 });
+
+test('many together: what each campaign has and lacks, without finished ones, and only for those who manage in-house stock', async () => {
+  const [a, b, off] = await gifts(100, 20, 5) as [string, string, string];
+  const made = [await campaign([a, b, off]), await campaign([a], elsewhere), await campaign([a])];
+  const [c, other, finished] = made.map(m => m.id) as [string, string, string];
+  await db.giftMaster.update({ where: { id: off }, data: { status: 'INACTIVE' } });
+  await db.campaign.update({ where: { id: finished }, data: { status: 'COMPLETED' } });
+  await db.campaign.update({ where: { id: other }, data: { status: 'DRAFT', termsAndConditions: null } });
+  await ok(give(c, [[a, 10]]));
+  await win(c, a);
+  const reply = await ok(t.call('GET', '/admin/campaigns/together', brand));
+  const find = (id: string) => reply.campaigns.find((x: any) => x.id === id);
+  // One was won: the campaign still counts as having ten, and nine can be won now.
+  assert.deepEqual(find(c).gifts, [{ giftId: a, has: 10, available: 9 }, { giftId: b, has: 0, available: 0 }]);
+  assert.deepEqual([find(c).hasTerms, find(c).dealer.id, find(other).hasTerms, find(other).status, find(other).dealer.id], [true, dealer, false, 'DRAFT', elsewhere]);
+  assert.equal(find(finished), undefined);
+  assert.deepEqual([a, b].map(id => reply.gifts.find((g: any) => g.id === id).inHouse), [90, 20]);
+  // What came back is not there any more.
+  await ok(t.call('POST', '/admin/central/returns', brand, { requestId: randomUUID(), campaignId: c, dealerId: dealer, returnedOn: new Date(Date.now() + 330 * 60_000).toISOString().slice(0, 10), items: [{ giftId: a, expected: 9, returned: 4, damaged: 0, missing: 0 }] }));
+  const after = (await ok(t.call('GET', '/admin/campaigns/together', boss))).campaigns.find((x: any) => x.id === c);
+  assert.deepEqual(after.gifts[0], { giftId: a, has: 6, available: 5 });
+  // From before D39: several dealers, so none is named.
+  await db.campaignDealer.create({ data: { campaignId: c, dealerId: elsewhere } });
+  assert.deepEqual((({ dealer, gifts }) => [dealer, gifts])((await ok(t.call('GET', '/admin/campaigns/together', brand))).campaigns.find((x: any) => x.id === c)), [null, []]);
+  for (const cookie of [central, own]) assert.equal((await t.call('GET', '/admin/campaigns/together', cookie)).status, 403);
+});

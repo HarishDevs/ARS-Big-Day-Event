@@ -121,6 +121,7 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | P56 | In an older campaign with several dealers, a Central Coordinator can pause only if all of them are theirs | Dealers are kept apart (D9) |
 | P57 | Dealers and users are imported from CSV files only. Existing ones, known by code or mobile number, change only if that is ticked; empty cells change nothing. Lines with mistakes are left out, the others are saved. Super Admins cannot be added or changed by a file | The user asked for the import and has not answered the two questions in Q18 |
 | P58 | A campaign is copied to chosen dealers, one draft each, with details, questions, terms, translations, look and wheel. Stock, customers and inactive gifts are not copied. Copies may share a name, so lists and choices show the dealer too | One campaign has one dealer (D39), and there will be more than 100 |
+| P59 | Gifts for many campaigns are entered as the number each should have, counting gifts already won there; a campaign gets only what it lacks. If in-house stock is too small for all, nothing is given. Campaigns that cannot be scheduled or started are left out and named. Requests of coordinators are not answered by this; that stays on the campaign's page | The user asked for one screen for both, not for these details |
 
 ## Old v3 page
 

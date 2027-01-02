@@ -1,6 +1,6 @@
 'use client';
 import type { ImageRef } from '@bigday/shared-types';
-import { useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react';
 import type { z } from 'zod';
 import { api, ApiError, imageUrl, messageOf } from '@/lib/api';
 import { shrinkImage } from '@/lib/image';
@@ -25,6 +25,8 @@ export function useForm() {
     if (Object.keys(errors).length) (document.querySelector('dialog[open]') ?? document.activeElement?.closest('form') ?? document).querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [errors]);
   function fail(found: Record<string, string>) { setErrors(found); setFailure('Please check the highlighted fields.'); }
+  /** For numbers that depend on each other: what was wrong may be right now. */
+  const clear = useCallback(() => { setErrors({}); setFailure(''); }, []);
   /** Returns the cleaned values, or null after showing what is wrong. */
   function check<S extends z.ZodType>(schema: S, input: unknown): z.output<S> | null {
     const result = schema.safeParse(input);
@@ -35,7 +37,7 @@ export function useForm() {
     fail(found);
     return null;
   }
-  return { errors, failure, busy, run, check, fail };
+  return { errors, failure, busy, run, check, fail, clear };
 }
 /** left: how many characters still fit, in the language of the page. */
 export type Form = ReturnType<typeof useForm> & { left?: (n: number) => string };

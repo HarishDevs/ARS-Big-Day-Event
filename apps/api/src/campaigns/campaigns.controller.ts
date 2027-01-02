@@ -17,6 +17,10 @@ export class CampaignsController {
   @RequirePermission('campaigns.view') @Get()
   list(@Admin() admin: AdminAccess, @Query(new ZodPipe(querySchema)) q: z.output<typeof querySchema>) { return this.campaigns.list(admin, q); }
 
+  /** In-house numbers are in it, so managing campaigns is not enough. Before ':id', or that would answer. */
+  @RequirePermission('central.manage') @Get('together')
+  together() { return this.campaigns.together(); }
+
   @RequirePermission('campaigns.view') @Get(':id')
   one(@Id() id: string, @Admin() admin: AdminAccess) { return this.campaigns.one(id, admin); }
 

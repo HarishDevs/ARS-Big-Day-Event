@@ -147,6 +147,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - Add every new route to the table in `access.test.ts`.
 - Import of dealers and users: `lib/list-file.ts` reads the file, `components/list-import.tsx` is the screen, `common/import.ts` holds the shared rules. The API checks and saves each line by itself through the normal create and update, at most 50 a request; `check` only says what would happen. Sending a file again must never add anybody twice.
 - Copying a campaign: the browser chooses the IDs of the copies, so that a repeated request makes no second one. A new column or setting of a campaign, its branding or its wheel must be added to `CampaignsService.copy`, or copies lack it.
+- Many campaigns together: `campaigns/together/page.tsx` calls the normal routes for one campaign after another. An ID stays with the same gifts for the same campaign until the reply arrives, and the list is loaded again after each run, so a lost reply cannot give twice. `obstacle` there repeats the API's rules for starting; change both.
 - Campaigns can share a name. Show them in choices with `campaignLabel` (`lib/campaigns.ts`), and load all with `useAll`, never one page of 100.
 - The values of the gift message stand in `CeoitboxGiftSender` in the order of the approved template. Changing either means changing both, and a new approval.
 - A stock movement `GIVE`, `RETURN`, `DAMAGE` or `MISSING` is negative when it is undone. Never change or delete the first entry.

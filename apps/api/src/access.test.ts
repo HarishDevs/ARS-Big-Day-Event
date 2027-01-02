@@ -19,7 +19,7 @@ const TABLE: Record<string, Who> = {
   'GET /admin/dealers': ROLES, 'GET /admin/dealers/:id': ROLES, 'POST /admin/dealers': [S, B], 'POST /admin/dealers/import': [S, B], 'PUT /admin/dealers/:id': [S, B],
   'GET /admin/gifts': ROLES, 'POST /admin/gifts': [S, B], 'PUT /admin/gifts/:id': [S, B], 'POST /admin/files': [S, B],
   'GET /admin/campaigns': ROLES, 'GET /admin/campaigns/:id': ROLES, 'GET /admin/campaigns/:id/dealers/:dealerId/gifts': ROLES,
-  'POST /admin/campaigns': [S, B], 'GET /admin/campaigns/:id/copies': [S, B], 'POST /admin/campaigns/:id/copies': [S, B], 'PUT /admin/campaigns/:id': [S, B], 'PUT /admin/campaigns/:id/status': [S, B, C], 'PUT /admin/campaigns/:id/dealers': [S, B], 'PUT /admin/campaigns/:id/dealers/:dealerId/gifts': [S, B],
+  'POST /admin/campaigns': [S, B], 'GET /admin/campaigns/together': [S, B], 'GET /admin/campaigns/:id/copies': [S, B], 'POST /admin/campaigns/:id/copies': [S, B], 'PUT /admin/campaigns/:id': [S, B], 'PUT /admin/campaigns/:id/status': [S, B, C], 'PUT /admin/campaigns/:id/dealers': [S, B], 'PUT /admin/campaigns/:id/dealers/:dealerId/gifts': [S, B],
   'GET /admin/branding/default': [S, B], 'PUT /admin/branding/default': [S, B], 'GET /admin/branding/campaigns/:id': [S, B], 'PUT /admin/branding/campaigns/:id': [S, B],
   'GET /admin/inventory': [S, C, D], 'GET /admin/inventory/ledger': [S, C, D], 'GET /admin/inventory/check': [S, C, D],
   'GET /admin/campaigns/:id/stock': [S, B], 'GET /admin/central/allocations': [S, B], 'POST /admin/central/allocations': [S, B],
