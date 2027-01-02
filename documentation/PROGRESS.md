@@ -208,4 +208,4 @@ Version 0.23.0 has inactive gifts that never win, a limit per day, pausing by Ce
 
 Version 0.24.0 has the import of dealers and users from a file and the copying of a campaign to other dealers (P57, P58), tested locally only. Not yet pulled on GoDaddy.
 
-After 0.24.0, not released: one page to give gifts to many campaigns and to schedule or start them (P59), tested locally only.
+Version 0.25.0 adds one page to give gifts to many campaigns and to schedule or start them (P59), without a migration, tested locally only. Not yet pulled on GoDaddy.
