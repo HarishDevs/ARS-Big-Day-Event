@@ -23,7 +23,7 @@
     "db:generate": "npm run generate -w @bigday/database",
     "db:migrate": "npm run migrate -w @bigday/database",
     "db:seed": "npm run seed -w @bigday/database",
-    "test": "node --test tests/unpack.test.mjs tests/words.test.mjs tests/given-file.test.mjs && npm run test -w @bigday/validation && npm run test -w @bigday/database && npm run test -w @bigday/api",
+    "test": "node --test tests/unpack.test.mjs tests/words.test.mjs tests/given-file.test.mjs tests/list-file.test.mjs && npm run test -w @bigday/validation && npm run test -w @bigday/database && npm run test -w @bigday/api",
     "test:e2e": "node --env-file=.env --test tests/e2e.test.mjs",
     "test:qa": "playwright test",
     "test:relay": "node --test tests/relay.test.mjs",

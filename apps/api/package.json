@@ -7,7 +7,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node --env-file=../../.env dist/main.js",
     "dev": "npm run build && node --env-file=../../.env --watch dist/main.js",
-    "test": "node --env-file=../../.env --test \"dist/**/*.test.js\"",
+    "test": "node --env-file=../../.env --test --test-concurrency=4 \"dist/**/*.test.js\"",
     "admin:create": "node --env-file=../../.env dist/cli/create-super-admin.js",
     "jobs": "node --env-file=../../.env dist/cli/run-jobs.js"
   },

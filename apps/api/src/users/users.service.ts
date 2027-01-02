@@ -1,10 +1,11 @@
 import { Injectable } from '@nestjs/common';
-import type { AdminUser, Page, RoleCode } from '@bigday/shared-types';
+import type { AdminUser, ImportResult, Page, RoleCode } from '@bigday/shared-types';
 import { Prisma } from '@bigday/database';
-import { maskMobile, normalizeMobile, type UserCreate, type UserUpdate } from '@bigday/validation';
+import { maskMobile, normalizeMobile, userCreateSchema, userUpdateSchema, type UserCreate, type UserImport, type UserUpdate } from '@bigday/validation';
 import type { Request } from 'express';
 import type { AdminAccess } from '../access/access.js';
 import { AuditService } from '../audit/audit.service.js';
+import { checked, given, lineResult, same } from '../common/import.js';
 import { literal } from '../common/list.js';
 import { AppError } from '../common/app-error.js';
 import { CryptoService } from '../common/crypto.service.js';
@@ -79,6 +80,47 @@ export class UsersService {
       await this.audit.record(tx, req, { action: 'user.update', entityType: 'user', entityId: id, actorUserId: actor.userId, before: auditView(before), after: auditView(user) });
       return view(this.crypto)(user);
     });
+  }
+
+  /** Line by line; people are recognised by their mobile number. Super Admins are left alone: a mistake in a file must not give or take full access. */
+  async import({ items, update, check }: UserImport, actor: AdminAccess, req: Request): Promise<ImportResult[]> {
+    const db = this.database.client, mobiles = items.map(i => normalizeMobile(i.mobile));
+    const hashes = mobiles.map(m => m && this.crypto.lookupHash('mobile', m));
+    const emails = items.map(i => i.email.trim().toLowerCase());
+    const codes = items.map(i => i.dealerCodes.map(c => c.trim().toUpperCase()).filter(Boolean));
+    const [people, owners, dealers] = await Promise.all([
+      db.user.findMany({ where: { mobileLookupHash: { in: hashes.filter(h => h !== null) } }, include }),
+      db.user.findMany({ where: { email: { in: emails.filter(Boolean) } }, select: { id: true, email: true } }),
+      db.dealer.findMany({ where: { code: { in: [...new Set(codes.flat())] } }, select: { id: true, code: true } }),
+    ]);
+    const results: ImportResult[] = [];
+    for (const [i, item] of items.entries()) {
+      const before = people.find(p => p.mobileLookupHash === hashes[i]);
+      results.push(await lineResult(!!before, async () => {
+        if (before && !update) return 'KEPT';
+        const refuse = (message: string) => { throw new AppError('VALIDATION_FAILED', 422, message); };
+        if (item.roles.includes('SUPER_ADMIN') || before?.roles.some(r => r.role.code === 'SUPER_ADMIN')) refuse('Super Admins are added and changed on the Users page only.');
+        const unknown = codes[i]!.filter(c => !dealers.some(d => d.code === c));
+        if (unknown.length) refuse(`No dealer with the code ${unknown.slice(0, 5).join(', ')}.`);
+        if (emails[i] && owners.some(o => o.email?.toLowerCase() === emails[i] && o.id !== before?.id)) refuse('Email: another user already has this.');
+        const dealerIds = dealers.filter(d => codes[i]!.includes(d.code)).map(d => d.id);
+        const { dealerCodes: _, mobile: _number, ...cells } = item;
+        if (!before) {
+          const input = checked(userCreateSchema, { name: item.name, ...given(cells), roles: item.roles, mobile: item.mobile, dealerIds });
+          if (!check) await this.create(input, actor, req);
+          return 'NEW';
+        }
+        const old = { name: before.name, email: before.email, status: before.status, roles: before.roles.map(r => r.role.code).sort(), dealerIds: before.dealers.map(d => d.dealerId).sort() };
+        const roles = item.roles.length ? [...item.roles].sort() : old.roles;
+        // Without a dealer in the file the saved ones stay, unless the new role has none.
+        const coordinates = roles.some(r => r === 'CENTRAL_COORDINATOR' || r === 'DEALER_COORDINATOR');
+        const input = checked(userUpdateSchema, { ...old, ...given(cells), roles, dealerIds: dealerIds.length ? dealerIds.sort() : coordinates ? old.dealerIds : [] });
+        if (same(old, input)) return 'SAME';
+        if (!check) await this.update(before.id, input, actor, req);
+        return 'CHANGED';
+      }));
+    }
+    return results;
   }
 
   async revokeSessions(id: string, actor: AdminAccess, req: Request): Promise<{ revoked: number }> {

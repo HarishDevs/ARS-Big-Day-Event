@@ -319,6 +319,9 @@ test('admin: a code by SMS or WhatsApp signs in once, and is not stored readably
 });
 
 test('admin: numbers without access get no message and the same replies', async () => {
+  // The wait between two codes is counted in fixed blocks of time. Start in a block with enough time left for the whole test.
+  const block = config.OTP_RESEND_SECONDS * 1000, left = block - Date.now() % block;
+  if (left < 15_000) await new Promise(resolve => setTimeout(resolve, left + 100));
   const real = await askCode((await addUser(['SUPER_ADMIN'])).mobile);
   const before = sent.length;
   for (const mobile of [freshMobile(), (await addUser(['SUPER_ADMIN'], [], 'INACTIVE')).mobile, (await addUser([])).mobile]) {
@@ -465,6 +468,33 @@ test('users: create, find, change dealer; changes apply at once and are audited'
   const log = await db.auditLog.findFirstOrThrow({ where: { entityId: created.data.id, action: 'user.update' } });
   assert.deepEqual([(log.before as any).dealers, (log.after as any).dealers], [['D-A'], ['D-B']]);
   assert.ok(!JSON.stringify(log).includes(mobile.slice(3)));
+});
+
+test('users from a file: dealers by code, never Super Admins, and existing people only on request', async () => {
+  const boss = await addUser(['SUPER_ADMIN']), number = boss.mobile.slice(3), cookie = await signIn(boss.mobile);
+  const send = async (items: object[], extra: object = {}) => { const r = await call('POST', '/admin/users/import', { cookie, body: { items, ...extra } }); assert.equal(r.status, 200, JSON.stringify(r.error)); return r.data as { result: string; message: string | null }[]; };
+  const [a, b] = [freshMobile().slice(3), freshMobile().slice(3)], email = `${a}@example.com`;
+  const items = [
+    { name: 'Ravi', mobile: a, email, roles: ['DEALER_COORDINATOR'], dealerCodes: ['d-a'] },
+    { name: 'Uma', mobile: b, roles: ['CENTRAL_COORDINATOR'], dealerCodes: ['D-A', 'D-B'] },
+    { name: 'No dealer', mobile: freshMobile(), roles: ['DEALER_COORDINATOR'] }, { name: 'Wrong', mobile: freshMobile(), roles: ['BRANDING_ADMIN'], dealerCodes: ['NOPE'] },
+    { name: 'Boss', mobile: freshMobile(), roles: ['SUPER_ADMIN'] },
+  ];
+  for (const check of [true, false]) {
+    const r = await send(items, { check });
+    assert.deepEqual(r.map(x => x.result), ['NEW', 'NEW', 'ERROR', 'ERROR', 'ERROR']);
+    assert.match(r[2]!.message!, /^Dealers: /); assert.match(r[3]!.message!, /NOPE/); assert.match(r[4]!.message!, /Super Admins/);
+  }
+  assert.deepEqual((await send(items.slice(0, 2))).map(x => x.result), ['KEPT', 'KEPT']);
+  assert.deepEqual((await send(items.slice(0, 2), { update: true })).map(x => x.result), ['SAME', 'SAME']);
+  const changes = [{ mobile: a, roles: ['BRANDING_ADMIN'] }, { mobile: b, dealerCodes: ['D-B'] }, { mobile: number, name: 'Taken over', roles: ['BRANDING_ADMIN'] }, { name: 'Same mail', mobile: freshMobile(), email: email.toUpperCase(), roles: ['BRANDING_ADMIN'] }];
+  const r = await send(changes, { update: true });
+  assert.deepEqual(r.map(x => x.result), ['CHANGED', 'CHANGED', 'ERROR', 'ERROR']);
+  assert.match(r[3]!.message!, /^Email: another user/);
+  const find = async (m: string) => (await call('GET', `/admin/users?search=${m}`, { cookie })).data.items[0];
+  const [ravi, uma] = [await find(a), await find(b)];
+  assert.deepEqual([ravi.name, ravi.email, ravi.roles, ravi.dealers], ['Ravi', email, ['BRANDING_ADMIN'], []]);
+  assert.deepEqual([uma.roles, uma.dealers.map((d: any) => d.code)], [['CENTRAL_COORDINATOR'], ['D-B']]);
 });
 
 test('users: deactivating, changing the number or revoking ends their sessions', async () => {

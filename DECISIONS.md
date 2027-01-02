@@ -119,6 +119,8 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | P54 | The limit per day is counted per campaign and dealer from midnight in India. A gift that was won and then cancelled still counts for that day | D50 does not say |
 | P55 | The 7 days of D49 can be changed under Settings, Signing in and codes. Admin codes hold no mobile number and are kept | D33 |
 | P56 | In an older campaign with several dealers, a Central Coordinator can pause only if all of them are theirs | Dealers are kept apart (D9) |
+| P57 | Dealers and users are imported from CSV files only. Existing ones, known by code or mobile number, change only if that is ticked; empty cells change nothing. Lines with mistakes are left out, the others are saved. Super Admins cannot be added or changed by a file | The user asked for the import and has not answered the two questions in Q18 |
+| P58 | A campaign is copied to chosen dealers, one draft each, with details, questions, terms, translations, look and wheel. Stock, customers and inactive gifts are not copied. Copies may share a name, so lists and choices show the dealer too | One campaign has one dealer (D39), and there will be more than 100 |
 
 ## Old v3 page
 

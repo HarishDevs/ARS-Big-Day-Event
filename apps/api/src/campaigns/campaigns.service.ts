@@ -1,8 +1,8 @@
 import { createHash, randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { CAMPAIGN_NEXT, type CampaignDetail, type CampaignStatus, type CampaignSummary, type Page, type RegistrationField, type Translations, type WheelGift } from '@bigday/shared-types';
-import type { Campaign, Prisma } from '@bigday/database';
-import type { campaignCreateSchema, campaignUpdateSchema, wheelSchema } from '@bigday/validation';
+import { CAMPAIGN_NEXT, type CampaignDetail, type CampaignStatus, type CampaignSummary, type CopyReply, type CopyTarget, type Page, type RegistrationField, type Translations, type WheelGift } from '@bigday/shared-types';
+import { Prisma, type Campaign } from '@bigday/database';
+import type { campaignCopySchema, campaignCreateSchema, campaignUpdateSchema, wheelSchema } from '@bigday/validation';
 import type { Request } from 'express';
 import type { z } from 'zod';
 import { dealerFilter, requireDealer, type AdminAccess } from '../access/access.js';
@@ -45,16 +45,18 @@ export class CampaignsService {
   async list(admin: AdminAccess, q: { page: number; pageSize: number; search: string; status?: CampaignStatus | undefined }): Promise<Page<CampaignSummary>> {
     await this.clock.sync();
     const { campaign } = this.database.client;
+    const dealerId = dealerFilter(admin, 'campaigns.manage'), text = { contains: literal(q.search) };
     const where: Prisma.CampaignWhereInput = {
-      ...this.visible(admin), ...(q.status && { status: q.status }), ...(q.search && { OR: [{ name: { contains: literal(q.search) } }, { code: { contains: literal(q.search) } }] }),
+      ...this.visible(admin), ...(q.status && { status: q.status }),
+      ...(q.search && { OR: [{ name: text }, { code: text }, { dealers: { some: { status: 'ACTIVE', ...(dealerId && { dealerId }), dealer: { OR: [{ name: text }, { code: text }] } } } }] }),
     };
-    const dealerId = dealerFilter(admin, 'campaigns.manage');
     const rows = campaign.findMany({
       where, orderBy: [{ startsAt: 'desc' }, { id: 'asc' }], ...slice(q),
-      include: { _count: { select: { dealers: { where: { status: 'ACTIVE', ...(dealerId && { dealerId }) } } } } },
+      include: { dealers: { where: { status: 'ACTIVE', ...(dealerId && { dealerId }) }, select: { dealer: { select: { name: true } } } } },
     });
     return pageOf(q, rows.then(list => list.map(c => ({
-      id: c.id, code: c.code, name: c.name, status: c.status, startsAt: c.startsAt.toISOString(), endsAt: c.endsAt.toISOString(), dealerCount: c._count.dealers,
+      id: c.id, code: c.code, name: c.name, status: c.status, startsAt: c.startsAt.toISOString(), endsAt: c.endsAt.toISOString(), dealerCount: c.dealers.length,
+      dealerName: c.dealers.length === 1 ? c.dealers[0]!.dealer.name : null,
     }))), campaign.count({ where }));
   }
 
@@ -86,13 +88,72 @@ export class CampaignsService {
       await this.audit.record(tx, req, { action: 'campaign.create', entityType: 'campaign', entityId: c.id, actorUserId: admin.userId, after: auditView(c) });
       return c.id;
     })));
-    if (chosen) return this.one(await make(chosen), admin);
+    return this.one(await (chosen ? make(chosen) : this.withNewCode(make)), admin);
+  }
+
+  private async withNewCode<T>(make: (code: string) => Promise<T>): Promise<T> {
     for (let attempt = 1; ; attempt++) {
-      try { return await this.one(await make(newCode()), admin); } catch (error) {
+      try { return await make(newCode()); } catch (error) {
         // Somebody already has this code: make another one.
         if (attempt >= 5 || !(error instanceof AppError && error.fields?.code)) throw error;
       }
     }
+  }
+
+  /** Every active dealer, and whether it already has a campaign with this name. */
+  async copyTargets(id: string): Promise<CopyTarget[]> {
+    const db = this.database.client;
+    const { name } = await db.campaign.findUniqueOrThrow({ where: { id }, select: { name: true } });
+    const [dealers, taken] = await Promise.all([
+      db.dealer.findMany({ where: { status: 'ACTIVE' }, select: { id: true, code: true, name: true, city: true }, orderBy: [{ name: 'asc' }, { id: 'asc' }] }),
+      db.campaignDealer.findMany({ where: { status: 'ACTIVE', campaign: { name, status: { not: 'ARCHIVED' } } }, select: { dealerId: true }, distinct: ['dealerId'] }),
+    ]);
+    const has = new Set(taken.map(t => t.dealerId));
+    return dealers.map(d => ({ ...d, taken: has.has(d.id) }));
+  }
+
+  /**
+   * One draft per dealer with the details, look and wheel of this campaign. Stock, customers and results are not copied.
+   * Each copy is saved on its own. Those already made by the same request are left as they are.
+   */
+  async copy(id: string, { name, startsAt, endsAt, copies }: z.output<typeof campaignCopySchema>, admin: AdminAccess, req: Request): Promise<CopyReply> {
+    const db = this.database.client;
+    const source = await db.campaign.findUniqueOrThrow({ where: { id }, include: { branding: true, dealers: { where: { status: 'ACTIVE' }, orderBy: { createdAt: 'asc' }, select: { dealerId: true } } } });
+    // A campaign from before D39 can have several wheels: the first dealer's is used.
+    const wheels = await db.campaignGift.findMany({ where: { campaignId: id, dealerId: { in: source.dealers.map(d => d.dealerId) }, status: 'ACTIVE' }, include: { gift: { select: { code: true, name: true, status: true } } }, orderBy: [{ displayOrder: 'asc' }, { id: 'asc' }] });
+    const from = source.dealers.find(d => wheels.some(w => w.dealerId === d.dealerId))?.dealerId;
+    const wheel = wheels.filter(w => w.dealerId === from), gifts = wheel.filter(w => w.gift.status === 'ACTIVE');
+    const json = (value: Prisma.JsonValue) => value ?? Prisma.DbNull;
+    const done: CopyReply['copies'] = [];
+    for (const target of copies) {
+      const code = await this.withNewCode(code => uniqueCode(retryDeadlock(() => db.$transaction(async tx => {
+        const before = await tx.campaign.findUnique({ where: { id: target.id }, include: { dealers: { select: { dealerId: true } } } });
+        if (before) {
+          if (before.dealers.some(d => d.dealerId === target.dealerId)) return before.code;
+          throw conflict('This request was already used for another dealer. Please load the page again.');
+        }
+        const dealer = await tx.dealer.findFirst({ where: { id: target.dealerId, status: 'ACTIVE' }, select: { code: true } });
+        if (!dealer) throw new AppError('VALIDATION_FAILED', 422, 'One of these dealers is inactive or no longer exists.', { copies: 'One of these dealers is inactive or no longer exists.' });
+        // The translated name belongs to the name it was made for.
+        const translations = name === source.name ? source.translations : Object.fromEntries(Object.entries((source.translations ?? {}) as Translations).map(([l, { name: _, ...texts }]) => [l, texts]));
+        const c = await tx.campaign.create({ data: {
+          id: target.id, code, name, startsAt, endsAt, description: source.description, termsAndConditions: source.termsAndConditions, winningStrategy: source.winningStrategy,
+          reservationDays: source.reservationDays, registrationConfig: json(source.registrationConfig), translations: json(translations as Prisma.JsonValue), dealers: { create: { dealerId: target.dealerId } },
+        } });
+        if (source.branding) {
+          const { companyLogoId, campaignLogoId, bannerId, theme, welcomeMessage, instructions, translations: texts } = source.branding;
+          await tx.brandingSetting.create({ data: { scopeKey: c.id, campaignId: c.id, companyLogoId, campaignLogoId, bannerId, theme: json(theme), welcomeMessage, instructions, translations: json(texts) } });
+        }
+        await tx.campaignGift.createMany({ data: gifts.map(({ giftId, displayName, displayImageId, weight, maxPerDay }, displayOrder) => ({ campaignId: c.id, dealerId: target.dealerId, giftId, displayName, displayImageId, weight, maxPerDay, displayOrder })) });
+        await this.audit.record(tx, req, {
+          action: 'campaign.copy', entityType: 'campaign', entityId: c.id, dealerId: target.dealerId, actorUserId: admin.userId,
+          after: { ...auditView(c), copiedFrom: source.code, dealers: [dealer.code], gifts: gifts.map(g => ({ code: g.gift.code, weight: g.weight, ...(g.maxPerDay && { maxPerDay: g.maxPerDay }) })) },
+        });
+        return code;
+      }, { timeout: 30_000 }))));
+      done.push({ ...target, code });
+    }
+    return { copies: done, leftOut: wheel.filter(w => w.gift.status !== 'ACTIVE').map(w => w.gift.name) };
   }
 
   async update(id: string, input: Update, admin: AdminAccess, req: Request): Promise<CampaignDetail> {

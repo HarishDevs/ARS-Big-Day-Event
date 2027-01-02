@@ -1,5 +1,6 @@
 // Dealers, gifts, images, campaigns, wheel set-up and branding over real HTTP and MySQL.
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import type { PrismaClient } from '@bigday/database';
 import { readImage } from './files/image.js';
@@ -396,4 +397,64 @@ test('wheel: the limit per day is saved, kept by a page that does not know it, a
   assert.equal((await ok(call('GET', url, brand)))[0].giftStatus, 'INACTIVE');
   const refused = await call('PUT', `/admin/campaigns/${id}/status`, brand, { status: 'ACTIVE' });
   assert.match(refused.error.message, /Add gifts first/, 'a campaign with nothing to win does not start');
+});
+
+// ---------- From a file, and copies ----------
+
+test('dealers from a file: line by line, existing ones only on request, and the same file again changes nothing', async () => {
+  const c = code('FILE'), send = (items: object[], extra: object = {}, cookie = brand) => ok(call('POST', '/admin/dealers/import', cookie, { items, ...extra }));
+  const items = [{ code: `${c}a`, name: 'First', city: 'Salem', mobile: '98765 43211' }, { code: `${c}-b`, name: '' }, { code: 'bad code', name: 'Third' }, { code: `${c}-d`, name: 'Fourth', mobile: '123' }];
+  const results = (r: any[]) => r.map(x => x.result);
+  const plan = await send(items, { check: true });
+  assert.deepEqual(results(plan), ['NEW', 'ERROR', 'ERROR', 'ERROR']);
+  assert.equal(plan[1].message, 'Name: Enter a name.'); assert.match(plan[2].message, /^Code: /); assert.match(plan[3].message, /^Mobile: /);
+  assert.equal(await db.dealer.count({ where: { code: { startsWith: c } } }), 0, 'checking saves nothing');
+  assert.deepEqual(results(await send(items)), ['NEW', 'ERROR', 'ERROR', 'ERROR']);
+  assert.deepEqual(results(await send(items.slice(0, 1))), ['KEPT']);
+  assert.deepEqual(results(await send(items.slice(0, 1), { update: true })), ['SAME']);
+  const change = [{ code: `${c}A`, name: 'Renamed', city: '', status: 'INACTIVE' }];
+  assert.deepEqual(results(await send(change, { update: true, check: true })), ['CHANGED']);
+  assert.deepEqual(results(await send(change, { update: true })), ['CHANGED']);
+  const row = await db.dealer.findUniqueOrThrow({ where: { code: `${c}A` } });
+  assert.deepEqual([row.name, row.city, row.status, t.crypto.decrypt(row.mobileEncrypted!)], ['Renamed', 'Salem', 'INACTIVE', '+919876543211'], 'empty cells keep what is saved');
+  const log = await db.auditLog.findMany({ where: { entityId: row.id }, orderBy: { createdAt: 'asc' } });
+  assert.deepEqual(log.map(l => l.action), ['dealer.create', 'dealer.update']);
+  assert.ok(!JSON.stringify(log).includes('9876543211'));
+  assert.equal((await call('POST', '/admin/dealers/import', brand, { items: Array(51).fill(items[0]) })).status, 422);
+});
+
+test('copies: a draft per dealer with details, look and wheel, without stock; the same request makes no second one', async () => {
+  const { id, gift } = await readyCampaign({ reservationDays: 7, registrationFields: [{ key: 'need', label: 'Need', type: 'text', required: true }], translations: { ta: { name: 'பெயர்', termsAndConditions: 'விதிகள்' } } });
+  const off = await newGift();
+  await ok(setWheel(id, dealerA, [{ giftId: gift.id, weight: 4, maxPerDay: 2, displayName: 'Nice mug' }, { giftId: off.id }]));
+  await ok(call('PUT', `/admin/gifts/${off.id}`, boss, { name: off.name, status: 'INACTIVE' }));
+  await ok(call('PUT', `/admin/branding/campaigns/${id}`, boss, { theme: { primary: '#112233' }, welcomeMessage: 'Welcome' }));
+  const source = await ok(call('GET', `/admin/campaigns/${id}`, boss));
+  const targets = await ok(call('GET', `/admin/campaigns/${id}/copies`, brand));
+  assert.equal(targets.find((d: any) => d.id === dealerA).taken, true); assert.equal(targets.find((d: any) => d.id === dealerB).taken, false);
+  const body = { name: source.name, startsAt: iso(2), endsAt: iso(9), copies: [{ id: randomUUID(), dealerId: dealerB }] };
+  const made = await ok(call('POST', `/admin/campaigns/${id}/copies`, brand, body));
+  assert.deepEqual(made.leftOut, [off.name]);
+  assert.match(made.copies[0].code, /^[2-9B-Z]{6}$/);
+  const again = await Promise.all([1, 2].map(() => ok(call('POST', `/admin/campaigns/${id}/copies`, brand, body))));
+  for (const a of again) assert.deepEqual(a.copies, made.copies);
+  assert.equal(await db.campaign.count({ where: { name: source.name } }), 2);
+  const copy = await ok(call('GET', `/admin/campaigns/${body.copies[0]!.id}`, boss));
+  assert.deepEqual([copy.status, copy.startsAt, copy.endsAt, copy.reservationDays, copy.termsAndConditions], ['DRAFT', body.startsAt, body.endsAt, 7, 'Terms']);
+  assert.deepEqual([copy.registrationFields, copy.translations], [source.registrationFields, source.translations]);
+  assert.deepEqual(copy.dealers.map((d: any) => [d.id, d.giftCount, d.inStock]), [[dealerB, 1, false]]);
+  const [g] = await ok(call('GET', `/admin/campaigns/${copy.id}/dealers/${dealerB}/gifts`, boss));
+  assert.deepEqual([g.giftId, g.weight, g.maxPerDay, g.displayName], [gift.id, 4, 2, 'Nice mug']);
+  const look = await ok(call('GET', `/admin/branding/campaigns/${copy.id}`, boss));
+  assert.deepEqual([look.own.theme.primary, look.own.welcomeMessage], ['#112233', 'Welcome']);
+  // Another name: its translation does not fit any more.
+  const renamed = await ok(call('POST', `/admin/campaigns/${id}/copies`, brand, { ...body, name: 'Another name', copies: [{ id: randomUUID(), dealerId: dealerB }] }));
+  assert.deepEqual((await ok(call('GET', `/admin/campaigns/${renamed.copies[0].id}`, boss))).translations, { ta: { termsAndConditions: 'விதிகள்' } });
+  assert.equal((await call('POST', `/admin/campaigns/${id}/copies`, brand, { ...body, copies: [{ ...body.copies[0], dealerId: dealerA }] })).status, 409, 'an ID belongs to one dealer');
+  assert.equal((await call('POST', `/admin/campaigns/${id}/copies`, brand, { ...body, endsAt: iso(1) })).status, 422);
+  assert.equal((await call('POST', `/admin/campaigns/${id}/copies`, brand, { ...body, copies: [{ id: randomUUID(), dealerId: randomUUID() }] })).status, 422);
+  // The list shows the dealer, and finds the campaign by it. Coordinators still see only their own.
+  const list = await ok(call('GET', `/admin/campaigns?search=${encodeURIComponent('Dealer B')}&pageSize=100`, boss));
+  assert.equal(list.items.find((c: any) => c.id === copy.id).dealerName, 'Dealer B');
+  assert.ok(!(await ok(call('GET', '/admin/campaigns?search=D-B&pageSize=100', dealerUser))).items.length);
 });

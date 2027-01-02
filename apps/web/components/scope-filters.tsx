@@ -3,6 +3,7 @@ import type { CampaignSummary, DealerSummary, Page } from '@bigday/shared-types'
 import { useEffect, useState } from 'react';
 import { api, changes } from '@/lib/api';
 import { useAdmin } from '@/app/admin/(signed-in)/layout';
+import { campaignLabel } from '@/lib/campaigns';
 import { Filter, type Filters } from './list';
 
 type Named = { id: string; name: string; code: string };
@@ -28,7 +29,7 @@ function keep<T>(person: string, path: string): Promise<T[]> {
 /** Campaign and dealer choices, limited to what this person may see. The dealer choice is left out when there is only one. */
 export function ScopeFilters({ list }: { list: Filters }) {
   const { id: me, dealers: mine } = useAdmin();
-  const [campaigns, setCampaigns] = useState<Named[]>([]);
+  const [campaigns, setCampaigns] = useState<CampaignSummary[]>([]);
   const [dealers, setDealers] = useState<Named[]>(mine === 'ALL' ? [] : mine);
   useEffect(() => {
     let gone = false;
@@ -40,7 +41,7 @@ export function ScopeFilters({ list }: { list: Filters }) {
   const options = (items: Named[]) => Object.fromEntries(items.map(i => [i.id, `${i.name} (${i.code})`]));
   return (
     <>
-      <Filter list={list} name="campaignId" label="Campaign" all="All campaigns" options={options(campaigns)} />
+      <Filter list={list} name="campaignId" label="Campaign" all="All campaigns" options={Object.fromEntries(campaigns.map(c => [c.id, campaignLabel(c)]))} />
       {dealers.length > 1 && <Filter list={list} name="dealerId" label="Dealer" all="All dealers" options={options(dealers)} />}
     </>
   );

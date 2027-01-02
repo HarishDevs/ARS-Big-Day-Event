@@ -92,6 +92,15 @@ const dealerFields = {
 export const dealerUpdateSchema = z.object(dealerFields);
 export const dealerCreateSchema = z.object({ code: codeSchema, ...dealerFields });
 
+/** Lines of a file. Each is checked on its own, so that one mistake does not stop the others. check: only say what would happen. */
+export const MAX_IMPORT = 50;
+const importOf = <T extends z.ZodType>(item: T) => z.object({ items: z.array(item).min(1).max(MAX_IMPORT), update: z.boolean().default(false), check: z.boolean().default(false) });
+const cell = z.string().max(2000).default('');
+/** An empty cell is not given: for a dealer or user that exists, what is saved stays. */
+export const dealerImportSchema = importOf(z.object({ code: cell, name: cell, address: cell, city: cell, state: cell, contactPerson: cell, mobile: cell, email: cell, status: cell }));
+export const userImportSchema = importOf(z.object({ mobile: cell, name: cell, email: cell, status: cell, roles: z.array(z.string().max(60)).max(10).default([]), dealerCodes: z.array(z.string().max(60)).max(500).default([]) }));
+export type UserImport = z.output<typeof userImportSchema>;
+
 const giftFields = {
   name: nameSchema(120), description: optionalText(500), category: optionalText(80), sku: optionalText(80), externalReference: optionalText(120),
   imageId, status: statusSchema, translations,
@@ -136,6 +145,14 @@ const checkCampaign = (c: z.output<typeof campaignFields>, ctx: z.RefinementCtx)
 export const campaignUpdateSchema = campaignFields.extend({ seenVersion: z.string().max(60).optional() }).superRefine(checkCampaign);
 /** Without a code, the API makes one. */
 export const campaignCreateSchema = campaignFields.extend({ code: z.preprocess(v => (typeof v === 'string' && !v.trim() ? undefined : v), codeSchema.optional()) }).superRefine(checkCampaign);
+/** One draft per dealer. The browser chooses the IDs, so that sending a request again makes no second copy. */
+export const campaignCopySchema = z.object({
+  name: nameSchema(160), startsAt: dateTime, endsAt: dateTime,
+  copies: z.array(z.object({ id: z.uuid(), dealerId: z.uuid() })).min(1, 'Choose at least one dealer.').max(20),
+}).superRefine((c, ctx) => {
+  if (c.endsAt <= c.startsAt) ctx.addIssue({ code: 'custom', path: ['endsAt'], message: 'The end must be after the start.' });
+  if (new Set(c.copies.map(x => x.dealerId)).size !== c.copies.length || new Set(c.copies.map(x => x.id)).size !== c.copies.length) ctx.addIssue({ code: 'custom', path: ['copies'], message: 'A dealer is in the list twice.' });
+});
 export const campaignStatusSchema = z.object({ status: z.enum(['DRAFT', 'SCHEDULED', 'ACTIVE', 'PAUSED', 'COMPLETED', 'ARCHIVED']) });
 export const campaignDealersSchema = z.object({ dealerIds: z.array(z.uuid()).max(500).transform(v => [...new Set(v)]), seenIds: z.array(z.uuid()).max(500).optional() });
 

@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query, Req } from '@nestjs/common';
-import { campaignCreateSchema, campaignDealersSchema, campaignStatusSchema, campaignUpdateSchema, pageSchema, wheelSchema } from '@bigday/validation';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Req } from '@nestjs/common';
+import { campaignCopySchema, campaignCreateSchema, campaignDealersSchema, campaignStatusSchema, campaignUpdateSchema, pageSchema, wheelSchema } from '@bigday/validation';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { Admin, RequirePermission, type AdminAccess } from '../access/access.js';
@@ -29,6 +29,12 @@ export class CampaignsController {
   /** The service refuses everything but pausing and resuming to those who only have campaigns.pause. */
   @RequirePermission('campaigns.manage', 'campaigns.pause') @Put(':id/status')
   status(@Id() id: string, @Body(new ZodPipe(campaignStatusSchema)) body: z.output<typeof campaignStatusSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.campaigns.setStatus(id, body.status, admin, req); }
+
+  @RequirePermission('campaigns.manage') @Get(':id/copies')
+  copyTargets(@Id() id: string) { return this.campaigns.copyTargets(id); }
+
+  @RequirePermission('campaigns.manage') @Post(':id/copies') @HttpCode(200)
+  copy(@Id() id: string, @Body(new ZodPipe(campaignCopySchema)) body: z.output<typeof campaignCopySchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.campaigns.copy(id, body, admin, req); }
 
   @RequirePermission('campaigns.manage') @Put(':id/dealers')
   dealers(@Id() id: string, @Body(new ZodPipe(campaignDealersSchema)) body: z.output<typeof campaignDealersSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.campaigns.setDealers(id, body, admin, req); }

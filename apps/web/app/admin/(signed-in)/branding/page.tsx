@@ -1,18 +1,20 @@
 'use client';
-import type { BrandingValues, BrandingView, CampaignSummary, ImageRef, Page, Theme } from '@bigday/shared-types';
+import type { BrandingValues, BrandingView, CampaignSummary, ImageRef, Theme } from '@bigday/shared-types';
 import { brandingSchema } from '@bigday/validation';
 import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from 'react';
 import { ImagePicker, Input, mayLeave, Toast, useForm, useUnsaved } from '@/components/form';
 import { TranslationFields } from '@/components/translations';
 import { BUTTON_RADIUS, readableOn, WheelPreview } from '@/components/wheel-preview';
+import { useAll } from '@/lib/all';
 import { api, imageUrl, messageOf } from '@/lib/api';
+import { campaignLabel } from '@/lib/campaigns';
 
 const COLOURS = { primary: 'Buttons', secondary: 'Pointer of the wheel', background: 'Panel with gifts and instructions', wheelA: 'Wheel colour 1', wheelB: 'Wheel colour 2', result: 'Reference on the winner screen' } as const;
 const SAMPLE = ['Gift 1', 'Gift 2', 'Gift 3', 'Gift 4'].map(name => ({ id: name, name, image: null }));
 
 export default function BrandingPage() {
   const [scope, setScope] = useState('');
-  const [campaigns, setCampaigns] = useState<CampaignSummary[]>([]);
+  const { items, error: listError } = useAll<CampaignSummary>('/admin/campaigns');
   const [view, setView] = useState<BrandingView | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -20,27 +22,22 @@ export default function BrandingPage() {
   const url = scope ? `/admin/branding/campaigns/${scope}` : '/admin/branding/default';
   useEffect(() => {
     const stop = new AbortController();
-    api<Page<CampaignSummary>>('/admin/campaigns?pageSize=100', { signal: stop.signal }).then(p => setCampaigns(p.items), e => { if (!stop.signal.aborted) setError(messageOf(e)); });
-    return () => stop.abort();
-  }, []);
-  useEffect(() => {
-    const stop = new AbortController();
     setView(null);
     api<BrandingView>(url, { signal: stop.signal }).then(v => { setView(v); setError(''); }, e => { if (!stop.signal.aborted) setError(messageOf(e)); });
     return () => stop.abort();
   }, [url]);
-  const campaign = campaigns.find(c => c.id === scope);
+  const campaign = items?.find(c => c.id === scope);
   return (
     <>
       <h1>Branding</h1>
       <label className="field narrow">Edit the look of
         <select value={scope} onChange={e => { if (!mayLeave()) return; setScope(e.target.value); setNotice(''); }}>
           <option value="">All campaigns (default)</option>
-          {campaigns.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          {items?.map(c => <option key={c.id} value={c.id}>{campaignLabel(c)}</option>)}
         </select>
       </label>
       <Toast message={notice} onDone={clear} />
-      <p className="error" role="alert">{error}</p>
+      <p className="error" role="alert">{error || listError}</p>
       {!view && !error && <p role="status">Loading…</p>}
       {view && <BrandingForm key={url} url={url} view={view} campaign={campaign} onSaved={v => { setView(v); setNotice('Branding saved.'); }} />}
     </>

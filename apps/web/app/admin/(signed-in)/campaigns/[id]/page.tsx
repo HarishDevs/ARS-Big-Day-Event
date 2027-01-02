@@ -55,6 +55,7 @@ export default function CampaignPage() {
         <div><h1>{campaign.name}</h1><p>Code {campaign.code}, from {showDate(campaign.startsAt)} to {showDate(campaign.endsAt)}</p><CampaignBadge status={campaign.status} /></div>
         <div className="dialog-actions">
           <Link className="button quiet" href={`/admin/campaigns/${id}/qr`}><Icon name="print" />QR codes</Link>
+          {manage && <Link className="button quiet" href={`/admin/campaigns/${id}/copy`}><Icon name="copy" />Copy to dealers</Link>}
           {permissions.includes('inventory.view') && <Link className="button quiet" href={`/admin/stock?campaignId=${id}`}><Icon name="stock" />Stock</Link>}
           {permissions.includes('reports.view') && <Link className="button quiet" href={`/admin/reports/performance?campaignId=${id}`}><Icon name="report" />Report</Link>}
           {(manage ? CAMPAIGN_NEXT[campaign.status] : mayPause ? CAMPAIGN_NEXT[campaign.status].filter(s => s === 'PAUSED' || (s === 'ACTIVE' && campaign.status === 'PAUSED')) : []).map((s, i) => <button key={s} type="button" className={`button ${i ? 'quiet' : ''}`} onClick={() => setNext(s)}>{label(s)}</button>)}

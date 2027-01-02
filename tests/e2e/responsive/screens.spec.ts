@@ -23,7 +23,7 @@ for (const [width, height] of SIZES) test(`${width}x${height}: nothing sticks ou
   await page.goto('/join'); await page.getByRole('heading', { level: 1 }).waitFor(); await look('join');
   await page.goto('/admin/login'); await page.getByLabel('Mobile number').waitFor(); await look('login');
   await as('SUPER_ADMIN');
-  for (const path of ['', '/collections', '/stock', '/stock/history', '/stock-requests', '/given', '/given/import', '/overview', '/reports', '/reports/stock-ledger', '/reports/customers', '/campaigns', `/campaigns/${campaign.id}`, '/gifts', '/dealers', '/in-house', '/in-house/history', '/purchases', '/purchases/new', '/suppliers', '/branding', '/salesforce', '/settings', '/users']) {
+  for (const path of ['', '/collections', '/stock', '/stock/history', '/stock-requests', '/given', '/given/import', '/overview', '/reports', '/reports/stock-ledger', '/reports/customers', '/campaigns', `/campaigns/${campaign.id}`, '/gifts', '/dealers', '/dealers/import', '/users/import', `/campaigns/${campaign.id}/copy`, '/in-house', '/in-house/history', '/purchases', '/purchases/new', '/suppliers', '/branding', '/salesforce', '/settings', '/users']) {
     await page.goto(`/admin${path}`);
     await page.getByRole('heading', { level: 1 }).waitFor();
     await page.waitForLoadState('networkidle');
