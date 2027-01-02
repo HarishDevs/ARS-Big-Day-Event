@@ -3,7 +3,7 @@
 What the project is, where it stands, and what is still open.
 Decisions go in [DECISIONS.md](DECISIONS.md). Stack, environment and API go in [TECHNICAL.md](TECHNICAL.md).
 
-Last updated: 2026-12-31
+Last updated: 2027-01-02
 
 ## Project
 
@@ -22,7 +22,7 @@ Last updated: 2026-12-31
 - Phase 7 (Dashboards and reports) is complete locally: a home page per role, six reports with Excel downloads, and the audit log.
 - Phase 8 (Testing and hardening) is complete locally: automated tests, a browser test and a load test. See the [testing guide](documentation/TESTING/README.md). Speed on GoDaddy is not measured.
 - Full audit on 2026-12-26 with Playwright: 13 bugs fixed, 1 small weakness accepted (D31). See the [final report](documentation/TESTING/reports/FINAL_QA_REPORT.md).
-- Phase 9 (Production deployment): version 0.18.0 is live since 2026-12-27 at `https://bigday.arssteels.net` (the site itself since 2026-12-26), on GoDaddy Node.js Hosting (D20), pulled from the branch `live` (D23, D24). The smoke test passes. The Super Admin can sign in. A test campaign worked. Not confirmed there yet: `TRUST_PROXY_HOPS`. Before the first real campaign: Q7, Q9, Q13. Super Admins can delete the test data (Q14). Steps: [guide](documentation/DEPLOYMENT/GODADDY.md), section 3. There is no staging (D22).
+- Phase 9 (Production deployment): version 0.22.0 is live (checked 2027-01-02) at `https://bigday.arssteels.net` (the site itself since 2026-12-26), on GoDaddy Node.js Hosting (D20), pulled from the branch `live` (D23, D24). The smoke test passes. The Super Admin can sign in. A test campaign worked. Not confirmed there yet: `TRUST_PROXY_HOPS`. Before the first real campaign: Q7, Q9, Q13. Super Admins can delete the test data (Q14). Steps: [guide](documentation/DEPLOYMENT/GODADDY.md), section 3. There is no staging (D22).
 - Since 0.16.0 Super Admins can delete everything except the audit log (D32) and change the settings in the admin site (D33). Tested locally only.
 - Since 0.17.0 the site has the design of D34. Existing gifts keep their old picture until someone chooses a new one.
 - Since 0.18.0 the customer pages and posters work in five languages (D35). The translations are Claude's; nobody who speaks the languages has checked them (Q16).
@@ -31,7 +31,7 @@ Last updated: 2026-12-31
 - Audit of missing features on 2026-12-30, from the code only: 9 gaps to close before a real campaign, 18 useful ones, 8 bugs. See the [report](documentation/TESTING/reports/FEATURE_COMPLETENESS.md), which also lists questions for the user (Q18).
 - Central gift stock (D37 to D41): all 5 steps are in version 0.21.0, tested locally: purchases, in-house stock, gifts to campaigns, gifts without a spin (also from a file), returns, closing, overview, alerts and 10 reports. It has 3 migrations that only add. Live since 2026-12-31. In-house stock starts empty there: Branding has to enter the opening stock before gifts can be given to a campaign.
 - The WhatsApp message uses the user's text (D43) since 0.21.0. Versions 0.19.0 and 0.20.0 send other values: do not switch the message on with them.
-- Version 0.22.0: the main page asks for a campaign code and opens that campaign (D45), and a campaign without a code gets one. No migration.
+- Version 0.22.0: the main page asks for a campaign code and opens that campaign (D45), and a campaign without a code gets one. No migration. Live.
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -125,3 +125,4 @@ Last updated: 2026-12-31
 - 2026-12-31: Right after 0.21.0 was pushed to GitHub (about 11:34), the live site answered mostly with an empty 404 that comes from the hosting, not from the app. Now and then an older version answered. Later that day GoDaddy's own page failed too: "Pull from GitHub failed" twice, and "Logs failed to load" for preview and published app, while the branch `live` could be cloned by anyone. This points to the hosting; not confirmed. The user was advised to contact GoDaddy and not to delete the app or database.
 - 2026-12-31: The live site is back and runs 0.21.0; what GoDaddy's fault was is not known. The user reported the QR code and link as wrong. Both were right, but the printed link broke in the middle of the dealer code. The user then asked for a main page where customers type a campaign code (D45). Built it, without a migration.
 - 2026-12-31: The user asked to release it: version 0.22.0. All 177 Playwright runs, the browser test and the load test pass, and 263 of 264 automated tests. One stock test failed while the computer was overloaded, in its own preparation (no free database connection for 5 seconds), and passed three times alone.
+- 2027-01-02: The user published 0.22.0. The smoke test passes, and on the live site the main page refuses a wrong code and opens the test campaign with its own.
