@@ -82,7 +82,7 @@ Size: S is a small change in a few files. M is a new screen or route with tests.
 
 ### M3. Import dealers and users (M, after U-import)
 
-Built on 2027-01-02, without the table for the history: the audit log shows each record (P57). Copying a campaign to other dealers is built too (P58).
+Built on 2027-01-02, without the table for the history: the audit log shows each record (P57). Copying a campaign to other dealers is built too (P58), and so is giving gifts to many campaigns and starting them together (P59).
 
 - **Must only if there are more than about 20 dealers.** How many there will be is not recorded (Q7).
 - **Missing:** both have only a route for one record (`api/dealers/dealers.controller.ts:39`, `api/users/users.controller.ts:23`). Choosing dealers for a campaign also goes one tick at a time, 20 shown, with no "all" (`web/components/dealer-picker.tsx:14,29,33`).

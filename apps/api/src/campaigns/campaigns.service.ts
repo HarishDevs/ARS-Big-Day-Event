@@ -1,6 +1,6 @@
 import { createHash, randomInt } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { CAMPAIGN_NEXT, type CampaignDetail, type CampaignStatus, type CampaignSummary, type CopyReply, type CopyTarget, type Page, type RegistrationField, type Translations, type WheelGift } from '@bigday/shared-types';
+import { CAMPAIGN_NEXT, type CampaignDetail, type CampaignStatus, type CampaignsTogether, type CampaignSummary, type CopyReply, type CopyTarget, type Page, type RegistrationField, type Translations, type WheelGift } from '@bigday/shared-types';
 import { Prisma, type Campaign } from '@bigday/database';
 import type { campaignCopySchema, campaignCreateSchema, campaignUpdateSchema, wheelSchema } from '@bigday/validation';
 import type { Request } from 'express';
@@ -12,6 +12,8 @@ import { literal, pageOf, requireImages, slice, uniqueCode } from '../common/lis
 import { retryDeadlock } from '../common/rate-limit.service.js';
 import { DatabaseService } from '../database/database.module.js';
 import { imageRef } from '../files/files.controller.js';
+import { totals } from '../inventory/inventory.service.js';
+import { StockService } from '../inventory/stock.service.js';
 import { CampaignClock } from './campaign-clock.service.js';
 
 type Update = z.output<typeof campaignUpdateSchema>;
@@ -40,7 +42,7 @@ const toData = ({ registrationFields, seenVersion: _, ...rest }: Update) => ({ .
 
 @Injectable()
 export class CampaignsService {
-  constructor(private readonly database: DatabaseService, private readonly audit: AuditService, private readonly clock: CampaignClock) {}
+  constructor(private readonly database: DatabaseService, private readonly audit: AuditService, private readonly clock: CampaignClock, private readonly stock: StockService) {}
 
   async list(admin: AdminAccess, q: { page: number; pageSize: number; search: string; status?: CampaignStatus | undefined }): Promise<Page<CampaignSummary>> {
     await this.clock.sync();
@@ -98,6 +100,33 @@ export class CampaignsService {
         if (attempt >= 5 || !(error instanceof AppError && error.fields?.code)) throw error;
       }
     }
+  }
+
+  /** What is needed to give stock to many campaigns and start them, in one reply. */
+  async together(): Promise<CampaignsTogether> {
+    await this.clock.sync();
+    await this.stock.expireDue();
+    const db = this.database.client;
+    const rows = await db.campaign.findMany({
+      where: { status: { in: ['DRAFT', 'SCHEDULED', 'ACTIVE', 'PAUSED'] } }, orderBy: [{ name: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true, code: true, name: true, status: true, startsAt: true, endsAt: true, termsAndConditions: true,
+        dealers: { where: { status: 'ACTIVE' }, select: {
+          dealer: { select: { id: true, code: true, name: true } },
+          gifts: { where: { status: 'ACTIVE', gift: { status: 'ACTIVE' } }, orderBy: [{ displayOrder: 'asc' }, { id: 'asc' }], select: { giftId: true, inventory: true } },
+        } },
+      },
+    });
+    const campaigns = rows.map(({ dealers, termsAndConditions, startsAt, endsAt, ...c }) => {
+      const only = dealers.length === 1 ? dealers[0]! : null;
+      return {
+        ...c, startsAt: startsAt.toISOString(), endsAt: endsAt.toISOString(), hasTerms: !!termsAndConditions, dealer: only?.dealer ?? null,
+        gifts: (only?.gifts ?? []).map(({ giftId, inventory }) => { const t = totals(inventory); return { giftId, has: t.total - t.returned - t.damaged - t.missing, available: t.available }; }),
+      };
+    }).sort((a, b) => a.name.localeCompare(b.name) || (a.dealer?.name ?? '').localeCompare(b.dealer?.name ?? ''));
+    const ids = [...new Set(campaigns.flatMap(c => c.gifts.map(g => g.giftId)))];
+    const gifts = await db.giftMaster.findMany({ where: { id: { in: ids } }, orderBy: [{ name: 'asc' }, { id: 'asc' }], select: { id: true, code: true, name: true, centralStock: { select: { available: true } } } });
+    return { campaigns, gifts: gifts.map(({ centralStock, ...g }) => ({ ...g, inHouse: centralStock?.available ?? 0 })) };
   }
 
   /** Every active dealer, and whether it already has a campaign with this name. */

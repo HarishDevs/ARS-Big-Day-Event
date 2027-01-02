@@ -251,6 +251,7 @@ details > summary { cursor: pointer; color: var(--blue); font-weight: 700; paddi
 .day.on .bar { background: #0d7bea; }
 .tick { position: absolute; top: calc(100% + 6px); white-space: nowrap; font-size: .85rem; line-height: 1.2; color: var(--muted); }
 .tip { position: absolute; bottom: calc(100% + 4px); translate: -50% 0; white-space: nowrap; padding: 3px 10px; border-radius: 4px; background: var(--ink); color: #fff; font-size: .9rem; pointer-events: none; }
+.together { max-height: 460px; }
 .small-table { width: auto; margin-top: 8px; }
 .small-table th, .small-table td { padding: 5px 18px 5px 0; background: none; }
 .small-table td { text-align: right; }

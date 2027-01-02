@@ -32,6 +32,7 @@ Base path: `/api/v1`
 | POST | `/admin/central/change` | `kind`: `OPENING`, `ADJUST` (a count, with the `expected` number), `DAMAGE`, `WRITE_OFF` or `DISPOSE`; `requestId`, `giftId`, `quantity`, `reason` |
 | PUT | `/admin/central/gifts/:id` | Unit, usual price and supplier, warning level |
 | POST | `/admin/dealers/import`, `/admin/users/import` | Lines of a file, at most 50 (`items`), one result each: `NEW`, `CHANGED`, `SAME`, `KEPT` or `ERROR`. `update` also changes existing ones; `check` saves nothing. Needs `dealers.manage`, `users.manage` |
+| GET | `/admin/campaigns/together` | Every campaign that is not finished, with its dealer and how many of each gift it has, and what is in house. Needs `central.manage`. Giving and starting go through `/admin/central/allocations` and `/admin/campaigns/:id/status`, one campaign at a time |
 | GET, POST | `/admin/campaigns/:id/copies` | The dealers to choose from; make one draft per dealer, at most 20 (`copies`: `id` chosen by the caller, `dealerId`). Repeating a request makes no second copy. Needs `campaigns.manage` |
 | GET | `/admin/campaigns/:id/stock`, `/admin/central/allocations` | What a campaign has of each gift, with what is in house; what was given |
 | POST | `/admin/central/allocations` | Give gifts to a campaign, all or none: `requestId`, `campaignId`, `dealerId`, `items` (`giftId`, `quantity`), `reason`, `requestIds` (the requests it answers) |

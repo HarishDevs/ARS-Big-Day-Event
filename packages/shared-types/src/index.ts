@@ -111,6 +111,14 @@ export interface RegistrationField { key: string; label: string; type: 'text' | 
 export interface CampaignSummary { id: string; code: string; name: string; status: CampaignStatus; startsAt: string; endsAt: string; dealerCount: number;
   /** Only if there is exactly one. Campaigns of several dealers can share a name. */
   dealerName: string | null }
+/** has: what was given to the campaign and did not come back, with those already won. available: can be won now. */
+export interface TogetherCampaign { id: string; code: string; name: string; status: CampaignStatus; startsAt: string; endsAt: string; hasTerms: boolean;
+  /** Null without a dealer, and for campaigns from before with several. */
+  dealer: { id: string; code: string; name: string } | null;
+  /** The active gifts on its wheel. */
+  gifts: { giftId: string; has: number; available: number }[] }
+/** Every campaign that is not finished, and the gifts on their wheels with what is in house. */
+export interface CampaignsTogether { campaigns: TogetherCampaign[]; gifts: { id: string; code: string; name: string; inHouse: number }[] }
 /** A dealer that a campaign can be copied to. taken: has a campaign with that name already. */
 export interface CopyTarget { id: string; code: string; name: string; city: string | null; taken: boolean }
 /** leftOut: gifts of the wheel that are inactive and so were not copied. */

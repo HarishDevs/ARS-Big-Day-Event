@@ -8,11 +8,11 @@ import { useAdmin } from '../layout';
 import { CampaignBadge, STATUS_LABEL } from './status';
 
 export default function CampaignsPage() {
-  const manage = useAdmin().permissions.includes('campaigns.manage');
+  const { permissions } = useAdmin(), manage = permissions.includes('campaigns.manage');
   const list = useList<CampaignSummary>('/admin/campaigns', { search: '', status: '' });
   return (
     <>
-      <div className="title-row"><h1>Campaigns</h1>{manage && <Link className="button" href="/admin/campaigns/new"><Icon name="add" />Add campaign</Link>}</div>
+      <div className="title-row"><h1>Campaigns</h1>{manage && <div className="dialog-actions">{permissions.includes('central.manage') && <Link className="button quiet" href="/admin/campaigns/together"><Icon name="gift" />Many together</Link>}<Link className="button" href="/admin/campaigns/new"><Icon name="add" />Add campaign</Link></div>}</div>
       <div className="filters">
         <Search list={list} placeholder="Name, code or dealer" />
         <Filter list={list} name="status" label="Status" all="All" options={STATUS_LABEL} />

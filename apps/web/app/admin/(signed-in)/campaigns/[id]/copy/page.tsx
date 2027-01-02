@@ -75,7 +75,7 @@ export default function CopyPage() {
       <p>Each dealer gets a campaign of its own, as a draft, with its own code and QR code. Details, questions, terms, look and the gifts on the wheel are copied. Stock and customers are not.</p>
       {made && <section className="panel" aria-labelledby="made"><h2 id="made">{made.copies.length === 1 ? '1 campaign was made' : `${showNumber(made.copies.length)} campaigns were made`}</h2>
         {made.leftOut.length > 0 && <p className="notice-line">Left out, because these gifts are inactive: {made.leftOut.join(', ')}.</p>}
-        <p role="status">They are drafts. Give each one its gifts from in-house stock, then schedule or start it.</p>
+        <p role="status">They are drafts. Next: <Link href="/admin/campaigns/together">give them gifts and start them together</Link>.</p>
         <ul className="options">{made.copies.map(c => <li key={c.id}><Link href={`/admin/campaigns/${c.id}`}>{nameOf(c.dealerId)}</Link>, code {c.code}</li>)}</ul>
       </section>}
       <form className="panel" onSubmit={submit} noValidate aria-label="Copies">
