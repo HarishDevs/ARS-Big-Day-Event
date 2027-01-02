@@ -44,8 +44,8 @@ export class StockService {
   constructor(private readonly database: DatabaseService) {}
 
   /** Runs the work in one transaction, again if MySQL breaks a deadlock. */
-  transaction<T>(work: (tx: Tx) => Promise<T>): Promise<T> {
-    return retryDeadlock(() => this.database.client.$transaction(work, { maxWait: 10_000, timeout: 20_000 }));
+  transaction<T>(work: (tx: Tx) => Promise<T>, isolationLevel?: 'ReadCommitted'): Promise<T> {
+    return retryDeadlock(() => this.database.client.$transaction(work, { maxWait: 10_000, timeout: 20_000, ...(isolationLevel && { isolationLevel }) }));
   }
 
   /** Returns the new totals, or null when there is not enough stock. */
@@ -56,14 +56,19 @@ export class StockService {
   }
 
   /**
-   * Reserves one unit for a participation and records the win. Returns null, having changed nothing, if the gift has just run out:
-   * the caller then draws again from the other gifts.
+   * Reserves one unit for a participation and records the win. Returns null, having changed nothing, if the gift has just run out
+   * or has been won as often as it may be today: the caller then draws again from the other gifts. With perDay the transaction must be ReadCommitted.
    */
-  async reserve(tx: Tx, win: { participationId: string; inventoryId: string; giftName: string; strategy: WinningStrategy; reservationDays: number | null }): Promise<{ spinResultId: string; issuanceId: string } | null> {
+  async reserve(tx: Tx, win: { participationId: string; inventoryId: string; giftName: string; strategy: WinningStrategy; reservationDays: number | null; perDay?: { max: number; since: Date } | null }): Promise<{ spinResultId: string; issuanceId: string } | null> {
     const change: Change = { type: 'RESERVE', quantity: 1 };
+    const { reservationDays, perDay, ...spin } = win;
+    if (perDay) {
+      // One at a time per gift. ReadCommitted, so that wins saved while this one waited are counted too, without locking the gaps where others add theirs.
+      await tx.$queryRaw`SELECT id FROM dealer_gift_inventory WHERE id = ${win.inventoryId} FOR UPDATE`;
+      if (await tx.spinResult.count({ where: { inventoryId: win.inventoryId, createdAt: { gte: perDay.since } } }) >= perDay.max) return null;
+    }
     const row = await this.apply(tx, win.inventoryId, change);
     if (!row) return null;
-    const { reservationDays, ...spin } = win;
     const { id: spinResultId } = await tx.spinResult.create({ data: spin });
     const now = new Date();
     const issuance = await tx.giftIssuance.create({ data: { spinResultId, reservedAt: now, expiresAt: reservationDays ? new Date(now.getTime() + reservationDays * 86_400_000) : null } });

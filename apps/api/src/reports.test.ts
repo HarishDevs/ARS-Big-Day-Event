@@ -196,3 +196,24 @@ test('days start at midnight in India, and follow clock changes elsewhere', () =
   assert.equal(dayOf(new Date('2026-12-24T18:30:00Z'), ZONE), '2026-12-25');
   assert.equal(Object.keys(REPORTS).length, 16);
 });
+
+test('customers and gifts: answers to extra questions, for dealer staff too, one column each when a campaign is chosen', async () => {
+  const c = await db.campaign.create({ data: { code: 'ASK', name: 'Campaign ASK', status: 'ACTIVE', termsAndConditions: 'T', startsAt: new Date(Date.now() - DAY), endsAt: new Date(Date.now() + DAY), dealers: { create: [{ dealerId: A }, { dealerId: C }] },
+    registrationConfig: [{ key: 'city', label: 'City', type: 'text', required: false, options: [] }, { key: 'need', label: '=Immediate need', type: 'text', required: false, options: [] }, { key: 'site', label: 'City', type: 'text', required: false, options: [] }] } });
+  await visit(c.id, A, 'Farah', null); await visit(c.id, A, 'Gopal', null);
+  const lead = async (name: string, extraFields: object) => db.customerLead.updateMany({ where: { customerName: name }, data: { extraFields } });
+  await lead('Farah', { need: '=5 tonnes', site: 'Erode', removed: 'Old answer' });
+  const all = await report('customers', 'search=Farah', dealerUser);
+  assert.equal(all.columns.at(-1)!.label, 'Other answers');
+  assert.equal(all.items[0]!.at(-1), '=Immediate need: =5 tonnes; City: Erode; removed: Old answer');
+  const chosen = await report('customers', `campaignId=${c.id}`, dealerUser);
+  assert.deepEqual(chosen.columns.slice(-3).map(x => x.label), ['=Immediate need', 'City', 'removed']);
+  assert.deepEqual(chosen.items.map(r => [r[0], ...r.slice(-3)]).sort(), [['Farah', '=5 tonnes', 'Erode', 'Old answer'], ['Gopal', null, null, null]]);
+  const { content } = await ok(download('customers', { campaignId: c.id }, dealerUser));
+  assert.match(content, /'=Immediate need,City,removed/); assert.match(content, /'=5 tonnes,Erode,Old answer/);
+  // Another dealer's campaign does not even show its questions.
+  const hidden = await db.campaign.create({ data: { code: 'ASK-C', name: 'Hidden', status: 'ACTIVE', startsAt: new Date(), endsAt: new Date(Date.now() + DAY), dealers: { create: { dealerId: C } }, registrationConfig: [{ key: 'x', label: 'Secret question', type: 'text', required: false, options: [] }] } });
+  const none = await report('customers', `campaignId=${hidden.id}`, dealerUser);
+  assert.ok(!none.columns.some(x => x.label === 'Secret question')); assert.equal(none.total, 0);
+  assert.equal((await t.call('GET', '/admin/reports/customers', branding)).status, 403);
+});

@@ -34,7 +34,7 @@
 - Whoever controls an admin's phone, WhatsApp or Google account can sign in as them. Admins should use two-step verification on Google.
 - The CEOITBox key belongs only on the hosting page, and SmartPing's password only in the relay's settings on cPanel, above `public_html`.
 - The SMS relay on cPanel sees customers' numbers and codes but stores none. It needs a secret key, and can send nothing but the approved text. Whoever controls that cPanel, or gets the key, could send such messages at our cost.
-- Decide how long to keep used codes and ended customer sessions (Q12 in `MEMORY.md`).
+- Used codes and ended customer sessions are deleted after 7 days (D49), changeable under Settings.
 - The public campaign page has no request limit of its own. Use the host's protection against floods.
 - Check admin sign-in with the real Firebase project: Google's window and real codes have not been completed.
 - Backups hold names and encrypted numbers but not the keys. Keep both private, and apart from each other.

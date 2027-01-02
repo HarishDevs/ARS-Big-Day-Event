@@ -26,7 +26,8 @@ export class CampaignsController {
   @RequirePermission('campaigns.manage') @Put(':id')
   update(@Id() id: string, @Body(new ZodPipe(campaignUpdateSchema)) body: z.output<typeof campaignUpdateSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.campaigns.update(id, body, admin, req); }
 
-  @RequirePermission('campaigns.manage') @Put(':id/status')
+  /** The service refuses everything but pausing and resuming to those who only have campaigns.pause. */
+  @RequirePermission('campaigns.manage', 'campaigns.pause') @Put(':id/status')
   status(@Id() id: string, @Body(new ZodPipe(campaignStatusSchema)) body: z.output<typeof campaignStatusSchema>, @Admin() admin: AdminAccess, @Req() req: Request) { return this.campaigns.setStatus(id, body.status, admin, req); }
 
   @RequirePermission('campaigns.manage') @Put(':id/dealers')

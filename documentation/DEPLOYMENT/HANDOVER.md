@@ -9,7 +9,7 @@
 - [ ] SMS gateway connected, with a **new** password. Until then no customer can take part
 - [ ] Salesforce set up and tried in a sandbox ([steps](SALESFORCE.md)), or a decision to go live without it. Leads then wait and are sent later
 - [ ] Consent and privacy wording approved
-- [ ] Decided how long used codes and ended customer sessions are kept
+- [x] Used codes and ended customer sessions are deleted after 7 days (D49)
 - [ ] The two keys are saved away from the server
 - [ ] It is known how the database is backed up and restored ([open question](BACKUP.md))
 - [ ] The smoke test passes on production
@@ -26,6 +26,7 @@
 |---|---|
 | Users, Salesforce, audit log | Super Admin |
 | Dealers, gifts, campaigns, wheel, branding, QR posters | Branding Admin |
+| Pausing a running campaign and resuming it | Branding Admin, Central Coordinator |
 | Stock, transfers, giving and cancelling gifts | Central Coordinator |
 | Own dealer's stock, giving gifts | Dealer Coordinator |
 

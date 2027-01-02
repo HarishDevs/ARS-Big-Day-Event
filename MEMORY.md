@@ -32,6 +32,8 @@ Last updated: 2027-01-02
 - Central gift stock (D37 to D41): all 5 steps are in version 0.21.0, tested locally: purchases, in-house stock, gifts to campaigns, gifts without a spin (also from a file), returns, closing, overview, alerts and 10 reports. It has 3 migrations that only add. Live since 2026-12-31. In-house stock starts empty there: Branding has to enter the opening stock before gifts can be given to a campaign.
 - The WhatsApp message uses the user's text (D43) since 0.21.0. Versions 0.19.0 and 0.20.0 send other values: do not switch the message on with them.
 - Version 0.22.0: the main page asks for a campaign code and opens that campaign (D45), and a campaign without a code gets one. No migration. Live.
+- Version 0.23.0, on GitHub, not yet published on GoDaddy: inactive gifts that never win (D46), pausing by Central Coordinators (D47), answers to extra questions in the report "Customers and gifts" (D48), deleting old codes (D49) and a limit per day for gifts (D50). One migration, which adds an optional column. On the first start after the release, codes and sessions older than 7 days are deleted for good.
+- The first real campaigns will have more than 100 dealers (the user, 2027-01-02). Importing dealers and users from a file and copying a campaign are therefore needed before the start. Not built.
 - Details and what is unverified: [PROGRESS.md](documentation/PROGRESS.md).
 - The folder is a Git repository, branch `main`. It is on GitHub in a public repository (D18), so never commit anything private.
 
@@ -49,13 +51,12 @@ Last updated: 2027-01-02
 | Q10 | Confirm the lead mapping (P24), and whether to also fill `Scheme_Event_Name__c`, `Lead_Type__c`, `Dealer_Code__c` or `Preferred_Dealers__c` | Phase 6, live leads |
 | Q11 | Does Salesforce block or allow a lead whose mobile number already exists? A blocked lead shows as failed here. | Phase 6, live leads |
 | Q8 | Is P18 right for QR codes, and who prints them? | Printing |
-| Q9 | Approved wording for the consent line and "How your details are used". The current text is Claude's draft. It now says that dealer staff can see the mobile number (D29); before, it wrongly said only the last four digits, although downloads showed all. A Super Admin can change both texts under Settings. Neither text mentions WhatsApp messages yet, which D36 needs. | Going live |
+| Q9 | Approved wording for the consent line and "How your details are used". The current text is Claude's draft. It now says that dealer staff can see the mobile number (D29); before, it wrongly said only the last four digits, although downloads showed all. A Super Admin can change both texts under Settings. Since D48 the standard text says that dealer staff see all answers, in all five languages (Claude's drafts); a text saved under Settings has to be changed by hand. Neither text mentions WhatsApp messages yet, which D36 needs. | Going live |
 | Q16 | Who checks the Tamil, Malayalam, Kannada and Telugu texts? They are Claude's drafts, in `apps/web/lib/words/`. Most important: the consent line and "How your details are used", which a Super Admin can change under Settings. | Going live in those languages |
-| Q12 | How long to keep used SMS codes and ended customer sessions? They hold encrypted mobile numbers and go only when the customer, dealer or campaign is deleted. | Going live |
 | Q13 | Does GoDaddy back up the managed MySQL database, and how is it restored? If not, the app needs a backup of its own ([details](documentation/DEPLOYMENT/BACKUP.md)). | Going live |
 | Q14 | Test data on the live site can now be deleted by a Super Admin (D32), so a new database is not needed for that. Has it been deleted? The audit log keeps its lines. | Going live |
 | Q17 | For the WhatsApp message (D36): the approval of `bigday_gift_received_v1` (waiting on 2026-12-31), whether its button leads to `/website`, and which address is the ARS website? `www.arssteels.net` answers, but with a "Coming Soon" page. | Switching the message on |
-| Q18 | M1, M4, M6 and M7 are built. Which other gaps of the feature audit to build, and its questions: how many dealers, gifts and users; CSV or Excel; whether a gift set to inactive should leave running wheels (today it can still be won, B2) | Setting up many dealers |
+| Q18 | M1, M4 to M7 and M9 are built, and B2 is settled (D46). For the import of dealers and users (M3): is CSV enough or must Excel files work, and may an import change existing records? | Setting up more than 100 dealers |
 | Q7 | Campaign dates, dealers, gifts, quantities, terms | Phase 5 content |
 
 ## Log
@@ -126,3 +127,4 @@ Last updated: 2027-01-02
 - 2026-12-31: The live site is back and runs 0.21.0; what GoDaddy's fault was is not known. The user reported the QR code and link as wrong. Both were right, but the printed link broke in the middle of the dealer code. The user then asked for a main page where customers type a campaign code (D45). Built it, without a migration.
 - 2026-12-31: The user asked to release it: version 0.22.0. All 177 Playwright runs, the browser test and the load test pass, and 263 of 264 automated tests. One stock test failed while the computer was overloaded, in its own preparation (no free database connection for 5 seconds), and passed three times alone.
 - 2027-01-02: The user published 0.22.0. The smoke test passes, and on the live site the main page refuses a wrong code and opens the test campaign with its own.
+- 2027-01-02: The user asked what is still missing, then answered the questions (D46 to D51) and had four functions and the limit per day built. Found while testing: spins that waited for each other because of the new limit; fixed by reading with ReadCommitted.

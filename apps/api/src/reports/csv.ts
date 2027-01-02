@@ -12,5 +12,5 @@ export function toCsv(columns: ReportColumn[], rows: ReportCell[][], timeZone: s
     if (typeof value === 'number') return String(value);
     return quote(columns[i]!.type === 'date' ? format.format(new Date(value)) : safe(value));
   };
-  return '\uFEFF' + [columns.map(c => quote(c.label)), ...rows.map(r => r.map(cell))].map(r => r.join(',')).join('\r\n') + '\r\n';
+  return '\uFEFF' + [columns.map(c => quote(safe(c.label))), ...rows.map(r => r.map(cell))].map(r => r.join(',')).join('\r\n') + '\r\n';
 }

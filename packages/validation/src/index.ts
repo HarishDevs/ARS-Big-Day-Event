@@ -144,6 +144,8 @@ export const MAX_WHEEL_GIFTS = 12;
 const wheelGifts = z.array(z.object({
   giftId: z.uuid(), displayName: optionalText(120), displayImageId: imageId, status: statusSchema,
   weight: z.number().int().min(1, 'Use at least 1.').max(1000, 'Use at most 1000.').default(1),
+  // Left out by a page that does not know it yet: then the saved limit stays.
+  maxPerDay: z.number().int().min(1, 'Use at least 1, or leave it empty.').max(10_000, 'Use at most 10,000.').nullable().optional(),
 })).max(30);
 export const wheelSchema = z.object({
   gifts: wheelGifts, seen: wheelGifts.optional(),

@@ -26,6 +26,8 @@ export const PERMISSIONS = {
   'dealers.manage': ['BRANDING_ADMIN'],
   'campaigns.view': [...COORDINATORS, 'BRANDING_ADMIN'],
   'campaigns.manage': ['BRANDING_ADMIN'],
+  /** Pause a running campaign and resume it, and nothing else. */
+  'campaigns.pause': ['CENTRAL_COORDINATOR', 'BRANDING_ADMIN'],
   'gifts.view': [...COORDINATORS, 'BRANDING_ADMIN'],
   'gifts.manage': ['BRANDING_ADMIN'],
   'central.view': ['BRANDING_ADMIN'],
@@ -118,6 +120,10 @@ export interface CampaignDetail extends Omit<CampaignSummary, 'dealerCount'> {
 export interface WheelGift {
   giftId: string; code: string; name: string; image: ImageRef | null;
   displayName: string | null; displayImage: ImageRef | null; weight: number; status: RecordStatus;
+  /** The most that may be won in one day at this dealer. Null: no limit. */
+  maxPerDay: number | null;
+  /** The gift's own status, from the Gifts page. An inactive one stays on the wheel but never wins. */
+  giftStatus: RecordStatus;
 }
 
 export interface Theme {
@@ -262,7 +268,7 @@ export interface DeletePreview { kind: DeleteKind; id: string; name: string; cou
 
 /** What Super Admins set in the admin site. The names are those of config.ts, where the value from the hosting page or a default applies until one is saved. */
 export const SETTING_SECTIONS = {
-  'sign-in': ['ADMIN_SMS', 'ADMIN_WHATSAPP', 'ADMIN_GOOGLE', 'ADMIN_FIREBASE_PHONE', 'OTP_EXPIRY_SECONDS', 'OTP_RESEND_SECONDS', 'OTP_MAX_ATTEMPTS', 'OTP_HOURLY_PER_MOBILE', 'OTP_HOURLY_PER_IP', 'ADMIN_SIGN_INS_PER_15_MINUTES', 'ADMIN_SESSION_HOURS', 'ADMIN_IDLE_MINUTES', 'CUSTOMER_SESSION_MINUTES'],
+  'sign-in': ['ADMIN_SMS', 'ADMIN_WHATSAPP', 'ADMIN_GOOGLE', 'ADMIN_FIREBASE_PHONE', 'OTP_EXPIRY_SECONDS', 'OTP_RESEND_SECONDS', 'OTP_MAX_ATTEMPTS', 'OTP_HOURLY_PER_MOBILE', 'OTP_HOURLY_PER_IP', 'ADMIN_SIGN_INS_PER_15_MINUTES', 'ADMIN_SESSION_HOURS', 'ADMIN_IDLE_MINUTES', 'CUSTOMER_SESSION_MINUTES', 'KEEP_CODES_DAYS'],
   sms: ['SMS_PROVIDER', 'SMS_RELAY_URL', 'SMS_RELAY_KEY', 'SMARTPING_USERNAME', 'SMARTPING_PASSWORD', 'SMARTPING_SENDER_ID', 'SMARTPING_TEMPLATE_ID', 'SMARTPING_ENTITY_ID', 'SMARTPING_TEXT'],
   whatsapp: ['CEOITBOX_API_KEY', 'CEOITBOX_PHONE_ID', 'CEOITBOX_TEMPLATE', 'CEOITBOX_LANGUAGE'],
   'gift-message': ['GIFT_MESSAGE', 'GIFT_MESSAGE_TEMPLATE', 'GIFT_MESSAGE_LANGUAGE', 'COMMUNITY_LINK', 'WEBSITE_LINK'],
@@ -278,7 +284,7 @@ export type SecretSetting = (typeof SECRET_SETTINGS)[number];
 /** The smallest and largest value of every setting that is a number. */
 export const SETTING_LIMITS = {
   OTP_EXPIRY_SECONDS: [60, 1800], OTP_RESEND_SECONDS: [15, 600], OTP_MAX_ATTEMPTS: [1, 10], OTP_HOURLY_PER_MOBILE: [1, 50], OTP_HOURLY_PER_IP: [1, 10_000],
-  ADMIN_SIGN_INS_PER_15_MINUTES: [10, 1000], ADMIN_SESSION_HOURS: [1, 72], ADMIN_IDLE_MINUTES: [5, 1440], CUSTOMER_SESSION_MINUTES: [10, 240], LEAD_WAIT_MINUTES: [0, 120],
+  ADMIN_SIGN_INS_PER_15_MINUTES: [10, 1000], ADMIN_SESSION_HOURS: [1, 72], ADMIN_IDLE_MINUTES: [5, 1440], CUSTOMER_SESSION_MINUTES: [10, 240], KEEP_CODES_DAYS: [1, 365], LEAD_WAIT_MINUTES: [0, 120],
 } as const satisfies Partial<Record<SettingName, readonly [number, number]>>;
 export type SettingValue = string | number | boolean | null;
 export interface SettingsView {
@@ -289,24 +295,24 @@ export interface SettingsView {
   ignored: boolean;
 }
 export const DEFAULT_CONSENT = 'I accept the terms and conditions, and that ARS Green Steel may contact me about my enquiry.';
-export const DEFAULT_PRIVACY = "ARS Green Steel uses your name, mobile number and answers to run this campaign, to hold your gift, and to contact you about your enquiry. The dealer's staff can see your name, mobile number and some of your answers.";
+export const DEFAULT_PRIVACY = "ARS Green Steel uses your name, mobile number and answers to run this campaign, to hold your gift, and to contact you about your enquiry. The dealer's staff can see your name, mobile number and answers.";
 /** The two standard texts above. Used only while the English text is the standard one, so that nobody agrees to something else than it says. */
 export const STANDARD_TEXTS: Record<OtherLanguage, { consent: string; privacy: string }> = {
   ta: {
     consent: 'விதிமுறைகளையும் நிபந்தனைகளையும் ஏற்கிறேன். எனது விசாரணை தொடர்பாக ARS Green Steel என்னைத் தொடர்புகொள்ளலாம் என்பதற்கும் சம்மதிக்கிறேன்.',
-    privacy: 'இந்தத் திட்டத்தை நடத்தவும், உங்கள் பரிசை ஒதுக்கி வைக்கவும், உங்கள் விசாரணை தொடர்பாக உங்களைத் தொடர்புகொள்ளவும் உங்கள் பெயர், மொபைல் எண் மற்றும் பதில்களை ARS Green Steel பயன்படுத்துகிறது. டீலரின் பணியாளர்கள் உங்கள் பெயர், மொபைல் எண் மற்றும் உங்கள் பதில்களில் சிலவற்றைப் பார்க்க முடியும்.',
+    privacy: 'இந்தத் திட்டத்தை நடத்தவும், உங்கள் பரிசை ஒதுக்கி வைக்கவும், உங்கள் விசாரணை தொடர்பாக உங்களைத் தொடர்புகொள்ளவும் உங்கள் பெயர், மொபைல் எண் மற்றும் பதில்களை ARS Green Steel பயன்படுத்துகிறது. டீலரின் பணியாளர்கள் உங்கள் பெயர், மொபைல் எண் மற்றும் பதில்களைப் பார்க்க முடியும்.',
   },
   ml: {
     consent: 'നിബന്ധനകളും വ്യവസ്ഥകളും ഞാൻ അംഗീകരിക്കുന്നു. എന്റെ അന്വേഷണവുമായി ബന്ധപ്പെട്ട് ARS Green Steel എന്നെ ബന്ധപ്പെടുന്നതിനും ഞാൻ സമ്മതിക്കുന്നു.',
-    privacy: 'ഈ ക്യാമ്പെയ്ൻ നടത്താനും നിങ്ങളുടെ സമ്മാനം മാറ്റിവയ്ക്കാനും നിങ്ങളുടെ അന്വേഷണവുമായി ബന്ധപ്പെട്ട് നിങ്ങളെ ബന്ധപ്പെടാനും ARS Green Steel നിങ്ങളുടെ പേര്, മൊബൈൽ നമ്പർ, ഉത്തരങ്ങൾ എന്നിവ ഉപയോഗിക്കുന്നു. ഡീലറുടെ ജീവനക്കാർക്ക് നിങ്ങളുടെ പേരും മൊബൈൽ നമ്പറും ചില ഉത്തരങ്ങളും കാണാൻ കഴിയും.',
+    privacy: 'ഈ ക്യാമ്പെയ്ൻ നടത്താനും നിങ്ങളുടെ സമ്മാനം മാറ്റിവയ്ക്കാനും നിങ്ങളുടെ അന്വേഷണവുമായി ബന്ധപ്പെട്ട് നിങ്ങളെ ബന്ധപ്പെടാനും ARS Green Steel നിങ്ങളുടെ പേര്, മൊബൈൽ നമ്പർ, ഉത്തരങ്ങൾ എന്നിവ ഉപയോഗിക്കുന്നു. ഡീലറുടെ ജീവനക്കാർക്ക് നിങ്ങളുടെ പേരും മൊബൈൽ നമ്പറും ഉത്തരങ്ങളും കാണാൻ കഴിയും.',
   },
   kn: {
     consent: 'ನಾನು ನಿಯಮಗಳು ಮತ್ತು ಷರತ್ತುಗಳನ್ನು ಒಪ್ಪುತ್ತೇನೆ. ನನ್ನ ವಿಚಾರಣೆಗೆ ಸಂಬಂಧಿಸಿದಂತೆ ARS Green Steel ನನ್ನನ್ನು ಸಂಪರ್ಕಿಸಬಹುದು ಎಂಬುದಕ್ಕೂ ಒಪ್ಪುತ್ತೇನೆ.',
-    privacy: 'ಈ ಅಭಿಯಾನವನ್ನು ನಡೆಸಲು, ನಿಮ್ಮ ಬಹುಮಾನವನ್ನು ಕಾಯ್ದಿರಿಸಲು ಮತ್ತು ನಿಮ್ಮ ವಿಚಾರಣೆಗೆ ಸಂಬಂಧಿಸಿದಂತೆ ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಲು ARS Green Steel ನಿಮ್ಮ ಹೆಸರು, ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು ಉತ್ತರಗಳನ್ನು ಬಳಸುತ್ತದೆ. ಡೀಲರ್‌ನ ಸಿಬ್ಬಂದಿ ನಿಮ್ಮ ಹೆಸರು, ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು ನಿಮ್ಮ ಕೆಲವು ಉತ್ತರಗಳನ್ನು ನೋಡಬಹುದು.',
+    privacy: 'ಈ ಅಭಿಯಾನವನ್ನು ನಡೆಸಲು, ನಿಮ್ಮ ಬಹುಮಾನವನ್ನು ಕಾಯ್ದಿರಿಸಲು ಮತ್ತು ನಿಮ್ಮ ವಿಚಾರಣೆಗೆ ಸಂಬಂಧಿಸಿದಂತೆ ನಿಮ್ಮನ್ನು ಸಂಪರ್ಕಿಸಲು ARS Green Steel ನಿಮ್ಮ ಹೆಸರು, ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು ಉತ್ತರಗಳನ್ನು ಬಳಸುತ್ತದೆ. ಡೀಲರ್‌ನ ಸಿಬ್ಬಂದಿ ನಿಮ್ಮ ಹೆಸರು, ಮೊಬೈಲ್ ಸಂಖ್ಯೆ ಮತ್ತು ಉತ್ತರಗಳನ್ನು ನೋಡಬಹುದು.',
   },
   te: {
     consent: 'నేను నిబంధనలు మరియు షరతులను అంగీకరిస్తున్నాను. నా విచారణ గురించి ARS Green Steel నన్ను సంప్రదించవచ్చని కూడా అంగీకరిస్తున్నాను.',
-    privacy: 'ఈ కార్యక్రమాన్ని నిర్వహించడానికి, మీ బహుమతిని మీ కోసం ఉంచడానికి మరియు మీ విచారణ గురించి మిమ్మల్ని సంప్రదించడానికి ARS Green Steel మీ పేరు, మొబైల్ నంబర్ మరియు సమాధానాలను ఉపయోగిస్తుంది. డీలర్ సిబ్బంది మీ పేరు, మొబైల్ నంబర్ మరియు మీ సమాధానాలలో కొన్నింటిని చూడగలరు.',
+    privacy: 'ఈ కార్యక్రమాన్ని నిర్వహించడానికి, మీ బహుమతిని మీ కోసం ఉంచడానికి మరియు మీ విచారణ గురించి మిమ్మల్ని సంప్రదించడానికి ARS Green Steel మీ పేరు, మొబైల్ నంబర్ మరియు సమాధానాలను ఉపయోగిస్తుంది. డీలర్ సిబ్బంది మీ పేరు, మొబైల్ నంబర్ మరియు సమాధానాలను చూడగలరు.',
   },
 };
 

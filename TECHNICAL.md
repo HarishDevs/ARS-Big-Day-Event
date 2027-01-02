@@ -58,7 +58,7 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 | `apps/api/src/reports/` | `dashboard.service.ts` home page totals, `reports.service.ts` the reports and downloads, `stock-reports.service.ts` the ten of gift stock, `csv.ts`, `sql.ts` limits for hand-written queries |
 | `apps/api/src/testing.ts` | Starts the API for tests |
 | `apps/api/src/cli/` | For this computer: create a Super Admin; `run-jobs.ts` sends waiting leads once |
-| `apps/api/src/start.ts` | On the host: makes the tables and first Super Admin before the API answers, and sends leads every 5 minutes and waiting WhatsApp messages every minute. On when `SELF_SERVICE` is true, which the package sets |
+| `apps/api/src/start.ts` | On the host: makes the tables and first Super Admin before the API answers, and sends leads every 5 minutes and waiting WhatsApp messages every minute. Deletes old codes and customer sessions every 10 minutes (`KEEP_CODES_DAYS`). On when `SELF_SERVICE` is true, which the package sets |
 | `apps/api/src/website.ts` | On the host: loads the website into this process and passes pages to it. On when `WEBSITE_SERVER` is set, which the package does |
 | `apps/api/src/health/` | Health checks |
 | `apps/web/app/` | Pages, fonts and design tokens (`globals.css`) |
@@ -105,6 +105,10 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - Never insert with `skipDuplicates` a row that may exist and is changed next: the shared lock makes people block each other. Change it first, insert only if it is missing.
 - Prices, suppliers and invoices are only for `central.view`. Never add them to gifts, which coordinators read. Money is a decimal in the database, text in the API, and is added in whole paise (`paise`, `rupees`, `lineTotal`).
 - For a spin: `StockService.reserve` inside `StockService.transaction`. If it returns null the gift has run out; draw again.
+- A spin runs as `ReadCommitted`. The limit per day (`campaign_gifts.max_per_day`) depends on it: `reserve` locks the stock row, then counts today's wins with a plain read.
+- A gift can be won only if it is active in the campaign and on the Gifts page (`gift_master.status`). Use both when asking whether there is anything to win; the wheel itself shows inactive gifts too (D46).
+- `PUT /admin/campaigns/:id/status` is open to `campaigns.pause`; `requireMayPause` in the service refuses everything but pausing and resuming own campaigns.
+- Column labels of a report can come from staff (questions) and can repeat: never use them as a key.
 - The browser never sends or chooses a gift. `POST /play/spin` has no input, and repeating it returns the same result.
 - When an entry changes in a way Salesforce should know, call `sendAgain` in the same transaction. Never call Salesforce during a customer's request.
 - Salesforce field names are settings. Never write them into the sending code. The client secret is saved under Settings, encrypted, or comes from the hosting page (D33).

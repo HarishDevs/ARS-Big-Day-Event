@@ -69,6 +69,8 @@ const schema = z.object({
   // Generous, because every visitor at a dealer may share one connection.
   OTP_HOURLY_PER_IP: number('OTP_HOURLY_PER_IP', 300),
   CUSTOMER_SESSION_MINUTES: number('CUSTOMER_SESSION_MINUTES', 30),
+  // Used codes and ended customer sessions hold encrypted mobile numbers. They are deleted after this many days.
+  KEEP_CODES_DAYS: number('KEEP_CODES_DAYS', 7),
   // Which ways of signing in are offered to admins, once they are set up.
   ADMIN_SMS: z.stringbool().default(true),
   ADMIN_WHATSAPP: z.stringbool().default(true),

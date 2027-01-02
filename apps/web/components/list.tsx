@@ -112,7 +112,7 @@ export function Results<T>({ list, label, columns, empty, row }: { list: List<T>
       {result && (
         <div className="table-wrapper" role="region" aria-label={label} aria-busy={loading} tabIndex={0}>
           <table>
-            <thead><tr>{columns.map(c => <th key={c}>{c}</th>)}<th><span className="hidden">Actions</span></th></tr></thead>
+            <thead><tr>{columns.map((c, i) => <th key={i}>{c}</th>)}<th><span className="hidden">Actions</span></th></tr></thead>
             <tbody>{result.items.map(row)}</tbody>
           </table>
           {!result.items.length && <p className="empty"><Icon name="search" />{Object.entries(list.query).some(([k, v]) => k !== 'page' && v) ? empty : 'Nothing here yet.'}</p>}

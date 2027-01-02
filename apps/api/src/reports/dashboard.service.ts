@@ -84,7 +84,7 @@ export class DashboardService {
     const db = this.database.client;
     const campaigns = await db.campaign.findMany({
       where: { status: { in: ['DRAFT', 'SCHEDULED', 'ACTIVE', 'PAUSED'] } }, orderBy: [{ startsAt: 'asc' }, { id: 'asc' }], take: 100,
-      select: { id: true, name: true, status: true, termsAndConditions: true, dealers: { where: { status: 'ACTIVE' }, select: { dealer: { select: { name: true } }, _count: { select: { gifts: { where: { status: 'ACTIVE' } } } }, gifts: { where: { status: 'ACTIVE', inventory: { is: { available: { gt: 0 } } } }, select: { id: true }, take: 1 } } } },
+      select: { id: true, name: true, status: true, termsAndConditions: true, dealers: { where: { status: 'ACTIVE' }, select: { dealer: { select: { name: true } }, _count: { select: { gifts: { where: { status: 'ACTIVE', gift: { status: 'ACTIVE' } } } } }, gifts: { where: { status: 'ACTIVE', gift: { status: 'ACTIVE' }, inventory: { is: { available: { gt: 0 } } } }, select: { id: true }, take: 1 } } } },
     });
     // Customers get their code by SMS only.
     const noCodes = (await this.settings.current()).SMS_PROVIDER === 'none';

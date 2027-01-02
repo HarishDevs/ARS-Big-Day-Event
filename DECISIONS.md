@@ -52,6 +52,12 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | D43 | 2026-12-31 | The WhatsApp message after a gift (D36) uses the user's own text, with four places: name, campaign, gift, campaign. It is in `documentation/DEPLOYMENT/WHATSAPP.md`. |
 | D44 | 2026-12-31 | The WhatsApp message has one button, to the ARS website. No button to a group or community. Changes D36. |
 | D45 | 2026-12-31 | The main address asks for a campaign code, checks it and opens that campaign. Every campaign has a unique code. |
+| D46 | 2027-01-02 | A gift set to inactive stays on the wheels it is on and looks as before, but the wheel never stops on it. Gifts won before can still be collected. |
+| D47 | 2027-01-02 | Central Coordinators may pause a running campaign of their own dealers and resume it. Nothing else about a campaign changes for them. |
+| D48 | 2027-01-02 | Dealer staff see the answers to a campaign's extra questions, for customers of their own dealers. |
+| D49 | 2027-01-02 | Used SMS codes and ended customer sessions are deleted after 7 days. |
+| D50 | 2027-01-02 | Branding can set the most that may be won per day for a gift. When it is reached, the gift is greyed out until the next day. |
+| D51 | 2027-01-02 | No WhatsApp reminder for uncollected gifts for now. |
 
 ## Defaults awaiting confirmation
 
@@ -109,6 +115,10 @@ Do not delete an old decision. Mark it "Replaced by D<n>" and add the new one.
 | P50 | Branding sees who got a gift without a spin, with the mobile number, and all gift stock reports, but not the customers who played. Changes P29 | Branding answers for these gifts; the specification asks for the reports |
 | P51 | Customers and Salesforce lists can be searched by mobile number, within a coordinator's own dealers. The home page shows failed customer codes of the last 24 hours, campaigns without gifts in stock, and a wrong `TRUST_PROXY_HOPS` | Gaps M1, M4, M6 and M7 of the feature audit, which need no decision |
 | P52 | Staff may choose the campaign code; left empty, the app makes one of 6 signs, without vowels and signs that look alike. Existing codes stay. A QR code still opens the campaign directly; the poster prints the code and the main address instead of the long link. An older campaign with several dealers asks which one | The user asked for the code page, not for these details. Printed QR codes must keep working |
+| P53 | When only inactive gifts are left, they are greyed out too, so that nobody is invited to spin for a gift that cannot be won. A campaign with only inactive gifts cannot start | D46 does not say, and the customer would register for nothing |
+| P54 | The limit per day is counted per campaign and dealer from midnight in India. A gift that was won and then cancelled still counts for that day | D50 does not say |
+| P55 | The 7 days of D49 can be changed under Settings, Signing in and codes. Admin codes hold no mobile number and are kept | D33 |
+| P56 | In an older campaign with several dealers, a Central Coordinator can pause only if all of them are theirs | Dealers are kept apart (D9) |
 
 ## Old v3 page
 
