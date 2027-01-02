@@ -285,3 +285,51 @@ test('names: every campaign keeps the name that was given in it, for staff, thei
   assert.deepEqual([await list(a.id, 'Shankar'), await list(a.id, 'Divya'), await list(b.id, 'Divya')], [['Ravi Shankar'], [], ['Divya Ravi']]);
   assert.deepEqual([(await ok(me(first))).name, (await ok(me(second))).name], ['Ravi Shankar', 'Divya Ravi']);
 });
+
+// ---------- Inactive gifts and the limit per day ----------
+
+test('inactive gift: looks the same on the wheel, never wins, and does not keep an empty wheel open', async () => {
+  const c = await setup([30, 6]);
+  await db.giftMaster.update({ where: { id: c.gifts[0]! }, data: { status: 'INACTIVE' } });
+  const wheel = async () => (await ok(t.call('GET', `/play/campaigns/${c.code}/D-A`))).wheel.map((g: { name: string; inStock: boolean }) => [g.name, g.inStock]);
+  assert.deepEqual(await wheel(), [['Gift 0', true], ['Gift 1', true]]);
+  const cookies = await many(8, () => ready(c));
+  const replies = await Promise.all(cookies.map(k => spin(k)));
+  assert.deepEqual(replies.map(r => r.status).sort(), [200, 200, 200, 200, 200, 200, 409, 409]);
+  assert.ok(replies.every(r => r.status === 409 || r.data.result.gift === 'Gift 1'));
+  assert.deepEqual(await wheel(), [['Gift 0', false], ['Gift 1', false]], 'nobody is invited to spin for a gift that never wins');
+  assert.match(replies.find(r => r.status === 409)!.error.message, /out of stock/);
+  // Active again, it can be won by those who are still waiting.
+  await db.giftMaster.update({ where: { id: c.gifts[0]! }, data: { status: 'ACTIVE' } });
+  assert.equal((await ok(spin(cookies[replies.findIndex(r => r.status === 409)]!))).result.gift, 'Gift 0');
+});
+
+test('inactive gift: one that was won before can still be seen and collected', async () => {
+  const c = await setup([1]);
+  const cookie = await ready(c);
+  await ok(spin(cookie));
+  await db.giftMaster.update({ where: { id: c.gifts[0]! }, data: { status: 'INACTIVE' } });
+  assert.equal((await ok(me(cookie))).result.status, 'RESERVED');
+  assert.equal((await ok(spin(cookie))).winner, 0);
+  const { id } = await db.giftIssuance.findFirstOrThrow({ where: { spinResult: { participation: { campaignId: c.id } } } });
+  await ok(t.call('POST', `/admin/collections/${id}/issue`, boss, {}));
+});
+
+test('limit per day: 24 customers at once win the gift exactly 3 times, and again the next day', async () => {
+  const c = await setup([20, 30]);
+  const limited = { campaignId: c.id, giftId: c.gifts[0]! };
+  // Almost every draw picks the limited gift, so the limit is what stops it.
+  await db.campaign.update({ where: { id: c.id }, data: { winningStrategy: 'WEIGHTED' } });
+  await db.campaignGift.updateMany({ where: limited, data: { maxPerDay: 3, weight: 1000 } });
+  const results = await Promise.all((await many(24, () => ready(c))).map(k => ok(spin(k))));
+  assert.equal(results.filter(r => r.result.gift === 'Gift 0').length, 3);
+  const grey = async () => !(await ok(t.call('GET', `/play/campaigns/${c.code}/D-A`))).wheel[0].inStock;
+  assert.equal(await grey(), true);
+  // The other dealer has a count of its own.
+  assert.equal((await ok(t.call('GET', `/play/campaigns/${c.code}/D-B`))).wheel[0].inStock, true);
+  // As if those were won yesterday.
+  await db.spinResult.updateMany({ where: { inventory: limited }, data: { createdAt: new Date(Date.now() - DAY) } });
+  assert.equal(await grey(), false);
+  const next = await Promise.all((await many(6, () => ready(c))).map(k => ok(spin(k))));
+  assert.equal(next.filter(r => r.result.gift === 'Gift 0').length, 3);
+});

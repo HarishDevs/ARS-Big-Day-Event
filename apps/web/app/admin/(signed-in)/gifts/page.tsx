@@ -67,6 +67,7 @@ function GiftDialog({ gift, onClose, onSaved }: { gift: Gift | null; onClose: ()
         </div>
         <TranslationFields form={form} value={translations} onChange={setTranslations} fields={[{ key: 'name', label: 'Gift name', max: 120 }]} />
         <StatusSelect value={gift?.status ?? 'ACTIVE'} />
+        {gift && <p className="muted">An inactive gift stays on the wheels it is on and looks the same there, but nobody can win it. To take it off a wheel, open the campaign.</p>}
     </Dialog>
   );
 }

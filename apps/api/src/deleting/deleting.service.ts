@@ -61,7 +61,7 @@ export class DeletingService {
       const purchases = await db.giftPurchaseItem.count({ where: { giftId: id } });
       if (purchases) counts.push({ label: 'Purchases it is taken out of', count: purchases });
     } else if (kind !== 'customers' && await db.stockAllocation.count({ where: kind === 'campaigns' ? { campaignId: id } : { dealerId: id } })) notes.push('Gifts that came from in-house stock are not put back there. The in-house history keeps showing where they went.');
-    if (kind === 'gifts') notes.push('It is taken off every campaign’s wheel, and the entries of customers who won it are deleted too. To only stop using it, set the gift to inactive instead.');
+    if (kind === 'gifts') notes.push('It is taken off every campaign’s wheel, and the entries of customers who won it are deleted too. To only stop using it, set the gift to inactive instead: it then stays on wheels, but nobody can win it.');
     if (kind === 'customers') notes.push('Waiting gifts go back to stock. Gifts already given stay counted as given.', 'Afterwards this mobile number can take part again.');
     if (n('sent')) notes.push(`${n('sent')} ${n('sent') === 1 ? 'lead was' : 'leads were'} already sent to Salesforce and must be deleted there.`);
     return { kind, id, name, counts: counts.filter(c => c.count), notes };

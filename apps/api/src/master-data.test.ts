@@ -154,7 +154,7 @@ test('campaigns: cannot go live until ready', async () => {
   await ok(setWheel(c.id, dealerA, [{ giftId: gift.id }]));
   assert.equal((await ok(setStatus(c.id, 'ACTIVE'))).status, 'ACTIVE');
   assert.equal((await setStatus(c.id, 'DRAFT')).status, 409);
-  assert.equal((await setStatus(c.id, 'PAUSED', central)).status, 403);
+  assert.equal((await setStatus(c.id, 'PAUSED', dealerUser)).status, 403);
 });
 
 test('campaigns: a running one keeps its start, terms, dealers and gifts; a finished one is closed', async () => {
@@ -362,4 +362,38 @@ test('campaigns: the page can tell which dealers have nothing to win', async () 
   assert.deepEqual(await inStock(), [false]);
   await db.dealerGiftInventory.create({ data: { campaignId: id, dealerId: dealerA, giftId: gift.id, allocated: 2, available: 2 } });
   assert.deepEqual(await inStock(), [true]);
+});
+
+test('campaigns: Central Coordinators pause and resume those of their own dealers, and nothing else', async () => {
+  const dealerC = (await db.dealer.create({ data: { code: 'D-PAUSE', name: 'Dealer C' } })).id;
+  const gift = (await db.giftMaster.create({ data: { code: 'PAUSE', name: 'Cup' } })).id;
+  const make = async (code: string, dealers: string[], status: 'ACTIVE' | 'DRAFT' | 'SCHEDULED') => {
+    const { id } = await db.campaign.create({ data: { code, name: code, status, termsAndConditions: 'T', startsAt: new Date(Date.now() + (status === 'ACTIVE' ? -1 : 1) * 3600_000), endsAt: new Date(Date.now() + 86_400_000), dealers: { create: dealers.map(dealerId => ({ dealerId })) } } });
+    await db.campaignGift.createMany({ data: dealers.map(dealerId => ({ campaignId: id, dealerId, giftId: gift })) });
+    return id;
+  };
+  const set = async (id: string, status: string, cookie = central) => (await call('PUT', `/admin/campaigns/${id}/status`, cookie, { status })).status;
+  const own = await make('PAUSE-OWN', [dealerA], 'ACTIVE'), other = await make('PAUSE-OTHER', [dealerC], 'ACTIVE'), both = await make('PAUSE-BOTH', [dealerA, dealerC], 'ACTIVE');
+  assert.deepEqual([await set(own, 'PAUSED', dealerUser), await set(own, 'COMPLETED'), await set(own, 'PAUSED'), await set(own, 'COMPLETED'), await set(own, 'ACTIVE')], [403, 403, 200, 403, 200]);
+  assert.equal(await set(other, 'PAUSED'), 404);
+  assert.equal(await set(both, 'PAUSED'), 403);
+  for (const status of ['DRAFT', 'SCHEDULED'] as const) assert.equal(await set(await make(`PAUSE-${status}`, [dealerA], status), 'ACTIVE'), 403);
+  assert.deepEqual((await db.campaign.findMany({ where: { id: { in: [own, other, both] } }, select: { status: true } })).map(c => c.status), ['ACTIVE', 'ACTIVE', 'ACTIVE']);
+  assert.equal(await db.auditLog.count({ where: { entityId: own, action: 'campaign.status' } }), 2);
+});
+
+test('wheel: the limit per day is saved, kept by a page that does not know it, and compared with what was seen', async () => {
+  const gift = (await db.giftMaster.create({ data: { code: 'LIMIT', name: 'Television' } })).id;
+  const { id } = await db.campaign.create({ data: { code: 'LIMIT', name: 'L', startsAt: new Date(), endsAt: new Date(Date.now() + 86_400_000), termsAndConditions: 'T', dealers: { create: { dealerId: dealerA } } } });
+  const url = `/admin/campaigns/${id}/dealers/${dealerA}/gifts`, line = { giftId: gift, displayName: null, displayImageId: null, weight: 1, status: 'ACTIVE' };
+  const put = (body: object) => call('PUT', url, brand, body);
+  assert.equal((await ok(put({ gifts: [{ ...line, maxPerDay: 2 }] })))[0].maxPerDay, 2);
+  assert.equal((await ok(put({ gifts: [{ ...line, weight: 5 }], seen: [line] })))[0].maxPerDay, 2);
+  assert.equal((await put({ gifts: [line], seen: [{ ...line, weight: 5, maxPerDay: null }] })).status, 409);
+  assert.equal((await put({ gifts: [{ ...line, maxPerDay: 0 }] })).status, 422);
+  assert.equal((await ok(put({ gifts: [{ ...line, maxPerDay: null }], seen: [{ ...line, weight: 5, maxPerDay: 2 }] })))[0].maxPerDay, null);
+  await db.giftMaster.update({ where: { id: gift }, data: { status: 'INACTIVE' } });
+  assert.equal((await ok(call('GET', url, brand)))[0].giftStatus, 'INACTIVE');
+  const refused = await call('PUT', `/admin/campaigns/${id}/status`, brand, { status: 'ACTIVE' });
+  assert.match(refused.error.message, /Add gifts first/, 'a campaign with nothing to win does not start');
 });

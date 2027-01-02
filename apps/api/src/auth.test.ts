@@ -10,6 +10,7 @@ import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, UnsecuredJWT, t
 import { createApp } from './app.js';
 import { loadConfig, type AppConfig } from './common/config.js';
 import { CryptoService } from './common/crypto.service.js';
+import { CustomerAuthService } from './customer-auth/customer-auth.service.js';
 import { SmsRefused, type OtpMessage } from './customer-auth/sms.js';
 
 @Controller('undeclared')
@@ -230,6 +231,22 @@ test('customer: a code that was certainly not sent does not cost one of the five
   for (let i = 0; i < limit; i++) assert.equal(await failing(doubtful, i % 2 ? new SmsRefused('http 504') : new DOMException('late', 'TimeoutError')), 503);
   assert.equal(await hits(doubtful), limit);
   assert.equal((await sendOtp(doubtful)).status, 429);
+});
+
+test('customer: old codes and ended sessions are deleted after the chosen number of days, newer ones stay', async () => {
+  const old = freshMobile(), recent = freshMobile();
+  for (const mobile of [old, recent]) { const { id, code } = await getCode(mobile); assert.equal((await verify(id, code)).status, 200); }
+  const of = (mobile: string) => ({ mobileLookupHash: crypto.lookupHash('mobile', mobile) });
+  const ago = (days: number) => ({ expiresAt: new Date(Date.now() - days * 86_400_000) });
+  for (const [mobile, days] of [[old, 7.1], [recent, 6.9]] as const) { await db.otpVerification.updateMany({ where: of(mobile), data: ago(days) }); await db.customerSession.updateMany({ where: of(mobile), data: ago(days) }); }
+  const count = async (mobile: string) => [await db.otpVerification.count({ where: of(mobile) }), await db.smsDeliveryLog.count({ where: { otpVerification: of(mobile) } }), await db.customerSession.count({ where: of(mobile) })];
+  const logs = await db.smsDeliveryLog.count();
+  const service = apps[0]!.get(CustomerAuthService, { strict: false });
+  // Two at once, as with two copies of the app.
+  await Promise.all([service.forgetOld(), service.forgetOld()]);
+  assert.deepEqual([await count(old), await count(recent)], [[0, 0, 0], [1, 1, 1]]);
+  assert.equal(await db.smsDeliveryLog.count(), logs - 1);
+  assert.equal(await service.forgetOld(), 0);
 });
 
 test('customer: codes that were given back still count for the connection', async () => {

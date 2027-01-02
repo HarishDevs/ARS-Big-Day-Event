@@ -197,7 +197,9 @@ test('expiry: an uncollected gift goes back once and can no longer be given', as
 
 test('expiry: a whole night of uncollected gifts goes back by itself, without anyone opening a page', async () => {
   const s = await setup(120, 1);
-  await many(120, () => win(s));
+  // A few at a time: on a busy computer, 120 at once wait too long for one of the 5 connections.
+  for (let i = 0; i < 24; i++) await many(5, () => win(s));
+  assert.deepEqual(await state(s), [0, 120, 0]);
   await db.giftIssuance.updateMany({ where: { status: 'RESERVED' }, data: { expiresAt: new Date(Date.now() - 1000) } });
   const stop = endReservationsRegularly(t.app, 20);
   const until = Date.now() + 20_000;

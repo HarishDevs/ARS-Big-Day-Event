@@ -28,6 +28,7 @@ export default function CampaignPage() {
   const { id } = useParams<{ id: string }>();
   const { permissions } = useAdmin();
   const manage = permissions.includes('campaigns.manage');
+  const mayPause = permissions.includes('campaigns.pause');
   const [campaign, setCampaign] = useState<CampaignDetail | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -56,7 +57,7 @@ export default function CampaignPage() {
           <Link className="button quiet" href={`/admin/campaigns/${id}/qr`}><Icon name="print" />QR codes</Link>
           {permissions.includes('inventory.view') && <Link className="button quiet" href={`/admin/stock?campaignId=${id}`}><Icon name="stock" />Stock</Link>}
           {permissions.includes('reports.view') && <Link className="button quiet" href={`/admin/reports/performance?campaignId=${id}`}><Icon name="report" />Report</Link>}
-          {manage && CAMPAIGN_NEXT[campaign.status].map((s, i) => <button key={s} type="button" className={`button ${i ? 'quiet' : ''}`} onClick={() => setNext(s)}>{label(s)}</button>)}
+          {(manage ? CAMPAIGN_NEXT[campaign.status] : mayPause ? CAMPAIGN_NEXT[campaign.status].filter(s => s === 'PAUSED' || (s === 'ACTIVE' && campaign.status === 'PAUSED')) : []).map((s, i) => <button key={s} type="button" className={`button ${i ? 'quiet' : ''}`} onClick={() => setNext(s)}>{label(s)}</button>)}
           {mayDelete && <button type="button" className="link danger" onClick={() => setDeleting(true)}><Icon name="remove" />Delete campaign</button>}
         </div>
       </div>

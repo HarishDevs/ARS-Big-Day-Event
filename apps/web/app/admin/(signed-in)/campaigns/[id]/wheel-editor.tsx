@@ -42,7 +42,7 @@ export function WheelEditor({ campaign, editable, onSaved }: { campaign: Campaig
   }
   function submit(event: FormEvent) {
     event.preventDefault();
-    const sent = (list: WheelGift[]) => list.map(g => ({ giftId: g.giftId, displayName: g.displayName, displayImageId: g.displayImage?.id ?? null, weight: g.weight, status: g.status }));
+    const sent = (list: WheelGift[]) => list.map(g => ({ giftId: g.giftId, displayName: g.displayName, displayImageId: g.displayImage?.id ?? null, weight: g.weight, status: g.status, maxPerDay: g.maxPerDay }));
     const body = form.check(wheelSchema, { copyToAll, gifts: sent(gifts), seen: sent(saved ?? []) });
     if (body) void form.run(async () => { load(await api<WheelGift[]>(url, { method: 'PUT', body })); onSaved(); });
   }
@@ -66,7 +66,7 @@ export function WheelEditor({ campaign, editable, onSaved }: { campaign: Campaig
                 return (
                   <li key={g.giftId} className={g.status === 'ACTIVE' ? '' : 'off'}>
                     <span className="thumb">{image && <img src={imageUrl(image)} alt="" />}</span>
-                    <div><b>{g.displayName || g.name}</b><small>{g.code}{campaign.winningStrategy === 'WEIGHTED' && `, weight ${g.weight}`}{g.status === 'INACTIVE' && ', not on the wheel'}</small></div>
+                    <div><b>{g.displayName || g.name}</b><small>{g.code}{campaign.winningStrategy === 'WEIGHTED' && `, weight ${g.weight}`}{g.maxPerDay && `, at most ${g.maxPerDay} a day`}{g.status === 'INACTIVE' ? ', not on the wheel' : g.giftStatus === 'INACTIVE' && ', inactive: shown, but never won'}</small></div>
                     {editable && <div className="row-actions">
                       <button type="button" className="icon" id={`up-${g.giftId}`} aria-disabled={i === 0} aria-label={`Move ${g.name} up`} onClick={() => move(i, -1)}>↑</button>
                       <button type="button" className="icon" id={`down-${g.giftId}`} aria-disabled={i === gifts.length - 1} aria-label={`Move ${g.name} down`} onClick={() => move(i, 1)}>↓</button>
@@ -77,6 +77,7 @@ export function WheelEditor({ campaign, editable, onSaved }: { campaign: Campaig
                         <label className="field">Name in this campaign<input value={g.displayName ?? ''} maxLength={120} placeholder={g.name} onChange={e => change(g.giftId, { displayName: e.target.value || null })} /></label>
                         <ImagePicker label="Picture in this campaign" value={g.displayImage} onChange={displayImage => change(g.giftId, { displayImage })} />
                         {campaign.winningStrategy === 'WEIGHTED' && <label className="field">Weight<small>A gift with weight 2 wins twice as often as one with weight 1.</small><input type="number" min={1} max={1000} value={g.weight || ''} onChange={e => change(g.giftId, { weight: Number(e.target.value) })} /></label>}
+                        <label className="field">Most per day (optional)<small>When this many have been won today, the gift is greyed out until midnight. Empty means no limit.</small><input type="number" min={1} max={10000} value={g.maxPerDay ?? ''} onChange={e => change(g.giftId, { maxPerDay: e.target.value === '' ? null : Number(e.target.value) })} /></label>
                         <label className="check"><input type="checkbox" checked={g.status === 'ACTIVE'} onChange={e => change(g.giftId, { status: e.target.checked ? 'ACTIVE' : 'INACTIVE' })} />Show on the wheel</label>
                         <div><button type="button" className="link" onClick={() => setGifts(all => all.filter(x => x.giftId !== g.giftId))}>Remove {g.name}</button></div>
                       </div>
@@ -86,7 +87,7 @@ export function WheelEditor({ campaign, editable, onSaved }: { campaign: Campaig
               })}
             </ol>
             {!gifts.length && <p>No gifts yet.</p>}
-            {editable && active.length < MAX_WHEEL_GIFTS && <GiftAdder taken={gifts.map(g => g.giftId)} onAdd={g => { setGifts(all => [...all, { giftId: g.id, code: g.code, name: g.name, image: g.image, displayName: null, displayImage: null, weight: 1, status: 'ACTIVE' }]); setSaid(`${g.name} added.`); }} />}
+            {editable && active.length < MAX_WHEEL_GIFTS && <GiftAdder taken={gifts.map(g => g.giftId)} onAdd={g => { setGifts(all => [...all, { giftId: g.id, code: g.code, name: g.name, image: g.image, displayName: null, displayImage: null, weight: 1, status: 'ACTIVE', maxPerDay: null, giftStatus: 'ACTIVE' }]); setSaid(`${g.name} added.`); }} />}
           </div>
           {active.length > 0 && <WheelPreview theme={DEFAULT_THEME} gifts={active.map(g => ({ id: g.giftId, name: g.displayName || g.name, image: g.displayImage ?? g.image }))} />}
         </div>}

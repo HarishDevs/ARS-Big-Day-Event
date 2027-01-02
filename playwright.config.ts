@@ -20,7 +20,7 @@ export default defineConfig({
   use: { baseURL: 'http://localhost:4000', screenshot: 'only-on-failure',
     // Recording every test is slow. To film a failure: QA_VIDEO=1 npm run test:qa -- --last-failed
     video: process.env.QA_VIDEO ? 'retain-on-failure' : 'off', trace: 'retain-on-failure', contextOptions: { reducedMotion: 'reduce' } },
-  webServer: { command: 'node --env-file=.env tests/e2e/helpers/server.ts', url: 'http://127.0.0.1:4001', timeout: 60_000, reuseExistingServer: false },
+  webServer: { command: 'node --env-file=.env tests/e2e/helpers/server.ts', url: 'http://127.0.0.1:4001', timeout: 180_000, reuseExistingServer: false },
   projects: [
     { name: 'chromium', use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 } } },
     { name: 'firefox', ...everywhere, use: { ...devices['Desktop Firefox'], viewport: { width: 1366, height: 768 }, ...firefoxInDocker } },

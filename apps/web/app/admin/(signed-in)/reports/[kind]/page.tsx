@@ -88,8 +88,8 @@ function Report({ kind }: { kind: ReportKind }) {
         <Results list={list} label={info.label} columns={columns.map(c => c.label)} empty="Nothing matches." row={(cells: ReportCell[], line) => (
           <tr key={line}>
             {cells.map((value, i) => { const column = columns[i]!; return i
-              ? <td key={column.label} data-label={column.label} className={column.type}>{show(value, column)}</td>
-              : <th key={column.label} scope="row" className={column.type}>{show(value, column)}</th>; })}
+              ? <td key={i} data-label={column.label} className={column.type}>{show(value, column)}</td>
+              : <th key={i} scope="row" className={column.type}>{show(value, column)}</th>; })}
             <td className="actions">{mayDelete && list.result?.customers?.[line] && <button type="button" className="link danger" aria-label={`Delete ${cells[0]}`} onClick={() => setDoomed({ kind: 'customers', id: list.result!.customers![line]! })}>Delete</button>}</td>
           </tr>
         )} />
@@ -97,7 +97,7 @@ function Report({ kind }: { kind: ReportKind }) {
       {sheet && <div className="print-sheet" aria-hidden="true">
         <h1>{info.label}</h1>
         <p>ARS Big Day, {showDate(new Date().toISOString())}{list.query.from && `, from ${showDay(list.query.from)}`}{list.query.to && `, until ${showDay(list.query.to)}`}{list.query.choice && info.choice && `, ${info.choice.label}: ${info.choice.options[list.query.choice]}`}. {sheet.items.length.toLocaleString('en-IN')} lines.</p>
-        <table><thead><tr>{sheet.columns.map(c => <th key={c.label}>{c.label}</th>)}</tr></thead><tbody>{sheet.items.map((cells, i) => <tr key={i}>{cells.map((v, n) => <td key={sheet.columns[n]!.label} className={sheet.columns[n]!.type}>{show(v, sheet.columns[n]!)}</td>)}</tr>)}</tbody></table>
+        <table><thead><tr>{sheet.columns.map((c, n) => <th key={n}>{c.label}</th>)}</tr></thead><tbody>{sheet.items.map((cells, i) => <tr key={i}>{cells.map((v, n) => <td key={n} className={sheet.columns[n]!.type}>{show(v, sheet.columns[n]!)}</td>)}</tr>)}</tbody></table>
       </div>}
       {doomed && <DeleteDialog {...doomed} onClose={() => setDoomed(null)} onDeleted={message => { setDoomed(null); setNotice(message); list.reload(); }} />}
     </>

@@ -64,7 +64,7 @@ export class OverviewService {
     const low = await db.$queryRaw<Record<string, unknown>[]>`
       SELECT c.id, c.name, d.name AS dealer, GROUP_CONCAT(CONCAT(g.name, ' (', i.available, ')') ORDER BY i.available, g.name SEPARATOR ', ') AS gifts, COUNT(*) AS n
       FROM dealer_gift_inventory i JOIN campaigns c ON c.id = i.campaign_id JOIN dealers d ON d.id = i.dealer_id JOIN gift_master g ON g.id = i.gift_id JOIN campaign_gifts w ON w.campaign_id = i.campaign_id AND w.dealer_id = i.dealer_id AND w.gift_id = i.gift_id JOIN campaign_dealers cd ON cd.campaign_id = i.campaign_id AND cd.dealer_id = i.dealer_id
-      WHERE c.status IN ('ACTIVE', 'PAUSED') AND w.status = 'ACTIVE' AND cd.status = 'ACTIVE' AND i.allocated + i.received + i.transfer_in > 0 AND i.available * 10 <= i.allocated + i.received + i.transfer_in - i.transfer_out AND ${where}
+      WHERE c.status IN ('ACTIVE', 'PAUSED') AND w.status = 'ACTIVE' AND g.status = 'ACTIVE' AND cd.status = 'ACTIVE' AND i.allocated + i.received + i.transfer_in > 0 AND i.available * 10 <= i.allocated + i.received + i.transfer_in - i.transfer_out AND ${where}
       GROUP BY c.id, c.name, d.id, d.name ORDER BY c.name, c.id, d.name LIMIT 20`;
     for (const r of low) items.push({ kind: 'CAMPAIGN_LOW', name: String(r.name), text: `Few or none left at ${String(r.dealer)}: ${cut(String(r.gifts))}.`, href: all ? `/admin/campaigns/${String(r.id)}#stock` : `/admin/stock?campaignId=${String(r.id)}` });
     if (all) {

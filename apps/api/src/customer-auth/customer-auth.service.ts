@@ -96,6 +96,22 @@ export class CustomerAuthService {
     return { token, expiresAt };
   }
 
+  /**
+   * Deletes used codes and ended customer sessions after KEEP_CODES_DAYS, because they hold mobile numbers. Entries and gifts stay.
+   * A small part at a time, so that nobody has to wait for it. Returns how many went.
+   */
+  async forgetOld(): Promise<number> {
+    const db = this.database.client;
+    const old = { expiresAt: { lt: new Date(Date.now() - (await this.settings.current()).KEEP_CODES_DAYS * 86_400_000) } };
+    const part = { where: old, select: { id: true }, orderBy: { expiresAt: 'asc' }, take: 500 } as const;
+    const codes = (await db.otpVerification.findMany(part)).map(o => o.id), sessions = (await db.customerSession.findMany(part)).map(s => s.id);
+    if (codes.length) await retryDeadlock(() => db.$transaction([
+      db.smsDeliveryLog.deleteMany({ where: { otpVerificationId: { in: codes } } }), db.otpVerification.deleteMany({ where: { id: { in: codes } } }),
+    ]));
+    if (sessions.length) await retryDeadlock(() => db.customerSession.deleteMany({ where: { id: { in: sessions } } }));
+    return codes.length + sessions.length;
+  }
+
   private codeHash(id: string, code: string): string {
     return this.crypto.lookupHash('otp', `${id}:${code}`);
   }

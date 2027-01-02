@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { REPORTS, reportInfo, ROLES, type ReportCell, type ReportColumn, type ReportFile, type ReportKind, type ReportPage, type RoleCode, type SyncStatus } from '@bigday/shared-types';
+import { REPORTS, reportInfo, ROLES, type ReportCell, type ReportColumn, type ReportFile, type ReportKind, type ReportPage, type RegistrationField, type RoleCode, type SyncStatus } from '@bigday/shared-types';
 import { Prisma } from '@bigday/database';
 import { normalizeMobile, type reportExportSchema } from '@bigday/validation';
 import type { Request } from 'express';
@@ -20,13 +20,22 @@ import { toCsv } from './csv.js';
 import { sqlScope, utc } from './sql.js';
 
 type Input = z.output<typeof reportExportSchema>;
-export interface Query { page: number; pageSize: number; search: string; choice: string | undefined; campaignId?: string | undefined; dealerId?: string | undefined; created: { gte?: Date; lt: Date }; from?: string | undefined; to?: string | undefined }
+export interface Query { page: number; pageSize: number; search: string; choice: string | undefined; campaignId?: string | undefined; dealerId?: string | undefined; created: { gte?: Date; lt: Date }; from?: string | undefined; to?: string | undefined; questions?: Question[] }
+/** An extra question of the chosen campaign, which gets a column of its own. */
+type Question = { key: string; label: string };
 export interface Found { rows: ReportCell[][]; total: number; customers?: string[] }
 const text = (label: string): ReportColumn => ({ label, type: 'text' });
 const num = (label: string): ReportColumn => ({ label, type: 'number' });
 const date = (label: string): ReportColumn => ({ label, type: 'date' });
 const day = (label: string): ReportColumn => ({ label, type: 'day' });
 const iso = (d: Date | null | undefined) => d?.toISOString() ?? null;
+/** Customer type and city have columns of their own. */
+const questionsOf = (config: Prisma.JsonValue): Question[] => ((config ?? []) as unknown as RegistrationField[]).filter(f => f.key !== 'customerType' && f.key !== 'city').map(({ key, label }) => ({ key, label }));
+/** One cell per question of the chosen campaign, or all in one cell. */
+const answersOf = (answers: Record<string, string>, asked: Question[], columns?: Question[]): ReportCell[] => (columns
+  ? columns.map(c => answers[c.key] ?? null)
+  : [Object.entries(answers).map(([key, answer]) => `${asked.find(a => a.key === key)?.label ?? key}: ${answer}`).join('; ') || null]);
+
 /** Keeps memory and file size within what shared hosting allows. */
 export const MAX_EXPORT = 20_000;
 const BATCH = 1000;
@@ -39,7 +48,7 @@ export class ReportsService {
   ) {}
 
   async page(kind: string, input: Input & { page: number; pageSize: number }, admin: AdminAccess): Promise<ReportPage> {
-    const { report, query } = this.prepare(kind, input, admin);
+    const { report, query } = await this.prepare(kind, input, admin);
     const { page, pageSize } = input;
     await this.stock.expireDue();
     const { rows, total, customers } = await this.find(report, admin, { ...query, page, pageSize });
@@ -47,7 +56,7 @@ export class ReportsService {
   }
 
   async export(kind: string, input: Input, admin: AdminAccess, req: Request): Promise<ReportFile> {
-    const { report, query } = this.prepare(kind, input, admin);
+    const { report, query } = await this.prepare(kind, input, admin);
     await this.stock.expireDue();
     const columns = this.columns(report, query);
     const mobiles = !!reportInfo(report).mobiles;
@@ -65,7 +74,7 @@ export class ReportsService {
   }
 
   /** Checks that this person may see this report with these filters. */
-  private prepare(kind: string, input: Input, admin: AdminAccess): { report: ReportKind; query: Omit<Query, 'page' | 'pageSize'> } {
+  private async prepare(kind: string, input: Input, admin: AdminAccess): Promise<{ report: ReportKind; query: Omit<Query, 'page' | 'pageSize'> }> {
     if (!Object.hasOwn(REPORTS, kind)) throw new AppError('NOT_FOUND', 404, 'Not found.');
     const report = kind as ReportKind;
     const info = reportInfo(report);
@@ -77,8 +86,9 @@ export class ReportsService {
     const choice = input.choice || (info.choice && !info.choice.all ? options[0] : undefined);
     if (choice && !options.includes(choice)) throw new AppError('VALIDATION_FAILED', 422, 'Please choose from the list.');
     const zone = this.config.BUSINESS_TIMEZONE;
+    const questions = report === 'customers' && campaignId ? await this.questions(admin, campaignId) : undefined;
     // Without a last date it ends now, so that new customers do not shift the pages of a download.
-    return { report, query: { search, choice, campaignId, dealerId, from, to, created: { ...(from && { gte: startOfDay(from, zone) }), lt: to ? startOfDay(to, zone, 1) : new Date() } } };
+    return { report, query: { search, choice, campaignId, dealerId, from, to, ...(questions && { questions }), created: { ...(from && { gte: startOfDay(from, zone) }), lt: to ? startOfDay(to, zone, 1) : new Date() } } };
   }
 
   private find(kind: ReportKind, admin: AdminAccess, q: Query): Promise<Found> {
@@ -93,10 +103,10 @@ export class ReportsService {
     }
   }
 
-  private columns(kind: ReportKind, { choice }: Pick<Query, 'choice'>): ReportColumn[] {
+  private columns(kind: ReportKind, { choice, questions }: Pick<Query, 'choice' | 'questions'>): ReportColumn[] {
     switch (kind) {
       case 'performance': return [...(choice === 'dealer' ? [] : [text('Campaign'), text('Campaign code')]), ...(choice === 'campaign' ? [] : [text('Dealer'), text('Dealer code')]), num('Customers'), num('Spins'), num('Waiting'), num('Given'), num('Cancelled'), num('Not collected in time')];
-      case 'customers': return [text('Customer'), text('Mobile'), text('Reference'), text('Campaign'), text('Dealer'), date('Registered'), text('Customer type'), text('City'), text('Gift'), text('Gift status'), date('Won'), date('Closed'), text('Closed by'), text('Remarks')];
+      case 'customers': return [text('Customer'), text('Mobile'), text('Reference'), text('Campaign'), text('Dealer'), date('Registered'), text('Customer type'), text('City'), text('Gift'), text('Gift status'), date('Won'), date('Closed'), text('Closed by'), text('Remarks'), ...(questions ?? [{ label: 'Other answers' }]).map(q => text(q.label))];
       case 'gifts': return [text('Gift'), text('Gift code'), text('Campaign'), text('Dealer'), num('Total'), num('Available'), num('Reserved'), num('Won and given'), num('Given without a spin'), num('Returned, damaged or missing'), num('Used %')];
       case 'salesforce': return [text('Customer'), text('Mobile'), text('Reference'), text('Campaign'), text('Dealer'), date('Registered'), text('Status'), num('Tries'), text('Salesforce Lead ID'), date('Sent'), text('Error')];
       case 'users': return [text('User'), text('Status'), text('Roles'), date('Last sign-in'), num('Sign-ins'), num('Changes')];
@@ -140,6 +150,17 @@ export class ReportsService {
     };
   }
 
+  /** The campaign's extra questions, then those that were answered but have been taken out since. None of a campaign that this person may not see. */
+  private async questions(admin: AdminAccess, campaignId: string): Promise<Question[]> {
+    const db = this.database.client, scope = this.scope(admin, { campaignId } as Query);
+    const campaign = await db.campaign.findFirst({ where: { id: campaignId, ...(scope.dealerId && { dealers: { some: { dealerId: scope.dealerId } } }) }, select: { registrationConfig: true } });
+    if (!campaign) return [];
+    const asked = questionsOf(campaign.registrationConfig);
+    const rows = await db.$queryRaw<{ k: unknown }[]>`SELECT DISTINCT JSON_KEYS(l.extra_fields) AS k FROM customer_leads l JOIN participations p ON p.id = l.participation_id WHERE ${sqlScope(scope, 'p')}`;
+    const answered = new Set(rows.flatMap(({ k }) => (typeof k === 'string' ? JSON.parse(k) : k ?? []) as string[]));
+    return [...asked, ...[...answered].filter(key => !asked.some(q => q.key === key)).sort().map(key => ({ key, label: key }))];
+  }
+
   private async customers(admin: AdminAccess, q: Query): Promise<Found> {
     const { participation } = this.database.client;
     const mobile = normalizeMobile(q.search);
@@ -150,8 +171,8 @@ export class ReportsService {
     const rows = await participation.findMany({
       where, ...slice(q), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: {
-        lead: { select: { customerName: true, customerType: true, city: true } }, customer: { select: { name: true, mobileEncrypted: true, mobileLast4: true } }, spinResult: { include: { issuance: { include: { closedBy: { select: { name: true } } } } } },
-        campaignDealer: { select: { campaign: { select: { name: true } }, dealer: { select: { name: true } } } },
+        lead: { select: { customerName: true, customerType: true, city: true, extraFields: true } }, customer: { select: { name: true, mobileEncrypted: true, mobileLast4: true } }, spinResult: { include: { issuance: { include: { closedBy: { select: { name: true } } } } } },
+        campaignDealer: { select: { campaign: { select: { name: true, registrationConfig: true } }, dealer: { select: { name: true } } } },
       },
     });
     const { options } = REPORTS.customers.choice;
@@ -160,6 +181,7 @@ export class ReportsService {
       rows: rows.map(({ lead, customer, spinResult: s, campaignDealer: { campaign, dealer }, ...p }) => [
         lead?.customerName ?? customer.name, this.crypto.showMobile(customer), p.reference, campaign.name, dealer.name, iso(p.createdAt), lead?.customerType ?? null, lead?.city ?? null,
         s?.giftName ?? null, options[s?.issuance?.status ?? 'NONE'], iso(s?.createdAt), iso(s?.issuance?.closedAt), s?.issuance?.closedBy?.name ?? null, s?.issuance?.remarks ?? null,
+        ...answersOf((lead?.extraFields ?? {}) as Record<string, string>, questionsOf(campaign.registrationConfig), q.questions),
       ]),
     };
   }

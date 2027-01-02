@@ -69,7 +69,7 @@ export class CampaignsService {
       } },
     });
     if (!c) throw new AppError('NOT_FOUND', 404, 'Not found.');
-    const stocked = new Set((await this.database.client.dealerGiftInventory.findMany({ where: { campaignId: id, available: { gt: 0 }, campaignGift: { status: 'ACTIVE' } }, select: { dealerId: true }, distinct: ['dealerId'] })).map(s => s.dealerId));
+    const stocked = new Set((await this.database.client.dealerGiftInventory.findMany({ where: { campaignId: id, available: { gt: 0 }, campaignGift: { status: 'ACTIVE', gift: { status: 'ACTIVE' } } }, select: { dealerId: true }, distinct: ['dealerId'] })).map(s => s.dealerId));
     return {
       id: c.id, code: c.code, name: c.name, status: c.status, startsAt: c.startsAt.toISOString(), endsAt: c.endsAt.toISOString(),
       description: c.description, termsAndConditions: c.termsAndConditions, registrationFields: (c.registrationConfig ?? []) as unknown as RegistrationField[],
@@ -116,6 +116,7 @@ export class CampaignsService {
   async setStatus(id: string, status: CampaignStatus, admin: AdminAccess, req: Request): Promise<CampaignDetail> {
     await this.clock.sync();
     await this.locked(id, async (tx, before) => {
+      if (!admin.permissions.has('campaigns.manage')) await this.requireMayPause(tx, before, status, admin);
       if (!CAMPAIGN_NEXT[before.status].includes(status)) throw conflict(`A ${before.status.toLowerCase()} campaign cannot be changed to ${status.toLowerCase()}.`);
       if (status === 'SCHEDULED' || status === 'ACTIVE') await this.requireReady(tx, before, status);
       // Starting before the planned time moves the start, or customers would still be told to wait.
@@ -163,7 +164,7 @@ export class CampaignsService {
     const rows = await this.database.client.campaignGift.findMany({ where: { campaignId, dealerId }, include: { gift: true }, orderBy: [{ displayOrder: 'asc' }, { id: 'asc' }] });
     return rows.map(r => ({
       giftId: r.giftId, code: r.gift.code, name: r.gift.name, image: imageRef(r.gift.imageId),
-      displayName: r.displayName, displayImage: imageRef(r.displayImageId), weight: r.weight, status: r.status,
+      displayName: r.displayName, displayImage: imageRef(r.displayImageId), weight: r.weight, status: r.status, maxPerDay: r.maxPerDay, giftStatus: r.gift.status,
     }));
   }
 
@@ -177,7 +178,7 @@ export class CampaignsService {
       const dealerIds = links.map(l => l.dealerId);
       const rows = await tx.campaignGift.findMany({ where: { campaignId, dealerId: { in: dealerIds } }, include: { gift: { select: { code: true } }, inventory: { select: { id: true } } } });
       if (input.seen) {
-        const line = (g: { giftId: string; displayName: string | null; displayImageId: string | null; weight: number; status: string }) => [g.giftId, g.displayName, g.displayImageId, g.weight, g.status];
+        const line = (g: { giftId: string; displayName: string | null; displayImageId: string | null; weight: number; status: string; maxPerDay?: number | null | undefined }) => [g.giftId, g.displayName, g.displayImageId, g.weight, g.status, ...(input.seen!.every(s => s.maxPerDay !== undefined) ? [g.maxPerDay] : [])];
         const now = rows.filter(r => r.dealerId === dealerId).sort((a, b) => a.displayOrder - b.displayOrder || (a.id < b.id ? -1 : 1));
         if (JSON.stringify(input.seen.map(line)) !== JSON.stringify(now.map(line))) throw conflict(CHANGED, { seen: CHANGED });
       }
@@ -190,7 +191,7 @@ export class CampaignsService {
         for (const [displayOrder, g] of input.gifts.entries()) {
           const row = own.get(g.giftId);
           own.delete(g.giftId);
-          const data = { displayName: g.displayName, displayImageId: g.displayImageId, weight: g.weight, status: g.status, displayOrder };
+          const data = { displayName: g.displayName, displayImageId: g.displayImageId, weight: g.weight, status: g.status, displayOrder, ...(g.maxPerDay !== undefined && { maxPerDay: g.maxPerDay }) };
           if (!row) {
             if (gifts.get(g.giftId)?.status !== 'ACTIVE') throw new AppError('VALIDATION_FAILED', 422, 'One of these gifts is inactive or no longer exists.', { gifts: 'One of these gifts is inactive or no longer exists.' });
             create.push({ campaignId, dealerId: target, giftId: g.giftId, ...data });
@@ -201,12 +202,12 @@ export class CampaignsService {
       await tx.campaignGift.deleteMany({ where: { id: { in: remove } } });
       await tx.campaignGift.updateMany({ where: { id: { in: switchOff } }, data: { status: 'INACTIVE', displayOrder: 1000 } });
       await tx.campaignGift.createMany({ data: create });
-      const giftsOf = (target: string) => rows.filter(r => r.dealerId === target).map(r => ({ code: r.gift.code, weight: r.weight, status: r.status }));
+      const giftsOf = (target: string) => rows.filter(r => r.dealerId === target).map(r => ({ code: r.gift.code, weight: r.weight, status: r.status, ...(r.maxPerDay && { maxPerDay: r.maxPerDay }) }));
       await this.audit.record(tx, req, {
         action: 'campaign.wheel', entityType: 'campaign', entityId: campaignId, dealerId, actorUserId: admin.userId,
         // With copyToAll the other dealers' wheels are replaced as well.
         before: { gifts: giftsOf(dealerId), ...(links.length > 1 && { others: Object.fromEntries(links.filter(l => l.dealerId !== dealerId).map(l => [l.dealer.code, giftsOf(l.dealerId)])) }) },
-        after: { dealers: links.map(l => l.dealer.code), gifts: input.gifts.map(g => ({ code: gifts.get(g.giftId)!.code, weight: g.weight, status: g.status })) },
+        after: { dealers: links.map(l => l.dealer.code), gifts: input.gifts.map(g => ({ code: gifts.get(g.giftId)!.code, weight: g.weight, status: g.status, ...(g.maxPerDay && { maxPerDay: g.maxPerDay }) })) },
       });
     });
     return this.wheel(campaignId, dealerId, admin);
@@ -218,13 +219,23 @@ export class CampaignsService {
     return dealerId ? { dealers: { some: { dealerId } } } : {};
   }
 
+  /** Coordinators may stop a campaign of their own dealers and start it again. */
+  private async requireMayPause(tx: Prisma.TransactionClient, { id, status: now }: Campaign, next: CampaignStatus, admin: AdminAccess): Promise<void> {
+    const mine = dealerFilter(admin);
+    const dealers = (await tx.campaignDealer.findMany({ where: { campaignId: id, status: 'ACTIVE' }, select: { dealerId: true } })).filter(d => !mine?.in.includes(d.dealerId)).length;
+    if (mine && !await tx.campaignDealer.count({ where: { campaignId: id, dealerId: mine } })) throw new AppError('NOT_FOUND', 404, 'Not found.');
+    if (!((now === 'ACTIVE' && next === 'PAUSED') || (now === 'PAUSED' && next === 'ACTIVE'))) throw new AppError('FORBIDDEN', 403, 'You can only pause a running campaign and resume it.');
+    // Campaigns from before D39 can have several dealers.
+    if (mine && dealers) throw new AppError('FORBIDDEN', 403, 'This campaign also runs at dealers that are not yours. Please ask a Branding Admin or Super Admin.');
+  }
+
   private async requireReady(tx: Prisma.TransactionClient, c: Campaign, status: 'SCHEDULED' | 'ACTIVE'): Promise<void> {
     const now = new Date();
     if (c.endsAt <= now) throw conflict('The end date has passed. Change it first.');
     // A scheduled campaign may be started before its time. A draft may not: its start may just as well be a mistake.
     if (status === 'ACTIVE' && c.status !== 'SCHEDULED' && c.startsAt > now) throw conflict('The start is still in the future. Schedule the campaign, or change the start.');
     if (!c.termsAndConditions) throw conflict('Add the terms and conditions first.');
-    const dealers = await tx.campaignDealer.findMany({ where: { campaignId: c.id, status: 'ACTIVE' }, select: { dealer: { select: { name: true } }, _count: { select: { gifts: { where: { status: 'ACTIVE' } } } } } });
+    const dealers = await tx.campaignDealer.findMany({ where: { campaignId: c.id, status: 'ACTIVE' }, select: { dealer: { select: { name: true } }, _count: { select: { gifts: { where: { status: 'ACTIVE', gift: { status: 'ACTIVE' } } } } } } });
     if (!dealers.length) throw conflict('Add at least one dealer first.');
     const empty = dealers.filter(d => !d._count.gifts).map(d => d.dealer.name);
     if (empty.length) throw conflict(`Add gifts first for: ${empty.slice(0, 5).join(', ')}${empty.length > 5 ? ` and ${empty.length - 5} more` : ''}.`);

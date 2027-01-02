@@ -6,6 +6,7 @@ import { createDatabase, databaseIsSupported, migrate, seedRoles } from '@bigday
 import type { AppConfig } from './common/config.js';
 import { CryptoService } from './common/crypto.service.js';
 import { GiftMessages } from './collections/gift-messages.service.js';
+import { CustomerAuthService } from './customer-auth/customer-auth.service.js';
 import type { DatabaseService } from './database/database.module.js';
 import { StockService } from './inventory/stock.service.js';
 import { SalesforceSync } from './salesforce/sync.service.js';
@@ -64,6 +65,11 @@ export function sendGiftMessagesRegularly(app: INestApplicationContext, every = 
 export function endReservationsRegularly(app: INestApplicationContext, every = 60_000): () => void {
   const stock = app.get(StockService, { strict: false });
   return regularly('expired reservations', every, async () => { for (let i = 0; i < 20 && await stock.expireDue(); i++); });
+}
+/** Deletes old codes and customer sessions. At most 20 parts at a time; the rest follows ten minutes later. */
+export function forgetOldCodesRegularly(app: INestApplicationContext, every = 10 * 60_000): () => void {
+  const codes = app.get(CustomerAuthService, { strict: false });
+  return regularly('old codes', every, async () => { for (let i = 0; i < 20 && await codes.forgetOld(); i++); });
 }
 function regularly(what: string, every: number, work: () => Promise<unknown>): () => void {
   let busy = false;

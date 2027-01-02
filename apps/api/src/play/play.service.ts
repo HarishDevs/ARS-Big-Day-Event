@@ -7,6 +7,7 @@ import { BrandingService } from '../branding/branding.service.js';
 import { CampaignClock } from '../campaigns/campaign-clock.service.js';
 import { AppError } from '../common/app-error.js';
 import { CryptoService } from '../common/crypto.service.js';
+import { dayOf, startOfDay } from '../common/days.js';
 import { enteredName } from '../common/list.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { DatabaseService } from '../database/database.module.js';
@@ -82,7 +83,7 @@ export class PlayService {
     const link = await db.campaignDealer.findFirst({ where: { status: 'ACTIVE', dealer: { code: dealerCode, status: 'ACTIVE' }, campaign: { code: campaignCode, status: { not: 'DRAFT' } } }, include: { campaign: true, dealer: true } });
     if (!link) throw new AppError('NOT_FOUND', 404, 'This page does not exist. Please check the QR code or address.');
     const { campaign: c, dealer } = link;
-    const [branding, gifts, settings] = await Promise.all([this.branding.view(c.id), this.gifts(db, link), this.settings.current()]);
+    const [branding, gifts, settings] = await Promise.all([this.branding.view(c.id), this.today().then(since => this.gifts(db, link, since)), this.settings.current()]);
     return {
       state: STATE[c.status as keyof typeof STATE],
       campaign: {
@@ -157,29 +158,30 @@ export class PlayService {
     await this.stock.expireDue();
     const link = await this.clock.requireOpen({ campaignId: session.campaignId, dealerId: session.dealerId });
     const { winningStrategy: strategy, reservationDays } = link.campaign;
+    const since = await this.today();
     const wheel = await this.stock.transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM participations WHERE id = ${entry.id} FOR UPDATE`;
       if (await tx.spinResult.findUnique({ where: { participationId: entry.id }, select: { id: true } })) return undefined;
-      const gifts = await this.gifts(tx, link);
+      const gifts = await this.gifts(tx, link, since);
       let left = gifts;
       for (let pick = pickWinner(left, strategy); pick; pick = pickWinner(left, strategy)) {
-        const { inventoryId, slice } = pick;
-        if (await this.stock.reserve(tx, { participationId: entry.id, inventoryId: inventoryId!, giftName: slice.name, strategy, reservationDays })) {
+        const { inventoryId, slice, perDay } = pick;
+        if (await this.stock.reserve(tx, { participationId: entry.id, inventoryId: inventoryId!, giftName: slice.name, strategy, reservationDays, perDay })) {
           await tx.participation.update({ where: { id: entry.id }, data: { status: 'SPUN' } });
           await sendAgain(tx, entry.id);
           return gifts;
         }
-        // Someone else took the last one a moment ago.
+        // Someone else took the last one, or the last one for today, a moment ago.
         left = left.filter(g => g !== pick);
       }
       throw conflict('All gifts are currently out of stock. Please contact the campaign coordinator.');
-    });
+    }, 'ReadCommitted');
     return this.reply((await this.entry(session))!, wheel);
   }
 
   /** The wheel is the one the winner was drawn from, so the winning part is shown as it was. */
   private async reply(entry: Entry, wheel?: Awaited<ReturnType<PlayService['gifts']>>): Promise<SpinReply> {
-    const gifts = wheel ?? await this.gifts(this.database.client, entry);
+    const gifts = wheel ?? await this.gifts(this.database.client, entry, await this.today());
     const winner = gifts.findIndex(g => g.giftId === entry.spinResult!.inventory.giftId);
     return { wheel: gifts.map(({ slice }, i) => (i === winner ? { ...slice, inStock: true } : slice)), winner, result: resultOf(entry)! };
   }
@@ -191,14 +193,30 @@ export class PlayService {
     return entry;
   }
 
-  /** Every gift on the wheel in order, also those without stock. */
-  private async gifts(tx: Prisma.TransactionClient, { campaignId, dealerId }: { campaignId: string; dealerId: string }) {
+  /** When today began. Ask before a transaction: reading the settings inside one would need a second connection. */
+  private async today(): Promise<Date> {
+    const { BUSINESS_TIMEZONE: zone } = await this.settings.current();
+    return startOfDay(dayOf(new Date(), zone), zone);
+  }
+
+  /**
+   * Every gift on the wheel in order, also those that cannot be won now: without stock, won often enough today, or switched off on the Gifts page.
+   * The first two are greyed out. One that is switched off looks as before (D46), except when nothing else is left: then the page must not invite anyone to spin.
+   */
+  private async gifts(tx: Prisma.TransactionClient, { campaignId, dealerId }: { campaignId: string; dealerId: string }, since: Date) {
     const rows = await tx.campaignGift.findMany({ where: { campaignId, dealerId, status: 'ACTIVE' }, orderBy: [{ displayOrder: 'asc' }, { id: 'asc' }], include: { gift: true, inventory: { select: { id: true, available: true } } } });
-    return rows.map(({ gift, inventory, weight, displayName, displayImageId }) => {
-      const available = inventory?.available ?? 0;
+    const limited = rows.flatMap(r => (r.maxPerDay && r.inventory ? [r.inventory.id] : []));
+    const wins = limited.length ? await tx.spinResult.groupBy({ by: ['inventoryId'], _count: true, where: { inventoryId: { in: limited }, createdAt: { gte: since } } }) : [];
+    const gifts = rows.map(r => {
+      const perDay = r.maxPerDay ? { max: r.maxPerDay, since } : null;
+      const left = !perDay || (wins.find(w => w.inventoryId === r.inventory?.id)?._count ?? 0) < perDay.max ? r.inventory?.available ?? 0 : 0;
+      return { ...r, perDay, left, available: r.gift.status === 'ACTIVE' ? left : 0 };
+    });
+    const open = gifts.some(g => g.available > 0);
+    return gifts.map(({ gift, inventory, weight, displayName, displayImageId, perDay, left, available }) => {
       const name = displayName ?? gift.name;
-      const slice: WheelSlice = { name, names: namesOf(gift, name), image: imageRef(displayImageId ?? gift.imageId), inStock: available > 0 };
-      return { giftId: gift.id, inventoryId: inventory?.id ?? null, available, weight, slice };
+      const slice: WheelSlice = { name, names: namesOf(gift, name), image: imageRef(displayImageId ?? gift.imageId), inStock: open && left > 0 };
+      return { giftId: gift.id, inventoryId: inventory?.id ?? null, available, weight, perDay, slice };
     });
   }
 }
