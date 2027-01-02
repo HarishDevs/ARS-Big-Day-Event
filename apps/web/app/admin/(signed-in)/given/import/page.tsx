@@ -6,18 +6,10 @@ import { useForm, useUnsaved } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { showNumber } from '@/lib/amounts';
 import { api, ApiError, messageOf } from '@/lib/api';
+import { saveCsv } from '@/lib/csv-file';
 import { today } from '@/lib/dates';
 import { FILE_COLUMNS, parts, readGivenFile, type FileItem, type FileLine } from '@/lib/given-file';
 
-const cell = (text: string) => (/[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text);
-const safe = (text: string) => cell(/^[=+\-@\t\r]/.test(text) ? `'${text}` : text);
-function save(name: string, rows: string[][]) {
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(new Blob(['\uFEFF' + rows.map(r => r.map(safe).join(',')).join('\r\n') + '\r\n'], { type: 'text/csv;charset=utf-8' }));
-  link.download = name;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
-}
 type Result = { saved: number; already: number; stopped: string | null };
 
 export default function ImportPage() {
@@ -70,7 +62,7 @@ export default function ImportPage() {
       <section className="panel" aria-labelledby="two"><h2 id="two">2. File</h2>
         {!dealer ? <p>Choose the campaign first.</p> : <>
           <p>Fill in the template and save it as “CSV UTF-8”. Dates look like 31-12-2026. Type is Customer, Employee, Dealer staff, Guest or Other.</p>
-          <div><button type="button" className="button quiet" onClick={() => save('big-day-gifts-given.csv', [[...FILE_COLUMNS]])}><Icon name="download" />Download the template</button></div>
+          <div><button type="button" className="button quiet" onClick={() => saveCsv('big-day-gifts-given.csv', [[...FILE_COLUMNS]])}><Icon name="download" />Download the template</button></div>
           <details><summary>Gift codes of this campaign</summary>
             <table className="small-table"><thead><tr><th>Gift</th><th>Code</th><th>Left</th></tr></thead><tbody>{dealer.gifts.map(g => <tr key={g.id}><th scope="row">{g.name}</th><td>{g.code}</td><td>{showNumber(g.available)}</td></tr>)}</tbody></table></details>
           <div className="field"><label htmlFor={id}>Your file</label><input id={id} type="file" accept=".csv,text/csv" disabled={progress !== null} aria-describedby={`${id}-error`} onChange={e => void choose(e.currentTarget)} />
@@ -85,7 +77,7 @@ export default function ImportPage() {
             <tbody>{bad.slice(0, 50).map(l => <tr key={l.line}><th scope="row">{l.line}</th><td data-label="Name">{l.cells[3] || '–'}</td><td data-label="What is wrong">{l.errors.join(' ')}</td></tr>)}</tbody>
           </table></div>
           {bad.length > 50 && <p className="muted">These are the first 50.</p>}
-          <div><button type="button" className="button quiet" onClick={() => save('big-day-lines-to-correct.csv', [[...FILE_COLUMNS, 'What is wrong'], ...bad.map(l => [...l.cells, l.errors.join(' ')])])}><Icon name="download" />Download these lines</button></div>
+          <div><button type="button" className="button quiet" onClick={() => saveCsv('big-day-lines-to-correct.csv', [[...FILE_COLUMNS, 'What is wrong'], ...bad.map(l => [...l.cells, l.errors.join(' ')])])}><Icon name="download" />Download these lines</button></div>
         </>}
         {result && <p className={`notice-line ${result.stopped ? 'bad' : ''}`} role="alert">{showNumber(result.saved)} saved{result.already > 0 && `, ${showNumber(result.already)} were already saved before`}.{result.stopped && ` The rest was not saved. ${result.stopped} Correct it and choose the file again: what is saved does not count twice.`}</p>}
         {good.length > 0 && !(result && !result.stopped) && <div><button type="button" className="button" disabled={progress !== null} onClick={() => void send()}>{progress === null ? `Save ${showNumber(good.length)} ${good.length === 1 ? 'line' : 'lines'}` : `Saving, ${showNumber(progress)} of ${showNumber(good.length)}…`}</button></div>}

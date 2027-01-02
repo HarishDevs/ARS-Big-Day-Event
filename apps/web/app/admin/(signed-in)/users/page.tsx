@@ -1,5 +1,6 @@
 'use client';
 import { ROLES, type AdminUser } from '@bigday/shared-types';
+import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { DeleteDialog, useMayDelete, type Doomed } from '@/components/delete-dialog';
@@ -19,7 +20,7 @@ export default function UsersPage() {
   const clear = useCallback(() => setNotice(''), []);
   return (
     <>
-      <div className="title-row"><h1>Users</h1><button className="button" type="button" onClick={() => setEditing('new')}><Icon name="add" />Add user</button></div>
+      <div className="title-row"><h1>Users</h1><div className="dialog-actions"><Link className="button quiet" href="/admin/users/import"><Icon name="report" />From a file</Link><button className="button" type="button" onClick={() => setEditing('new')}><Icon name="add" />Add user</button></div></div>
       <div className="filters">
         <Search list={list} placeholder="Name, email or full mobile number" />
         <Filter list={list} name="role" label="Role" all="All roles" options={ROLES} />

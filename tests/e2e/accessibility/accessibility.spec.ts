@@ -32,7 +32,7 @@ test('admin: every page and form passes the same rules', async ({ page, as }) =>
   await as('SUPER_ADMIN');
   const dealer = await bench.dealer();
   const campaign = await bench.campaign([dealer], [[3]], ['Mug']);
-  for (const path of ['', '/collections', '/stock', '/stock/history', '/stock-requests', '/given', '/given/import', '/overview', '/reports', '/reports/stock-ledger', '/reports/customers', '/reports/audit', '/campaigns', '/campaigns/new', `/campaigns/${campaign.id}`, `/campaigns/${campaign.id}/qr`, '/gifts', '/dealers', '/in-house', '/in-house/history', '/purchases', '/purchases/new', '/suppliers', '/branding', '/salesforce', '/settings', '/users']) {
+  for (const path of ['', '/collections', '/stock', '/stock/history', '/stock-requests', '/given', '/given/import', '/overview', '/reports', '/reports/stock-ledger', '/reports/customers', '/reports/audit', '/campaigns', '/campaigns/new', `/campaigns/${campaign.id}`, `/campaigns/${campaign.id}/qr`, '/gifts', '/dealers', '/dealers/import', '/users/import', `/campaigns/${campaign.id}/copy`, '/in-house', '/in-house/history', '/purchases', '/purchases/new', '/suppliers', '/branding', '/salesforce', '/settings', '/users']) {
     await page.goto(`/admin${path}`);
     await page.getByRole('heading', { level: 1 }).waitFor();
     await page.waitForLoadState('networkidle');

@@ -1,12 +1,13 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Put, Query, Req } from '@nestjs/common';
-import type { DealerDetail, DealerSummary, Page } from '@bigday/shared-types';
+import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Req } from '@nestjs/common';
+import type { DealerDetail, DealerSummary, ImportResult, Page } from '@bigday/shared-types';
 import type { Dealer } from '@bigday/database';
-import { dealerCreateSchema, dealerUpdateSchema } from '@bigday/validation';
+import { codeSchema, dealerCreateSchema, dealerImportSchema, dealerUpdateSchema } from '@bigday/validation';
 import type { Request } from 'express';
 import type { z } from 'zod';
 import { Admin, dealerFilter, requireDealer, RequirePermission, type AdminAccess } from '../access/access.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CryptoService } from '../common/crypto.service.js';
+import { checked, given, lineResult, same } from '../common/import.js';
 import { literal, listSchema, pageOf, slice, uniqueCode, type ListQuery } from '../common/list.js';
 import { ZodPipe } from '../common/zod.pipe.js';
 import { retryDeadlock } from '../common/rate-limit.service.js';
@@ -43,6 +44,31 @@ export class DealersController {
       await this.audit.record(tx, req, { action: 'dealer.create', entityType: 'dealer', entityId: dealer.id, dealerId: dealer.id, actorUserId: admin.userId, after: auditView(dealer) });
       return this.view(dealer, admin);
     })));
+  }
+
+  /** Line by line. A line that is already saved changes nothing, so the same file can be sent again. */
+  @RequirePermission('dealers.manage') @Post('import') @HttpCode(200)
+  async import(@Body(new ZodPipe(dealerImportSchema)) { items, update, check }: z.output<typeof dealerImportSchema>, @Admin() admin: AdminAccess, @Req() req: Request): Promise<ImportResult[]> {
+    const codes = items.map(i => codeSchema.safeParse(i.code).data);
+    const saved = new Map((await this.database.client.dealer.findMany({ where: { code: { in: codes.filter(c => c !== undefined) } } })).map(d => [d.code, d]));
+    const results: ImportResult[] = [];
+    for (const [i, { code: _, ...item }] of items.entries()) {
+      const before = codes[i] ? saved.get(codes[i]) : undefined;
+      results.push(await lineResult(!!before, async () => {
+        if (!before) {
+          const input = checked(dealerCreateSchema, { code: items[i]!.code, name: item.name, ...given(item) });
+          if (!check) await this.create(input, admin, req);
+          return 'NEW';
+        }
+        if (!update) return 'KEPT';
+        const old = { ...auditView(before), mobile: before.mobileEncrypted && this.crypto.decrypt(before.mobileEncrypted) };
+        const input = checked(dealerUpdateSchema, { ...old, ...given(item) });
+        if (same(old, input)) return 'SAME';
+        if (!check) await this.update(before.id, input, admin, req);
+        return 'CHANGED';
+      }));
+    }
+    return results;
   }
 
   @RequirePermission('dealers.manage') @Put(':id')

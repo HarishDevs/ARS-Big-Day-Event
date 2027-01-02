@@ -122,8 +122,8 @@ export async function createApp(config: AppConfig, extra: Type[] = [], outside: 
   app.use(helmet());
   app.enableCors({ origin: [config.WEB_ORIGIN], credentials: true, methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], maxAge: 600 });
   app.use(requireOwnOrigin(config.WEB_ORIGIN));
-  // Texts in five languages, with three bytes for an Indian letter: at most about 800 kB for a campaign and 150 kB for its look. A file of gifts that were given comes in parts of 100 lines. Everything else is small.
-  for (const [route, limit] of [['campaigns', '1mb'], ['branding', '250kb'], ['distributions', '500kb']] as const)
+  // Texts in five languages, with three bytes for an Indian letter: at most about 800 kB for a campaign and 150 kB for its look. A file of gifts that were given comes in parts of 100 lines, one of dealers or users in parts of 50. Everything else is small.
+  for (const [route, limit] of [['campaigns', '1mb'], ['branding', '250kb'], ['distributions', '500kb'], ['dealers/import', '500kb'], ['users/import', '500kb']] as const)
     app.useBodyParser('json', { limit, type: (req: IncomingMessage) => !!req.url?.startsWith(`/api/v1/admin/${route}`) && /^application\/json\b/i.test(req.headers['content-type'] ?? '') });
   app.useBodyParser('json', { limit: '100kb' });
   app.useBodyParser('raw', { type: [...IMAGE_TYPES, 'application/pdf'], limit: '1mb' });

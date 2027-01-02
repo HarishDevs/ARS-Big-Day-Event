@@ -205,3 +205,5 @@ Version 0.20.0 has the improvements of the [user experience audit](../BIG_DAY_PR
 Gift stock ([plan](GIFT_STOCK_PLAN.md)) is in version 0.21.0, tested locally only. Not yet pulled on GoDaddy.
 
 Version 0.23.0 has inactive gifts that never win, a limit per day, pausing by Central Coordinators, answers in the report and the deletion of old codes (D46 to D50), tested locally only. Not yet pulled on GoDaddy.
+
+Version 0.24.0 has the import of dealers and users from a file and the copying of a campaign to other dealers (P57, P58), tested locally only. Not yet pulled on GoDaddy.

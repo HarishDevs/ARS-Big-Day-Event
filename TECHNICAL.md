@@ -145,6 +145,9 @@ Commands are in [README.md](README.md). Settings are described in `.env.example`
 - Turn typed text into a number only if it is all digits: `Number(' ')` is 0.
 - Admin sections get their title from their own `layout.tsx`. When a reply says the session has ended, `lib/api.ts` tells the layout, which shows a link to sign in.
 - Add every new route to the table in `access.test.ts`.
+- Import of dealers and users: `lib/list-file.ts` reads the file, `components/list-import.tsx` is the screen, `common/import.ts` holds the shared rules. The API checks and saves each line by itself through the normal create and update, at most 50 a request; `check` only says what would happen. Sending a file again must never add anybody twice.
+- Copying a campaign: the browser chooses the IDs of the copies, so that a repeated request makes no second one. A new column or setting of a campaign, its branding or its wheel must be added to `CampaignsService.copy`, or copies lack it.
+- Campaigns can share a name. Show them in choices with `campaignLabel` (`lib/campaigns.ts`), and load all with `useAll`, never one page of 100.
 - The values of the gift message stand in `CeoitboxGiftSender` in the order of the approved template. Changing either means changing both, and a new approval.
 - A stock movement `GIVE`, `RETURN`, `DAMAGE` or `MISSING` is negative when it is undone. Never change or delete the first entry.
 - Refuse stock changes when `campaigns.stock_closed_at` is set (`requireStockOpen`). Lock in this order: campaign, central stock, dealer stock, each by gift ID.

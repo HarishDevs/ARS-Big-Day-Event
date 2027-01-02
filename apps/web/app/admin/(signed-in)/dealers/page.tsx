@@ -1,6 +1,7 @@
 'use client';
 import type { DealerDetail, DealerSummary } from '@bigday/shared-types';
 import { dealerCreateSchema, dealerUpdateSchema } from '@bigday/validation';
+import Link from 'next/link';
 import { useCallback, useState } from 'react';
 import { DeleteDialog, useMayDelete, type Doomed } from '@/components/delete-dialog';
 import { Dialog, Input, StatusSelect, Toast, useForm } from '@/components/form';
@@ -22,7 +23,7 @@ export default function DealersPage() {
   const open = (id: string) => api<DealerDetail>(`/admin/dealers/${id}`).then(d => { setEditing(d); setError(''); }, e => setError(messageOf(e)));
   return (
     <>
-      <div className="title-row"><h1>Dealers</h1>{manage && <button className="button" type="button" onClick={() => setEditing('new')}><Icon name="add" />Add dealer</button>}</div>
+      <div className="title-row"><h1>Dealers</h1>{manage && <div className="dialog-actions"><Link className="button quiet" href="/admin/dealers/import"><Icon name="report" />From a file</Link><button className="button" type="button" onClick={() => setEditing('new')}><Icon name="add" />Add dealer</button></div>}</div>
       <div className="filters">
         <Search list={list} placeholder="Name, code or city" />
         <Filter list={list} name="status" label="Status" all="All" options={ACTIVE_OPTIONS} />

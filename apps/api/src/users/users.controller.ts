@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Req } from '@nestjs/common';
 import { ROLES, type RoleCode } from '@bigday/shared-types';
-import { pageSchema, userCreateSchema, userUpdateSchema, type UserCreate, type UserUpdate } from '@bigday/validation';
+import { pageSchema, userCreateSchema, userImportSchema, userUpdateSchema, type UserCreate, type UserImport, type UserUpdate } from '@bigday/validation';
 import type { Request } from 'express';
 import { z } from 'zod';
 import { Admin, RequirePermission, type AdminAccess } from '../access/access.js';
@@ -24,6 +24,7 @@ export class UsersController {
   @Put(':id') update(@Param('id', ParseUUIDPipe) id: string, @Body(new ZodPipe(userUpdateSchema)) body: UserUpdate, @Admin() admin: AdminAccess, @Req() req: Request) {
     return this.users.update(id, body, admin, req);
   }
+  @Post('import') @HttpCode(200) import(@Body(new ZodPipe(userImportSchema)) body: UserImport, @Admin() admin: AdminAccess, @Req() req: Request) { return this.users.import(body, admin, req); }
   @Post(':id/revoke-sessions') @HttpCode(200) revoke(@Param('id', ParseUUIDPipe) id: string, @Admin() admin: AdminAccess, @Req() req: Request) {
     return this.users.revokeSessions(id, admin, req);
   }
